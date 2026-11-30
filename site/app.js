@@ -2239,7 +2239,7 @@ function renderMovimentosStats() {
     { hero: true, lbl: "Saídas (30 dias)", val: `${fmt(saidasQtd)} un.` },
     { lbl: "Entradas hoje", val: `+${fmt(entradasHoje)}`, up: true },
     { lbl: "Saídas hoje", val: saidasHoje > 0 ? `−${fmt(saidasHoje)}` : "0" },
-    { lbl: "Automáticas (30 dias)", val: fmt(automaticas), sub: "geradas por pedidos autorizados" },
+    { lbl: "Automáticas (30 dias)", val: fmt(automaticas), sub: "geradas por pedidos em Entrada ou depois" },
     { lbl: "Manuais (30 dias)", val: fmt(manuais) }
   ];
 
