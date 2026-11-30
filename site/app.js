@@ -4653,14 +4653,121 @@ function pedidoCamposFaltando(p) {
   return faltando;
 }
 
+function iniciaisNome(nome) {
+  const p = String(nome || "").trim().split(/\s+/).filter(Boolean);
+  if (!p.length) return "?";
+  return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase();
+}
+
+// Só na Pré-venda (a baixa ainda não aconteceu): o que o pedido deixa de saldo em cada medida.
+// "zera" = saldo - pedido <= 0 (se ficar negativo, diz quanto falta); "baixo" = sobra abaixo do limite de estoque baixo.
+function avisosEstoquePedido(e, saldoDe) {
+  const porCodigo = {};
+  (e.itens || []).forEach(it => {
+    if (it.codigo && getProduto(it.codigo)) porCodigo[it.codigo] = (porCodigo[it.codigo] || 0) + (Number(it.quantidade) || 0);
+  });
+  const res = {};
+  Object.keys(porCodigo).forEach(cod => {
+    const restante = saldoDe(cod) - porCodigo[cod];
+    if (restante <= 0) res[cod] = { nivel: "zera", falta: -restante };
+    else if (restante < ESTOQUE_BAIXO_LIMITE) res[cod] = { nivel: "baixo", restam: restante };
+  });
+  return res;
+}
+
+function cardEntregaHtml(e, etapa, saldoDe) {
+  const itens = e.itens || [];
+  const temValores = itens.some(it => it.valorUnitario != null);
+  const totalPedido = temValores ? itens.reduce((a, it) => a + (it.valorTotal || 0), 0) : 0;
+  const totalPneus = itens.reduce((a, it) => a + (Number(it.quantidade) || 0), 0);
+  const ehRep = e.origem === "representante";
+  const avisos = etapa === "PRE_VENDA" ? avisosEstoquePedido(e, saldoDe) : {};
+
+  const itensHtml = itens.map(it => {
+    const prod = getProduto(it.codigo);
+    const qtd = Number(it.quantidade) || 0;
+    const unit = it.valorUnitario != null && qtd > 0 ? (it.valorTotal || 0) / qtd : null;
+    const av = avisos[it.codigo];
+    return `
+      <li class="kc-item">
+        <span class="kc-qtd">${fmt(it.quantidade)}×</span>
+        <div class="kc-item-desc">
+          <div class="kc-medida">${escapeHtml(prod ? prod.medida : "(produto removido)")}</div>
+          <div class="kc-item-sub">
+            <span>${escapeHtml(it.codigo)}</span>
+            ${unit != null ? `<span>${formatMoney(unit)}/un${it.desconto ? ` <span class="kc-desc">−${it.desconto}%</span>` : ""}</span>` : ""}
+          </div>
+          ${av ? (av.nivel === "zera"
+            ? `<div class="kc-aviso zera">▲ Vai zerar o estoque${av.falta > 0 ? ` · faltam ${fmt(av.falta)}` : ""}</div>`
+            : `<div class="kc-aviso baixo">▲ Estoque ficará baixo · restam ${fmt(av.restam)} un.</div>`) : ""}
+        </div>
+        ${it.valorUnitario != null ? `<b class="kc-valor">${formatMoney(it.valorTotal)}</b>` : ""}
+      </li>
+    `;
+  }).join("");
+
+  // última alteração do pedido (o sistema não guarda a data em que entrou na etapa)
+  let idadeHtml = "";
+  if (e.updatedAt && etapa !== "FINALIZADOS") {
+    const dias = Math.max(0, Math.floor((Date.now() - new Date(e.updatedAt).getTime()) / 86400000));
+    const txt = dias === 0 ? "alterado hoje" : dias === 1 ? "alterado há 1 dia" : `alterado há ${dias} dias`;
+    idadeHtml = `<span class="kc-idade${dias >= 5 ? " alerta" : ""}" title="Última alteração: ${escapeHtml(new Date(e.updatedAt).toLocaleString("pt-BR"))}">${txt}</span>`;
+  }
+
+  const qtdZera = Object.values(avisos).filter(a => a.nivel === "zera").length;
+  const qtdBaixo = Object.values(avisos).filter(a => a.nivel === "baixo").length;
+  const resumoEstoque = [
+    qtdZera ? `${qtdZera} vai${qtdZera > 1 ? "m" : ""} zerar` : "",
+    qtdBaixo ? `${qtdBaixo} vai${qtdBaixo > 1 ? "m" : ""} ficar baixo` : ""
+  ].filter(Boolean).join(", ");
+
+  const pagamento = e.formaPagamento || e.condicaoPagamento || e.tabelaPrecoCondicao || "";
+  const frete = e.transportadora || e.condicaoFrete || "";
+  const tabela = [e.tabelaPrecoRegiao, TIPO_CLIENTE_LABEL[e.tabelaPrecoTipoCliente] || null].filter(Boolean).join(" · ");
+  const local = [e.destino ? `📍 ${escapeHtml(e.destino)}` : "", tabela ? `tabela ${escapeHtml(tabela)}` : ""].filter(Boolean).join(" · ");
+
+  return `
+    <div class="kanban-card kc${ehRep ? " kc-rep" : ""}" data-id="${e.id}">
+      <div class="kc-topo"><span class="kc-num">${escapeHtml(e.numeroNF || e.numeroPedido || "Sem NF")}</span>${idadeHtml}</div>
+      <div class="kc-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
+      ${(e.vendedor || e.data || ehRep) ? `
+        <div class="kc-quem">
+          ${e.vendedor ? `<span class="kc-av">${escapeHtml(iniciaisNome(e.vendedor))}</span><span>${escapeHtml(e.vendedor)}</span>` : ""}
+          ${e.data ? `<span class="kc-sep">·</span><span>${formatDateBR(e.data)}</span>` : ""}
+          ${ehRep ? `<span class="kc-rep-chip">Representante</span>` : ""}
+        </div>` : ""}
+      ${itens.length ? `<ul class="kc-itens">${itensHtml}</ul>` : ""}
+      ${temValores ? `<div class="kc-total"><span>Total${itens.length > 1 ? ` · ${fmt(totalPneus)} pneus` : ""}</span><b>${formatMoney(totalPedido)}</b></div>` : ""}
+      ${(pagamento || frete) ? `
+        <div class="kc-cond">
+          ${pagamento ? `<div><small>Pagamento</small><span>${escapeHtml(pagamento)}</span></div>` : ""}
+          ${frete ? `<div><small>Frete</small><span>${escapeHtml(frete)}</span></div>` : ""}
+        </div>` : ""}
+      ${local ? `<div class="kc-local">${local}</div>` : ""}
+      <div class="kc-rodape">
+        ${e.reserva ? `<span class="kanban-card-tag reserva">RESERVA</span>` : ""}
+        <span class="kanban-card-tag cte ${(e.cteStatus || "aguardando").replace("_", "-")}">${CTE_STATUS_LABEL[e.cteStatus] || CTE_STATUS_LABEL.aguardando}</span>
+        ${e.dataPrevista ? `<span class="kanban-card-tag">Prev. ${formatDateBR(e.dataPrevista)}</span>` : ""}
+        ${e.dataEntrega ? `<span class="kanban-card-tag entregue">Entregue ${formatDateBR(e.dataEntrega)}</span>` : ""}
+        ${e.anexos && e.anexos.length ? `<span class="kanban-card-tag">${e.anexos.length} anexo${e.anexos.length > 1 ? "s" : ""}</span>` : ""}
+        ${resumoEstoque ? `<span class="kc-resumo-estoque">Estoque: ${resumoEstoque}</span>` : ""}
+      </div>
+    </div>
+  `;
+}
+
 function renderEntregas() {
-  const search = (document.getElementById("entregaSearch").value || "").trim().toLowerCase();
+  const search =(document.getElementById("entregaSearch").value || "").trim().toLowerCase();
   let rows = state.entregas.filter(e => e.reservaStatus !== "pendente" && e.reservaStatus !== "estornada" && !e.cancelado && etapaVisivel(e.etapa));
   if (search) {
     rows = rows.filter(e => [e.numeroNF, e.numeroPedido, e.cliente, e.transportadora].join(" ").toLowerCase().includes(search));
   }
 
   document.getElementById("entregaEmpty").style.display = state.entregas.length === 0 ? "block" : "none";
+
+  // saldo de cada medida calculado uma vez por desenho do quadro (os avisos de estoque da Pré-venda usam)
+  const saldoCache = {};
+  const saldoDe = cod => (cod in saldoCache) ? saldoCache[cod] : (saldoCache[cod] = computeProdutoTotais(cod).saldo);
 
   ETAPAS_PEDIDO.forEach(etapa => {
     const col = document.getElementById("col" + etapa);
@@ -4672,45 +4779,7 @@ function renderEntregas() {
     colunaEl.classList.toggle("so-envio", soEnvio);
     const itens = rows.filter(e => e.etapa === etapa);
     document.getElementById("count" + etapa).textContent = soEnvio ? "→" : itens.length;
-    col.innerHTML = itens.map(e => {
-      const temValores = (e.itens || []).some(it => it.valorUnitario != null);
-      const totalPedido = temValores ? (e.itens || []).reduce((a, it) => a + (it.valorTotal || 0), 0) : 0;
-      const itensHtml = (e.itens || []).map(it => {
-        const prod = getProduto(it.codigo);
-        return `
-          <li>
-            <span class="mono">${escapeHtml(it.codigo)}</span>
-            <span class="medida-txt">${escapeHtml(prod ? prod.medida : "(produto removido)")}</span>
-            <span class="num mono">${fmt(it.quantidade)}</span>
-            ${it.valorUnitario != null ? `
-              <div class="kanban-item-valores">
-                ${formatMoney(it.valorUnitario)}${it.desconto ? ` (-${it.desconto}%)` : ""} = <b>${formatMoney(it.valorTotal)}</b>
-              </div>
-            ` : ""}
-          </li>
-        `;
-      }).join("");
-      return `
-        <div class="kanban-card" data-id="${e.id}">
-          <div class="kanban-card-nf">${escapeHtml(e.numeroNF || e.numeroPedido || "Sem NF")}</div>
-          <div class="kanban-card-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
-          ${e.itens && e.itens.length ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
-          ${temValores ? `<div class="kanban-card-total">Total: <b>${formatMoney(totalPedido)}</b></div>` : ""}
-          ${e.destino ? `<div class="kanban-card-endereco">📍 ${escapeHtml(e.destino)}</div>` : ""}
-          <div class="kanban-card-meta">
-            ${e.reserva ? `<span class="kanban-card-tag reserva">RESERVA</span>` : ""}
-            ${e.origem === "representante" ? `<span class="kanban-card-tag representante">Pedido do representante</span>` : ""}
-            ${(e.tabelaPrecoRegiao || e.tabelaPrecoTipoCliente || e.tabelaPrecoCondicao) ? `<span class="kanban-card-tag">${escapeHtml([e.tabelaPrecoRegiao, TIPO_CLIENTE_LABEL[e.tabelaPrecoTipoCliente] || null, e.tabelaPrecoCondicao].filter(Boolean).join(" · "))}</span>` : ""}
-            ${e.transportadora ? `<span class="kanban-card-tag">${escapeHtml(e.transportadora)}</span>` : ""}
-            ${e.formaPagamento ? `<span class="kanban-card-tag">${escapeHtml(e.formaPagamento)}</span>` : ""}
-            ${e.dataPrevista ? `<span class="kanban-card-tag">Prev. ${formatDateBR(e.dataPrevista)}</span>` : ""}
-            ${e.dataEntrega ? `<span class="kanban-card-tag entregue">Entregue ${formatDateBR(e.dataEntrega)}</span>` : ""}
-            ${e.anexos && e.anexos.length ? `<span class="kanban-card-tag">${e.anexos.length} anexo${e.anexos.length > 1 ? "s" : ""}</span>` : ""}
-            <span class="kanban-card-tag cte ${(e.cteStatus || "aguardando").replace("_", "-")}">${CTE_STATUS_LABEL[e.cteStatus] || CTE_STATUS_LABEL.aguardando}</span>
-          </div>
-        </div>
-      `;
-    }).join("");
+    col.innerHTML = itens.map(e => cardEntregaHtml(e, etapa, saldoDe)).join("");
   });
 
   document.querySelectorAll(".kanban-card").forEach(card => {
