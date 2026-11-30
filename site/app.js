@@ -4722,13 +4722,13 @@ function cardEntregaHtml(e, etapa, saldoDe) {
             <span>${escapeHtml(it.codigo)}</span>
             ${unit != null ? `<span>${formatMoney(unit)}/un${it.desconto ? ` <span class="kc-desc">−${it.desconto}%</span>` : ""}</span>` : ""}
           </div>
+          ${it.valorUnitario != null ? `<b class="kc-valor">${formatMoney(it.valorTotal)}</b>` : ""}
           ${av ? (av.nivel === "falta"
             ? `<div class="kc-aviso zera">▲ Estoque insuficiente · faltam ${fmt(av.falta)} un.</div>`
             : av.nivel === "zera"
             ? `<div class="kc-aviso zera">▲ Este pedido zera o estoque da medida</div>`
             : `<div class="kc-aviso baixo">▲ Deixa o estoque baixo · restam ${fmt(av.restam)} un.</div>`) : ""}
         </div>
-        ${it.valorUnitario != null ? `<b class="kc-valor">${formatMoney(it.valorTotal)}</b>` : ""}
       </li>
     `;
   }).join("");
