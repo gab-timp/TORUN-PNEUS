@@ -897,6 +897,8 @@ function createItemRowRep() {
   tr.querySelectorAll(".rep-item-qtd, .rep-item-valor, .rep-item-desconto").forEach(inp => {
     inp.addEventListener("input", recalcularTotais);
   });
+  // quantidade acima do saldo trava o envio: reavalia todas as linhas (a mesma medida pode estar em mais de uma)
+  tr.querySelector(".rep-item-qtd").addEventListener("input", atualizarAvisosEstoqueRep);
   // Marca o valor como digitado à mão -- só dispara em digitação de verdade
   // (setar .value por JS, como preencherValorSugerido faz, não dispara "input"),
   // então dá pra distinguir sugestão automática de edição manual sem precisar
@@ -923,12 +925,12 @@ function createItemRowRep() {
     // não faz sentido continuar "travado" pro produto novo.
     delete tr.querySelector(".rep-item-valor").dataset.manual;
     preencherValorSugerido(tr, codigo);
-    atualizarAvisoEstoqueRep(tr);
+    atualizarAvisosEstoqueRep();
   }
 
   buscaInput.addEventListener("input", () => {
     codigoInput.value = "";
-    atualizarAvisoEstoqueRep(tr);
+    atualizarAvisosEstoqueRep();
     renderProdutoComboLista(combolista, buscaInput.value);
   });
   buscaInput.addEventListener("focus", () => renderProdutoComboLista(combolista, buscaInput.value));
@@ -950,6 +952,7 @@ function createItemRowRep() {
     tr.remove();
     recalcularTotais();
     updateRemoveVisibilityRep();
+    atualizarAvisosEstoqueRep();
     atualizarBannerEstoqueRep(false);
   });
   return tr;
@@ -957,23 +960,46 @@ function createItemRowRep() {
 
 /* ---------------- aviso e trava de estoque por item (pedido novo) ---------------- */
 
-// "zerado" = saldo <= 0 (trava o envio); "baixo" = saldo > 0 e abaixo do limite
-// configurado em Administração (só avisa). Mesmo critério de statusEstoque().
-function atualizarAvisoEstoqueRep(tr) {
+// "zerado" = saldo <= 0 e "excede" = quantidade pedida (somando as linhas da mesma medida) acima do saldo:
+// os dois travam o envio. "baixo" = saldo > 0 e abaixo do limite configurado em Administração (só avisa).
+// Mesmo critério de statusEstoque().
+function qtdPedidaPorCodigoRep() {
+  const porCodigo = {};
+  document.querySelectorAll("#repItens tr").forEach(r => {
+    const cod = r.querySelector(".rep-item-produto").value;
+    if (cod) porCodigo[cod] = (porCodigo[cod] || 0) + (parseFloat(r.querySelector(".rep-item-qtd").value) || 0);
+  });
+  return porCodigo;
+}
+
+function atualizarAvisosEstoqueRep() {
+  const porCodigo = qtdPedidaPorCodigoRep();
+  document.querySelectorAll("#repItens tr").forEach(r => atualizarAvisoEstoqueRep(r, porCodigo));
+}
+
+function atualizarAvisoEstoqueRep(tr, porCodigo) {
   const antigo = tr.querySelector(".estoque-aviso-linha");
   if (antigo) antigo.remove();
   tr.classList.remove("estoque-baixo", "estoque-zerado");
+  delete tr.dataset.estoqueMotivo;
   const codigo = tr.querySelector(".rep-item-produto").value;
   if (codigo) {
     const saldo = computeSaldoProduto(codigo);
     const status = statusEstoque(saldo);
-    const nivel = status === "esgotado" ? "zerado" : (status === "baixo" ? "baixo" : null);
+    const qtdTotal = (porCodigo || qtdPedidaPorCodigoRep())[codigo] || 0;
+    const nivel = status === "esgotado" ? "zerado" : (qtdTotal > saldo ? "excede" : (status === "baixo" ? "baixo" : null));
     if (nivel) {
-      tr.classList.add("estoque-" + nivel);
+      tr.classList.add(nivel === "baixo" ? "estoque-baixo" : "estoque-zerado");
+      if (nivel === "excede") tr.dataset.estoqueMotivo = "excede";
       const aviso = nivel === "zerado"
         ? `<div class="estoque-aviso zerado">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
             <span>Sem estoque — não dá pra pedir</span>
+          </div>`
+        : nivel === "excede"
+        ? `<div class="estoque-aviso zerado">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
+            <span>Estoque <span class="mono">${saldo} un.</span> — pedido de <span class="mono">${qtdTotal}</span>, faltam <span class="mono">${qtdTotal - saldo}</span></span>
           </div>`
         : `<div class="estoque-aviso baixo">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5"/><path d="M12 17.6v.1"/></svg>
@@ -992,12 +1018,16 @@ function atualizarAvisoEstoqueRep(tr) {
 // some sozinha quando a última linha zerada é trocada ou removida.
 function atualizarBannerEstoqueRep(forcarMostrar) {
   const banner = document.getElementById("repAvisoEstoque");
-  const zerados = [...new Set(Array.from(document.querySelectorAll("#repItens tr.estoque-zerado"))
-    .map(tr => tr.querySelector(".rep-item-produto-busca").value))];
-  if (!zerados.length) { banner.style.display = "none"; return; }
+  const travadas = Array.from(document.querySelectorAll("#repItens tr.estoque-zerado"));
+  const nomes = tr => tr.querySelector(".rep-item-produto-busca").value;
+  const zerados = [...new Set(travadas.filter(tr => tr.dataset.estoqueMotivo !== "excede").map(nomes))];
+  const acima = [...new Set(travadas.filter(tr => tr.dataset.estoqueMotivo === "excede").map(nomes))];
+  if (!zerados.length && !acima.length) { banner.style.display = "none"; return; }
   if (!forcarMostrar && banner.style.display === "none") return;
-  document.getElementById("repAvisoEstoqueTexto").textContent =
-    `Tire ${zerados.length > 1 ? "as medidas sem estoque" : "a medida sem estoque"} pra continuar: ${zerados.join("; ")}.`;
+  const partes = [];
+  if (zerados.length) partes.push(`Tire ${zerados.length > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${zerados.join("; ")}.`);
+  if (acima.length) partes.push(`Reduza a quantidade acima do estoque: ${acima.join("; ")}.`);
+  document.getElementById("repAvisoEstoqueTexto").textContent = partes.join(" ");
   banner.style.display = "flex";
 }
 
@@ -2193,11 +2223,13 @@ async function salvarPedidoRep() {
     toast("Adicione ao menos um item ao pedido.");
     return;
   }
-  // Trava: medida com saldo zerado não passa, pra ninguém. Só na tela -- o banco não barra.
+  // Trava: medida com saldo zerado, ou com quantidade acima do saldo, não passa, pra ninguém.
+  // Só na tela -- o banco não barra.
   let temSemEstoque = false;
+  const porCodigoEstoque = qtdPedidaPorCodigoRep();
   rows.forEach(tr => {
-    const info = atualizarAvisoEstoqueRep(tr);
-    if (info && info.nivel === "zerado") temSemEstoque = true;
+    const info = atualizarAvisoEstoqueRep(tr, porCodigoEstoque);
+    if (info && (info.nivel === "zerado" || info.nivel === "excede")) temSemEstoque = true;
   });
   if (temSemEstoque) {
     atualizarBannerEstoqueRep(true);

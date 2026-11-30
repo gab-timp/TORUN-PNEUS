@@ -2031,16 +2031,39 @@ function renderProdutoSelects() {
 
 // "zerado" = saldo <= 0 (trava o pedido novo); "baixo" = saldo > 0 e abaixo do limite
 // configurado em Administração (só avisa). Mesmo critério de statusEstoque().
-function nivelEstoqueItem(codigo) {
+// "excede" = a quantidade pedida (somando as linhas da mesma medida) passa do saldo (trava o pedido novo).
+function nivelEstoqueItem(codigo, qtdPedida) {
   if (!codigo) return null;
   const saldo = computeProdutoTotais(codigo).saldo;
   const status = statusEstoque(saldo);
   if (status === "esgotado") return { nivel: "zerado", saldo };
+  if (qtdPedida > saldo) return { nivel: "excede", saldo, qtd: qtdPedida };
   if (status === "baixo") return { nivel: "baixo", saldo };
   return null;
 }
 
+// quantidade pedida por código no formulário de novo pedido (soma as linhas repetidas da mesma medida)
+function qtdPedidaPorCodigoNovoPedido() {
+  const porCodigo = {};
+  document.querySelectorAll("#pedItens .item-row").forEach(r => {
+    const cod = r.querySelector(".item-produto").value;
+    if (cod) porCodigo[cod] = (porCodigo[cod] || 0) + (parseFloat(r.querySelector(".item-qtd").value) || 0);
+  });
+  return porCodigo;
+}
+
+function atualizarAvisosEstoqueNovoPedido() {
+  const porCodigo = qtdPedidaPorCodigoNovoPedido();
+  document.querySelectorAll("#pedItens .item-row").forEach(r => atualizarAvisoEstoqueLinha(r, porCodigo));
+}
+
 function estoqueAvisoHTML(info) {
+  if (info.nivel === "excede") {
+    return `<div class="estoque-aviso zerado">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
+      <span>Estoque <span class="mono">${info.saldo} un.</span> — pedido de <span class="mono">${info.qtd}</span>, faltam <span class="mono">${info.qtd - info.saldo}</span></span>
+    </div>`;
+  }
   if (info.nivel === "zerado") {
     return `<div class="estoque-aviso zerado">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
@@ -2055,14 +2078,15 @@ function estoqueAvisoHTML(info) {
 
 // Redesenha o aviso da linha conforme a medida escolhida; devolve o nível ou null.
 // Só vale pra pedido NOVO: ao editar um pedido que já existe, a linha fica como estava.
-function atualizarAvisoEstoqueLinha(row) {
+function atualizarAvisoEstoqueLinha(row, porCodigo) {
   const antigo = row.querySelector(".estoque-aviso-linha");
   if (antigo) antigo.remove();
   row.classList.remove("estoque-baixo", "estoque-zerado");
   if (editingPedidoId) return null;
-  const info = nivelEstoqueItem(row.querySelector(".item-produto").value);
+  const codigo = row.querySelector(".item-produto").value;
+  const info = nivelEstoqueItem(codigo, (porCodigo || qtdPedidaPorCodigoNovoPedido())[codigo] || 0);
   if (!info) return null;
-  row.classList.add("estoque-" + info.nivel);
+  row.classList.add(info.nivel === "baixo" ? "estoque-baixo" : "estoque-zerado");
   row.insertAdjacentHTML("beforeend", `<div class="estoque-aviso-linha">${estoqueAvisoHTML(info)}</div>`);
   return info;
 }
@@ -2080,7 +2104,7 @@ function createItemRow(containerId, comProcesso) {
   `;
   produtoComboAprimorar(row.querySelector(".item-produto"));
   if (containerId === "pedItens") {
-    const atualizarAviso = () => atualizarAvisoEstoqueLinha(row);
+    const atualizarAviso = () => atualizarAvisosEstoqueNovoPedido();
     row.querySelector(".item-produto").addEventListener("change", atualizarAviso);
     row.querySelector(".item-qtd").addEventListener("input", atualizarAviso);
   }
@@ -5342,18 +5366,24 @@ function initEntregas() {
       itens.push(item);
     }
 
-    // Trava de pedido NOVO: medida com saldo zerado não passa, pra ninguém. Só na tela --
-    // o banco não barra. Pedido já existente (edição) segue como antes.
+    // Trava de pedido NOVO: medida com saldo zerado, ou com quantidade acima do saldo, não passa,
+    // pra ninguém. Só na tela -- o banco não barra. Pedido já existente (edição) segue como antes.
     if (!editingPedidoId) {
       const semEstoque = new Set();
+      const acimaDoSaldo = new Set();
+      const porCodigo = qtdPedidaPorCodigoNovoPedido();
       rows.forEach(row => {
-        const info = atualizarAvisoEstoqueLinha(row);
-        if (info && info.nivel === "zerado") {
-          semEstoque.add(row.querySelector(".item-produto").selectedOptions[0].textContent);
-        }
+        const info = atualizarAvisoEstoqueLinha(row, porCodigo);
+        if (!info) return;
+        const nome = row.querySelector(".item-produto").selectedOptions[0].textContent;
+        if (info.nivel === "zerado") semEstoque.add(nome);
+        else if (info.nivel === "excede") acimaDoSaldo.add(`${nome} (estoque ${info.saldo}, pedido ${info.qtd})`);
       });
-      if (semEstoque.size) {
-        toast(`Pedido não foi salvo. Tire ${semEstoque.size > 1 ? "as medidas sem estoque" : "a medida sem estoque"} pra continuar: ${[...semEstoque].join("; ")}.`, 6000);
+      if (semEstoque.size || acimaDoSaldo.size) {
+        const partes = [];
+        if (semEstoque.size) partes.push(`Tire ${semEstoque.size > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${[...semEstoque].join("; ")}.`);
+        if (acimaDoSaldo.size) partes.push(`Reduza a quantidade acima do estoque: ${[...acimaDoSaldo].join("; ")}.`);
+        toast(`Pedido não foi salvo. ${partes.join(" ")}`, 8000);
         return;
       }
     }
