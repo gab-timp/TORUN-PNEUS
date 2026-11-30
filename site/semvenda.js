@@ -336,7 +336,7 @@ function svCarregarDados(forcar) {
 
 // chamado pelo setView() do app.js sempre que uma tela sv-* abre
 async function svAoAbrirView(view) {
-  if (!["sv-produtos", "sv-previsto", "sv-catalogo", "sv-reserva", "sv-dashboard", "sv-estoque", "sv-armazenagem", "sv-relatoriopreco", "sv-clientes"].includes(view)) return;
+  if (!["sv-produtos", "sv-previsto", "sv-catalogo", "sv-reserva", "sv-dashboard", "sv-estoque", "sv-armazenagem", "sv-relatoriopreco", "sv-clientes", "sv-relatorios"].includes(view)) return;
   if (!(await svCarregarDados())) return;
   // o cadastro de clientes tem carga própria (tabela sv_clientes): só as telas que o usam dependem dele
   if (["sv-clientes", "sv-reserva", "sv-relatoriopreco"].includes(view) && !(await svCarregarClientes(view === "sv-clientes"))) return;
@@ -348,6 +348,7 @@ async function svAoAbrirView(view) {
   else if (view === "sv-dashboard") svRenderDashboard();
   else if (view === "sv-estoque") svRenderEstoque();
   else if (view === "sv-armazenagem") svRenderArmazenagem();
+  else if (view === "sv-relatorios") svRenderRelatorios();
   else if (view === "sv-relatoriopreco") svAbrirProposta();
   else if (view === "sv-clientes") svRenderClientes();
   else svRenderReserva();

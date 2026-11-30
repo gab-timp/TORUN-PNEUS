@@ -355,6 +355,9 @@
         <button class="nav-item" data-view="sv-armazenagem" data-label="Armazenagem">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-warehouse"/></svg> Armazenagem
         </button>
+        <button class="nav-item" data-view="sv-relatorios" data-label="Relatórios">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Relatórios
+        </button>
       </div>
       <!-- mesma tela Administração do menu do Torun (só admin): é nela que o admin cadastra os vendedores internos da Reserva -->
       <div class="nav-group admin-only" data-group="sv-gestao">
@@ -937,6 +940,110 @@
           </div>
           <div class="empty-state" id="svPropEmpty" style="display:none;"></div>
           <div class="sv-prop-rodape" id="svPropRodape"></div>
+        </div>
+      </div>
+    </section>
+    <!-- Relatórios do Sem Venda: mesmos cartões e botões do Varejo; as contas ficam em semvenda-relatorios.js -->
+    <section id="view-sv-relatorios" class="view">
+      <div class="page-head"><div><h1>Relatórios</h1><div class="sub">Gere relatórios em PDF ou Excel a partir dos dados atuais.</div></div></div>
+      <div class="report-grid">
+        <div class="card report-card" data-report="svEstoque">
+          <div class="card-head"><h2>Estoque atual</h2></div>
+          <div class="note">Saldo por produto e armazém — chegou, reservado, vendido e disponível, com os dias parados desde a chegada, na data de hoje.</div>
+          <div class="form-row">
+            <div class="field">
+              <label>Produtos a incluir</label>
+              <select class="report-filtro">
+                <option value="">Todos</option>
+                <option value="disponivel">Só com saldo disponível</option>
+                <option value="zerado">Só com saldo zerado</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Armazém</label>
+              <select class="report-filtro2" id="svRelEstArmazem"><option value="">Todos os armazéns</option></select>
+            </div>
+            <div class="field">
+              <label>Marca (opcional)</label>
+              <select class="report-filtro3" id="svRelEstMarca"><option value="">Todas as marcas</option></select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn outline report-btn-pdf">Gerar PDF</button>
+            <button type="button" class="btn primary report-btn-excel">Gerar Excel</button>
+          </div>
+        </div>
+
+        <div class="card report-card" data-report="svPrevisto">
+          <div class="card-head"><h2>Estoque previsto</h2></div>
+          <div class="note">Processos por medida — status, armazém, chegada, quanto já está reservado ou vendido e quanto está livre, com o custo quando informado. O "livre" só vale para o que ainda vem; o que já chegou está no Estoque atual.</div>
+          <div class="form-row report-daterange">
+            <div class="field">
+              <label>Mostrar</label>
+              <select class="report-filtro">
+                <option value="falta">Só o que falta chegar</option>
+                <option value="chegou">Só o que já chegou</option>
+                <option value="tudo">Todos os processos</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Armazém</label>
+              <select class="report-filtro2" id="svRelPrevArmazem"><option value="">Todos os armazéns</option></select>
+            </div>
+            <div class="field">
+              <label>Chegada de</label>
+              <input type="date" class="report-de">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input type="date" class="report-ate">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn outline report-btn-pdf">Gerar PDF</button>
+            <button type="button" class="btn primary report-btn-excel">Gerar Excel</button>
+          </div>
+        </div>
+
+        <div class="card report-card" data-report="svReservasVendas">
+          <div class="card-head"><h2>Reservas e vendas</h2></div>
+          <div class="note">Cada produto reservado ou vendido, com cliente, vendedor, representante, preço e forma de pagamento, no período escolhido. A data da venda é o dia em que foi confirmada.</div>
+          <div class="form-row report-daterange">
+            <div class="field">
+              <label>Situação</label>
+              <select class="report-filtro">
+                <option value="">Reservas e vendas</option>
+                <option value="ativa">Só reservas em aberto</option>
+                <option value="vendida">Só vendas</option>
+                <option value="cancelada">Só canceladas</option>
+                <option value="todas">Todas as situações</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>De</label>
+              <input type="date" class="report-de">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input type="date" class="report-ate">
+            </div>
+            <div class="field">
+              <label>Vendedor interno</label>
+              <select class="report-filtro2" id="svRelResVendedor"><option value="">Todos os vendedores</option></select>
+            </div>
+            <div class="field">
+              <label>Representante</label>
+              <select class="report-filtro3" id="svRelResRepresentante"><option value="">Todos os representantes</option></select>
+            </div>
+            <div class="field">
+              <label>Armazém</label>
+              <select class="report-agrupar" id="svRelResArmazem"><option value="">Todos os armazéns</option></select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn outline report-btn-pdf">Gerar PDF</button>
+            <button type="button" class="btn primary report-btn-excel">Gerar Excel</button>
+          </div>
         </div>
       </div>
     </section>
@@ -5106,7 +5213,8 @@
 
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=67"></script>
+<script src="semvenda.js?v=68"></script>
+<script src="semvenda-relatorios.js?v=1"></script>
 <script src="crm.js?v=50"></script>
 <script src="crm-ligacoes.js?v=11"></script>
 <script src="crm-perfil.js?v=11"></script>
@@ -5120,6 +5228,6 @@
 <script src="crm-relatorio.js?v=3"></script>
 <script src="crm-editar.js?v=3"></script>
 <script src="usuarios.js?v=9"></script>
-<script src="app.js?v=313"></script>
+<script src="app.js?v=314"></script>
 </body>
 </html>

@@ -11362,6 +11362,9 @@ const REPORT_DEFS = {
   }
 };
 
+// relatórios do Sem Venda (semvenda-relatorios.js, carregado antes deste arquivo)
+if (typeof SV_REPORT_DEFS !== "undefined") Object.assign(REPORT_DEFS, SV_REPORT_DEFS);
+
 function buildReportPrintHtml(def, de, ate, data) {
   const { rows, summaryLines } = data;
   // colunas "soExcel" não entram no PDF (o Excel/CSV usa todas)
