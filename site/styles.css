@@ -2729,7 +2729,7 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 .kc-cond span{font-size:11.5px; font-weight:700; overflow-wrap:anywhere;}
 .kc-local{font-size:10.5px; color:var(--ink-soft); margin-top:8px; line-height:1.35;}
 .kc-rodape{display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:9px; padding-top:8px; border-top:1px dashed var(--line);}
-.kc-resumo-estoque{font-size:10px; font-weight:700; color:var(--danger); margin-left:auto;}
+.kc-resumo-estoque{flex:0 0 100%; font-size:10px; font-weight:700; color:var(--danger); line-height:1.35; margin-top:2px;}
 .kanban-card-tag.cte.aguardando{background:var(--orange-pale); color:var(--orange-deep); border-color:var(--orange);}
 .kanban-card-tag.cte.recebido{background:var(--status-good-pale); color:var(--status-good); border-color:var(--status-good-border);}
 .kanban-card-tag.cte.cliente-retira{background:#E4EEFD; color:#1D4FA8; border-color:#2F80ED;}

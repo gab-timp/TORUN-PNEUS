@@ -994,16 +994,16 @@ function atualizarAvisoEstoqueRep(tr, porCodigo) {
       const aviso = nivel === "zerado"
         ? `<div class="estoque-aviso zerado">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
-            <span>Sem estoque — não dá pra pedir</span>
+            <span>Medida sem estoque. Remova este item para continuar.</span>
           </div>`
         : nivel === "excede"
         ? `<div class="estoque-aviso zerado">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
-            <span>Estoque <span class="mono">${saldo} un.</span> — pedido de <span class="mono">${qtdTotal}</span>, faltam <span class="mono">${qtdTotal - saldo}</span></span>
+            <span>Só há <span class="mono">${saldo} un.</span> em estoque e o pedido tem <span class="mono">${qtdTotal}</span>. Reduza para no máximo <span class="mono">${saldo}</span>.</span>
           </div>`
         : `<div class="estoque-aviso baixo">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5"/><path d="M12 17.6v.1"/></svg>
-            <span>Estoque baixo: <span class="mono">${saldo} un.</span></span>
+            <span>Estoque baixo: restam só <span class="mono">${saldo} un.</span> desta medida.</span>
           </div>`;
       tr.querySelector(".produto-combo").insertAdjacentHTML("afterend", `<div class="estoque-aviso-linha">${aviso}</div>`);
       atualizarBannerEstoqueRep(false);
@@ -1025,8 +1025,8 @@ function atualizarBannerEstoqueRep(forcarMostrar) {
   if (!zerados.length && !acima.length) { banner.style.display = "none"; return; }
   if (!forcarMostrar && banner.style.display === "none") return;
   const partes = [];
-  if (zerados.length) partes.push(`Tire ${zerados.length > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${zerados.join("; ")}.`);
-  if (acima.length) partes.push(`Reduza a quantidade acima do estoque: ${acima.join("; ")}.`);
+  if (zerados.length) partes.push(`Remova ${zerados.length > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${zerados.join("; ")}.`);
+  if (acima.length) partes.push(`Reduza ${acima.length > 1 ? "as quantidades que passam" : "a quantidade que passa"} do estoque: ${acima.join("; ")}.`);
   document.getElementById("repAvisoEstoqueTexto").textContent = partes.join(" ");
   banner.style.display = "flex";
 }

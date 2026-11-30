@@ -2061,18 +2061,18 @@ function estoqueAvisoHTML(info) {
   if (info.nivel === "excede") {
     return `<div class="estoque-aviso zerado">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
-      <span>Estoque <span class="mono">${info.saldo} un.</span> — pedido de <span class="mono">${info.qtd}</span>, faltam <span class="mono">${info.qtd - info.saldo}</span></span>
+      <span>Só há <span class="mono">${info.saldo} un.</span> em estoque e o pedido tem <span class="mono">${info.qtd}</span>. Reduza para no máximo <span class="mono">${info.saldo}</span>.</span>
     </div>`;
   }
   if (info.nivel === "zerado") {
     return `<div class="estoque-aviso zerado">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
-      <span>Sem estoque — não dá pra pedir</span>
+      <span>Medida sem estoque. Remova este item para continuar.</span>
     </div>`;
   }
   return `<div class="estoque-aviso baixo">
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 10v4.5"/><path d="M12 17.6v.1"/></svg>
-    <span>Estoque baixo: <span class="mono">${info.saldo} un.</span></span>
+    <span>Estoque baixo: restam só <span class="mono">${info.saldo} un.</span> desta medida.</span>
   </div>`;
 }
 
@@ -4693,7 +4693,8 @@ function avisosEstoquePedido(e, saldoDe) {
   const res = {};
   Object.keys(porCodigo).forEach(cod => {
     const restante = saldoDe(cod) - porCodigo[cod];
-    if (restante <= 0) res[cod] = { nivel: "zera", falta: -restante };
+    if (restante < 0) res[cod] = { nivel: "falta", falta: -restante };
+    else if (restante === 0) res[cod] = { nivel: "zera" };
     else if (restante < ESTOQUE_BAIXO_LIMITE) res[cod] = { nivel: "baixo", restam: restante };
   });
   return res;
@@ -4721,9 +4722,11 @@ function cardEntregaHtml(e, etapa, saldoDe) {
             <span>${escapeHtml(it.codigo)}</span>
             ${unit != null ? `<span>${formatMoney(unit)}/un${it.desconto ? ` <span class="kc-desc">−${it.desconto}%</span>` : ""}</span>` : ""}
           </div>
-          ${av ? (av.nivel === "zera"
-            ? `<div class="kc-aviso zera">▲ Vai zerar o estoque${av.falta > 0 ? ` · faltam ${fmt(av.falta)}` : ""}</div>`
-            : `<div class="kc-aviso baixo">▲ Estoque ficará baixo · restam ${fmt(av.restam)} un.</div>`) : ""}
+          ${av ? (av.nivel === "falta"
+            ? `<div class="kc-aviso zera">▲ Estoque insuficiente · faltam ${fmt(av.falta)} un.</div>`
+            : av.nivel === "zera"
+            ? `<div class="kc-aviso zera">▲ Este pedido zera o estoque da medida</div>`
+            : `<div class="kc-aviso baixo">▲ Deixa o estoque baixo · restam ${fmt(av.restam)} un.</div>`) : ""}
         </div>
         ${it.valorUnitario != null ? `<b class="kc-valor">${formatMoney(it.valorTotal)}</b>` : ""}
       </li>
@@ -4738,12 +4741,14 @@ function cardEntregaHtml(e, etapa, saldoDe) {
     idadeHtml = `<span class="kc-idade${dias >= 5 ? " alerta" : ""}" title="Última alteração: ${escapeHtml(new Date(e.updatedAt).toLocaleString("pt-BR"))}">${txt}</span>`;
   }
 
-  const qtdZera = Object.values(avisos).filter(a => a.nivel === "zera").length;
-  const qtdBaixo = Object.values(avisos).filter(a => a.nivel === "baixo").length;
+  const contaAviso = nivel => Object.values(avisos).filter(a => a.nivel === nivel).length;
+  const qtdFalta = contaAviso("falta"), qtdZera = contaAviso("zera"), qtdBaixo = contaAviso("baixo");
+  const itensTxt = n => `${n} ${n > 1 ? "itens" : "item"}`;
   const resumoEstoque = [
-    qtdZera ? `${qtdZera} vai${qtdZera > 1 ? "m" : ""} zerar` : "",
-    qtdBaixo ? `${qtdBaixo} vai${qtdBaixo > 1 ? "m" : ""} ficar baixo` : ""
-  ].filter(Boolean).join(", ");
+    qtdFalta ? `${itensTxt(qtdFalta)} sem estoque suficiente` : "",
+    qtdZera ? `${itensTxt(qtdZera)} ${qtdZera > 1 ? "zeram" : "zera"} o estoque` : "",
+    qtdBaixo ? `${itensTxt(qtdBaixo)} ${qtdBaixo > 1 ? "ficam" : "fica"} com estoque baixo` : ""
+  ].filter(Boolean).join(" · ");
 
   const pagamento = e.formaPagamento || e.condicaoPagamento || e.tabelaPrecoCondicao || "";
   const frete = e.transportadora || e.condicaoFrete || "";
@@ -4774,7 +4779,7 @@ function cardEntregaHtml(e, etapa, saldoDe) {
         ${e.dataPrevista ? `<span class="kanban-card-tag">Prev. ${formatDateBR(e.dataPrevista)}</span>` : ""}
         ${e.dataEntrega ? `<span class="kanban-card-tag entregue">Entregue ${formatDateBR(e.dataEntrega)}</span>` : ""}
         ${e.anexos && e.anexos.length ? `<span class="kanban-card-tag">${e.anexos.length} anexo${e.anexos.length > 1 ? "s" : ""}</span>` : ""}
-        ${resumoEstoque ? `<span class="kc-resumo-estoque">Estoque: ${resumoEstoque}</span>` : ""}
+        ${resumoEstoque ? `<span class="kc-resumo-estoque">${resumoEstoque}</span>` : ""}
       </div>
     </div>
   `;
@@ -5381,9 +5386,9 @@ function initEntregas() {
       });
       if (semEstoque.size || acimaDoSaldo.size) {
         const partes = [];
-        if (semEstoque.size) partes.push(`Tire ${semEstoque.size > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${[...semEstoque].join("; ")}.`);
-        if (acimaDoSaldo.size) partes.push(`Reduza a quantidade acima do estoque: ${[...acimaDoSaldo].join("; ")}.`);
-        toast(`Pedido não foi salvo. ${partes.join(" ")}`, 8000);
+        if (semEstoque.size) partes.push(`Remova ${semEstoque.size > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${[...semEstoque].join("; ")}.`);
+        if (acimaDoSaldo.size) partes.push(`Reduza ${acimaDoSaldo.size > 1 ? "as quantidades que passam" : "a quantidade que passa"} do estoque: ${[...acimaDoSaldo].join("; ")}.`);
+        toast(`Pedido não salvo. ${partes.join(" ")}`, 8000);
         return;
       }
     }
