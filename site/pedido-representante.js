@@ -890,11 +890,11 @@ function createItemRowRep() {
     </td>
     <td class="num"><input type="number" class="rep-item-qtd" min="1" step="1" placeholder="Qtd"></td>
     <td class="num"><input type="number" class="rep-item-valor" min="0" step="0.01" placeholder="0,00"></td>
-    <td class="num"><input type="number" class="rep-item-desconto" min="0" max="100" step="0.01" placeholder="0"></td>
+    <td class="num"><input type="number" class="rep-item-sugerido" min="0" step="0.01" placeholder="0,00"><div class="rep-item-desc-calc"></div></td>
     <td class="num rep-item-valor-total">${formatMoney(0)}</td>
     <td><button type="button" class="rep-item-remove" title="Remover item">×</button></td>
   `;
-  tr.querySelectorAll(".rep-item-qtd, .rep-item-valor, .rep-item-desconto").forEach(inp => {
+  tr.querySelectorAll(".rep-item-qtd, .rep-item-valor, .rep-item-sugerido").forEach(inp => {
     inp.addEventListener("input", recalcularTotais);
   });
   // quantidade acima do saldo trava o envio: reavalia todas as linhas (a mesma medida pode estar em mais de uma)
@@ -1038,7 +1038,6 @@ function preencherValorSugerido(tr, codigo) {
   // mudar região/tipo/condição enquanto ainda está preenchendo os filtros
   // (comum -- ninguém preenche os 3 de uma vez) apagava o valor digitado, sem
   // ter preço nenhum pra sugerir no lugar (achado em revisão de código).
-  if (valorInput.dataset.manual === "1") return;
   const regiao = document.getElementById("repCatalogoRegiao").value;
   const tipoCliente = document.getElementById("repCatalogoTipoCliente").value;
   const condicao = document.getElementById("repCatalogoCondicao").value;
@@ -1049,7 +1048,16 @@ function preencherValorSugerido(tr, codigo) {
     ? produtosPrecos.find(p =>
         p.codigo === codigo && p.regiao === regiao && p.tipo_cliente === tipoCliente && p.condicao_pagamento === condicao)
     : null;
-  valorInput.value = preco ? Number(preco.preco).toFixed(2) : "";
+  if (preco) {
+    // Preço da tabela: sempre vale e fica travado (sobrescreve até um valor digitado antes, de quando ainda não havia tabela).
+    valorInput.value = Number(preco.preco).toFixed(2);
+    valorInput.readOnly = true;
+    delete valorInput.dataset.manual;
+  } else {
+    // Sem preço pra combinação: destrava pra digitar; só limpa se o valor não foi digitado à mão.
+    valorInput.readOnly = false;
+    if (valorInput.dataset.manual !== "1") valorInput.value = "";
+  }
   recalcularTotais();
 }
 
@@ -2055,13 +2063,24 @@ function gerarRelatorioPrecoRep() {
   window.print();
 }
 
+// Valor unitário (tabela) e valor sugerido da linha; desconto = % do sugerido abaixo do unitário (negativo = acima).
+function valorLinhaRep(tr) {
+  const unit = parseFloat(tr.querySelector(".rep-item-valor").value) || 0;
+  const sug = parseFloat(tr.querySelector(".rep-item-sugerido").value) || 0;
+  const efetivo = sug > 0 ? sug : unit;
+  const desconto = (unit > 0 && sug > 0) ? (unit - sug) / unit * 100 : 0;
+  return { unit, sug, efetivo, desconto };
+}
+
 function recalcularTotais() {
   let total = 0;
   document.querySelectorAll("#repItens tr").forEach(tr => {
     const qtd = parseFloat(tr.querySelector(".rep-item-qtd").value) || 0;
     const valorUnit = parseFloat(tr.querySelector(".rep-item-valor").value) || 0;
-    const desconto = parseFloat(tr.querySelector(".rep-item-desconto").value) || 0;
-    const valorTotal = qtd * valorUnit * (1 - desconto / 100);
+    const { efetivo, desconto } = valorLinhaRep(tr);
+    const valorTotal = qtd * efetivo;
+    tr.querySelector(".rep-item-desc-calc").textContent = tr.querySelector(".rep-item-sugerido").value && valorUnit > 0
+      ? (desconto >= 0 ? "Desconto: " : "Acréscimo: ") + Math.abs(desconto).toFixed(2).replace(".", ",") + "%" : "";
     tr.querySelector(".rep-item-valor-total").textContent = formatMoney(valorTotal);
     total += valorTotal;
   });
@@ -2209,7 +2228,6 @@ async function salvarPedidoRep() {
     const codigo = tr.querySelector(".rep-item-produto").value;
     const qtdRaw = tr.querySelector(".rep-item-qtd").value;
     const valorRaw = tr.querySelector(".rep-item-valor").value;
-    const desconto = parseFloat(tr.querySelector(".rep-item-desconto").value) || 0;
     if (!codigo && !qtdRaw && !valorRaw) continue;
     const qtd = parseFloat(qtdRaw);
     const valorUnit = parseFloat(valorRaw);
@@ -2217,8 +2235,9 @@ async function salvarPedidoRep() {
       toast("Preencha produto, quantidade e valor unitário em todos os itens.");
       return;
     }
-    const valorTotal = qtd * valorUnit * (1 - desconto / 100);
-    itens.push({ codigo, quantidade: qtd, valorUnitario: valorUnit, desconto, valorTotal });
+    const { sug, efetivo, desconto } = valorLinhaRep(tr);
+    const valorTotal = qtd * efetivo;
+    itens.push({ codigo, quantidade: qtd, valorUnitario: valorUnit, valorSugerido: sug > 0 ? sug : null, desconto: Math.round(desconto * 100) / 100, valorTotal });
   }
   if (!itens.length) {
     toast("Adicione ao menos um item ao pedido.");
