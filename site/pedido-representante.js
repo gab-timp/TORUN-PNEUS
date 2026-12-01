@@ -2114,6 +2114,7 @@ function buildPedidoPrintHtml(pedido) {
         <div class="ficha-terms">
           <div class="ficha-term"><span>Pagamento</span><b>${escapeHtml(pedido.condicao_pagamento || "—")}</b></div>
           <div class="ficha-term"><span>Forma</span><b>${escapeHtml(pedido.forma_pagamento || "—")}</b></div>
+          ${pedido.condicao_parcelamento ? `<div class="ficha-term"><span>Parcelamento</span><b>${escapeHtml(pedido.condicao_parcelamento)}</b></div>` : ""}
           ${tabelaPreco ? `<div class="ficha-term"><span>Tabela</span><b>${escapeHtml(tabelaPreco)}</b></div>` : ""}
         </div>
         <div class="ficha-total">${formatMoney(total)}</div>
@@ -2269,6 +2270,7 @@ async function salvarPedidoRep() {
     // pedido, pra não perguntar a mesma coisa duas vezes com nomes parecidos.
     condicao_pagamento: document.getElementById("repCatalogoCondicao").value || null,
     forma_pagamento: document.getElementById("repFormaPagamento").value.trim() || null,
+    condicao_parcelamento: document.getElementById("repCondicaoParcelamento").value.trim() || null,
     obs: document.getElementById("repObs").value.trim() || null,
     obs_impressao_nf: document.getElementById("repObsImpressaoNF").value.trim() || null,
     itens,
