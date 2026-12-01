@@ -1811,6 +1811,9 @@ tbody tr:hover td.col-acoes{background:var(--paper-2);}
   display:inline-flex; align-items:center; overflow:hidden;
   border:1px solid var(--line-strong); border-radius:9px; background:var(--surface);
 }
+/* dentro de um campo de formulário (coluna), não estica até a largura toda: fica do tamanho dos botões + número */
+.field > .prev-stepper{align-self:flex-start; width:max-content; max-width:100%;}
+.field > .prev-stepper button, .field > .prev-stepper input{height:35px;} /* mesma altura dos campos ao lado (37px com a borda) */
 .prev-stepper:focus-within{border-color:var(--orange); box-shadow:0 0 0 3px var(--orange-pale);}
 .prev-stepper button{
   width:34px; height:34px; padding:0; border:none; border-radius:0; background:var(--paper); color:var(--ink);
