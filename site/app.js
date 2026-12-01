@@ -449,7 +449,7 @@ function previstoFromRow(r) {
     id: r.id, numeroProcesso: r.numero_processo, itens: r.itens || [],
     dataChegada: r.data_chegada || "", status: r.status, obs: r.obs || "", representantes,
     quantidadeContainers: r.quantidade_containers || null,
-    dtc: !!r.dtc,
+    dtc: !!r.dtc, transferencia: r.transferencia || null,
     createdAt: r.created_at, updatedAt: r.updated_at
   };
 }
@@ -1572,6 +1572,7 @@ function abrirPrevistoDetalhe(id) {
       </tbody>
     </table>` : `<div class="prev-detalhe-obs">Nenhuma medida cadastrada.</div>`;
 
+  document.getElementById("prevDetalheTransf").innerHTML = transfAvisoHtml(p);
   document.getElementById("prevDetalheObs").textContent = p.obs || "Sem observação.";
 
   const pode = podeEditarPrevisoes();

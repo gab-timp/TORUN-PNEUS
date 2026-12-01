@@ -281,7 +281,7 @@ function svProdutoToRow(p) {
 function svPrevistoFromRow(r) {
   return {
     id: r.id, numeroProcesso: r.numero_processo, itens: Array.isArray(r.itens) ? r.itens.filter(it => it && typeof it === "object") : [], dataChegada: r.data_chegada || "",
-    status: r.status, armazem: r.armazem || "", obs: r.obs || "", dtc: !!r.dtc,
+    status: r.status, armazem: r.armazem || "", obs: r.obs || "", dtc: !!r.dtc, transferencia: r.transferencia || null,
     // custo total do processo (sql/sem_venda_custo_no_processo.sql); vazio = ainda não informado
     custoTotal: r.custo_total === null || r.custo_total === undefined ? null : Number(r.custo_total),
     custoForaDoInvestido: !!r.custo_fora_do_investido, createdAt: r.created_at, updatedAt: r.updated_at
@@ -941,6 +941,7 @@ function svAbrirPrevistoDetalhe(id) {
     <div class="prev-detalhe-cel"><span class="prev-detalhe-lbl">Reservas ligadas</span>${
       ativas.length ? valor(`<span class="mono">${fmt(qtdReservada)}</span> un. em ${ativas.length} reserva${ativas.length > 1 ? "s" : ""}`) : valor("Nenhuma", true)}</div>`;
 
+  document.getElementById("svPrevDetalheTransf").innerHTML = transfAvisoHtml(p);
   const total = p.itens.reduce((a, it) => a + (Number(it.quantidade) || 0), 0);
   // reservado, vendido e livre por medida (mesma conta do card do kanban e da coluna "A caminho" do Estoque)
   const chegouP = svStatusChegou(p.status);

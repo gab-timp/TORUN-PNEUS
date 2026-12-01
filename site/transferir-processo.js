@@ -7,6 +7,19 @@
 // Os dois sistemas usam a mesma lista de status (exceto FATURADO, que só existe no Sem Venda), então o status do
 // processo vai junto; a pessoa ainda pode trocar na janela.
 
+// Aviso da ficha: de onde o processo veio, quando, quem transferiu e o motivo (coluna `transferencia`, gravada pelo banco).
+function transfAvisoHtml(p) {
+  const t = p && p.transferencia;
+  if (!t || typeof t !== "object") return "";
+  const origem = t.de === "sem_venda" ? "Sem Venda" : "Varejo";
+  let quando = "";
+  if (t.em) { const d = new Date(t.em); if (!isNaN(d)) quando = " em " + d.toLocaleDateString("pt-BR"); }
+  const quem = t.por ? " por " + escapeHtml(t.por) : "";
+  return `<div class="transf-ficha"><span class="transf-ficha-ic" aria-hidden="true">⇄</span><div>
+    <b>Transferido do ${origem}${quando}${quem}</b>
+    <div class="transf-ficha-motivo">Motivo: ${escapeHtml(t.motivo || "não informado")}</div></div></div>`;
+}
+
 let transfContexto = null; // { sentido: "varejo" | "sv", id }
 
 function transfPodeTransferir() {

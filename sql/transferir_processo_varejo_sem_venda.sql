@@ -23,6 +23,11 @@
 -- ORDEM: rode este SQL ANTES de publicar o site novo (o botão chama estas funções; sem elas dá erro ao clicar).
 -- Pode rodar de novo (create or replace). Rode o script INTEIRO no SQL Editor do Supabase; no fim vem uma conferência.
 
+-- Aviso na ficha do processo: o processo novo guarda de onde veio, quando, quem transferiu e o motivo
+-- ({"de": "varejo" | "sem_venda", "em": data/hora, "por": e-mail, "motivo": texto}). Vazio em processo nunca transferido.
+alter table previsoes    add column if not exists transferencia jsonb;
+alter table sv_previsoes add column if not exists transferencia jsonb;
+
 -- ---------------------------------------------------------------- Varejo -> Sem Venda
 create or replace function transferir_processo_para_sem_venda(p_id text, p_armazem text, p_status text, p_motivo text)
 returns jsonb
@@ -74,12 +79,13 @@ begin
   where p.codigo = any (v_cods) and not exists (select 1 from sv_produtos s where s.codigo = p.codigo);
   get diagnostics v_produtos = row_count;
 
-  insert into sv_previsoes (id, numero_processo, itens, data_chegada, status, armazem, obs, dtc, created_by)
-  values (v_novo_id, v_prev.numero_processo, coalesce(v_prev.itens, '[]'::jsonb), v_prev.data_chegada, p_status, btrim(p_armazem), v_prev.obs, coalesce(v_prev.dtc, false), auth.uid());
+  select email into v_email from user_roles where user_id = auth.uid();
+  insert into sv_previsoes (id, numero_processo, itens, data_chegada, status, armazem, obs, dtc, created_by, transferencia)
+  values (v_novo_id, v_prev.numero_processo, coalesce(v_prev.itens, '[]'::jsonb), v_prev.data_chegada, p_status, btrim(p_armazem), v_prev.obs, coalesce(v_prev.dtc, false), auth.uid(),
+          jsonb_build_object('de', 'varejo', 'em', now(), 'por', v_email, 'motivo', btrim(p_motivo)));
 
   delete from previsoes where id = p_id;
 
-  select email into v_email from user_roles where user_id = auth.uid();
   insert into log_alteracoes (tabela, registro_id, acao, motivo, descricao, user_id, user_email)
   values ('previsoes', p_id, 'exclusao', btrim(p_motivo),
           'Processo ' || v_prev.numero_processo || ' transferido para o Sem Venda (armazém ' || btrim(p_armazem) || ', status ' || p_status || ', novo id ' || v_novo_id || ')',
@@ -154,12 +160,13 @@ begin
   select coalesce(jsonb_agg(e - 'custoUnitario'), '[]'::jsonb) into v_itens
   from jsonb_array_elements(coalesce(v_prev.itens, '[]'::jsonb)) e;
 
-  insert into previsoes (id, numero_processo, itens, data_chegada, status, obs, dtc, created_by)
-  values (v_novo_id, v_prev.numero_processo, v_itens, v_prev.data_chegada, p_status, v_prev.obs, coalesce(v_prev.dtc, false), auth.uid());
+  select email into v_email from user_roles where user_id = auth.uid();
+  insert into previsoes (id, numero_processo, itens, data_chegada, status, obs, dtc, created_by, transferencia)
+  values (v_novo_id, v_prev.numero_processo, v_itens, v_prev.data_chegada, p_status, v_prev.obs, coalesce(v_prev.dtc, false), auth.uid(),
+          jsonb_build_object('de', 'sem_venda', 'em', now(), 'por', v_email, 'motivo', btrim(p_motivo)));
 
   delete from sv_previsoes where id = p_id;
 
-  select email into v_email from user_roles where user_id = auth.uid();
   insert into log_alteracoes (tabela, registro_id, acao, motivo, descricao, user_id, user_email)
   values ('sv_previsoes', p_id, 'exclusao', btrim(p_motivo),
           'Processo ' || v_prev.numero_processo || ' transferido para o Varejo (status ' || p_status || ', novo id ' || v_novo_id || ')',

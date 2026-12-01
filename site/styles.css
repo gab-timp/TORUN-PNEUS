@@ -2702,6 +2702,10 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 .transf-fluxo{display:flex; align-items:center; gap:10px; background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:9px 12px; margin:10px 0 12px; font-weight:800;}
 .transf-fluxo .transf-seta{color:var(--orange-deep);}
 .transf-fluxo small{margin-left:auto; font-weight:500; color:var(--ink-soft);}
+.transf-ficha{display:flex; gap:10px; margin:0 0 12px; padding:10px 12px; border-radius:9px; background:var(--blue-pale); border:1px solid var(--blue); color:var(--blue-deep); font-size:12.5px; line-height:1.45;}
+.transf-ficha-ic{font-size:17px; line-height:1.1;}
+.transf-ficha b{display:block;}
+.transf-ficha-motivo{margin-top:2px; font-weight:400; word-break:break-word;}
 .transf-aviso{border-radius:10px; padding:9px 12px; font-size:12px; line-height:1.5; margin:10px 0; border:1px solid;}
 .transf-aviso.info{background:var(--warning-pale); border-color:var(--warning-border); color:var(--warning);}
 .transf-aviso.erro{background:var(--danger-pale); border-color:var(--danger-border); color:var(--danger-deep);}
