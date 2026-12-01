@@ -2112,9 +2112,9 @@ function buildPedidoPrintHtml(pedido) {
       </table>
       <div class="ficha-foot">
         <div class="ficha-terms">
-          <div class="ficha-term"><span>Pagamento</span><b>${escapeHtml(pedido.condicao_pagamento || "—")}</b></div>
-          <div class="ficha-term"><span>Forma</span><b>${escapeHtml(pedido.forma_pagamento || "—")}</b></div>
-          ${pedido.condicao_parcelamento ? `<div class="ficha-term"><span>Parcelamento</span><b>${escapeHtml(pedido.condicao_parcelamento)}</b></div>` : ""}
+          <div class="ficha-term"><span>Parcelamento</span><b>${escapeHtml(pedido.condicao_pagamento || "—")}</b></div>
+          <div class="ficha-term"><span>Condição de pagamento</span><b>${escapeHtml(pedido.forma_pagamento || "—")}</b></div>
+          <div class="ficha-term"><span>Condição de parcelamento</span><b>${escapeHtml(pedido.condicao_parcelamento || "—")}</b></div>
           ${tabelaPreco ? `<div class="ficha-term"><span>Tabela</span><b>${escapeHtml(tabelaPreco)}</b></div>` : ""}
         </div>
         <div class="ficha-total">${formatMoney(total)}</div>
