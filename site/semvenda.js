@@ -244,6 +244,7 @@ function svReservaFromRow(r) {
     // preço e dia gravados no "Confirmar venda"; vazios nas vendas confirmadas antes dessa mudança
     precoUnitario: r.preco_unitario === null || r.preco_unitario === undefined ? null : Number(r.preco_unitario),
     vendidoEm: r.vendido_em || "",
+    ordem: r.ordem === null || r.ordem === undefined ? null : Number(r.ordem), // posição do produto no pedido (sql/sem_venda_ordem_produtos.sql)
     pedidoId: r.pedido_id || null, // liga os produtos de um mesmo pedido (sql/sem_venda_pedido_varios_produtos.sql)
     numeroPedido: r.numero_pedido === null || r.numero_pedido === undefined ? null : Number(r.numero_pedido), // sql/sem_venda_pedido_documento.sql
     createdAt: r.created_at, updatedAt: r.updated_at
@@ -252,6 +253,7 @@ function svReservaFromRow(r) {
 
 function svReservaToRow(r) {
   return {
+    ...(r.ordem !== null && r.ordem !== undefined ? { ordem: r.ordem } : {}), // só vai em pedido com 2+ produtos
     ...(r.pedidoId ? { pedido_id: r.pedidoId } : {}), // so vai quando o pedido tem 2+ produtos: reserva simples nao depende do SQL novo
     id: r.id, codigo: r.codigo, quantidade: r.quantidade, cliente: r.cliente,
     vendedor_interno: r.vendedorInterno, representante: r.representante || null,
@@ -2769,12 +2771,14 @@ async function svSalvarEdicaoReserva() {
     if (!falha) feitas.push(it.codigo);
   }
   if (!falha && novos.length) {
+    // produtos acrescentados entram depois dos que já estavam no pedido
+    const ordemBase = svState.reservas.filter(x => svEdit.pedidoId && x.pedidoId === svEdit.pedidoId).reduce((m, x) => Math.max(m, x.ordem || 0), mantidos.length);
     const linhas = novos.map((it, i) => ({
       id: uid("svres"), codigo: it.codigo, quantidade: it.q, cliente: c.cliente, vendedorInterno: c.vendedor,
       representante: c.representante === SV_SEM_REPRESENTANTE ? null : c.representante,
       armazem: opcoesNovos[i].tipo === "E" ? opcoesNovos[i].armazem : null, previsaoId: opcoesNovos[i].tipo === "P" ? opcoesNovos[i].previsaoId : null,
       formaPagamento: c.forma, unidadeNegocio: c.unidade, tipoTransporte: c.tipo, transportadora: c.retira ? "" : c.transp, clienteRetira: c.retira,
-      tipoPedido: svEdit.tipoPedido, pedidoId, situacao: "ATIVA", data: svEdit.data, obs: c.obs
+      tipoPedido: svEdit.tipoPedido, pedidoId, ordem: ordemBase + i + 1, situacao: "ATIVA", data: svEdit.data, obs: c.obs
     }));
     const { data, error } = await sb.from("sv_reservas").insert(linhas.map(n => ({ ...svReservaToRow(n), created_by: currentUser ? currentUser.id : null }))).select();
     if (error) falha = error.message;
@@ -3041,12 +3045,12 @@ async function svSalvarReservaDados() {
 
   // um pedido com 2+ produtos: as linhas levam o mesmo pedido_id (1 produto só fica sem, como sempre foi)
   const pedidoId = itens.length > 1 ? uid("svped") : null;
-  const novas = itens.map(it => ({
+  const novas = itens.map((it, i) => ({
     id: uid("svres"), codigo: it.opcao.codigo, quantidade: it.quantidade, cliente: cliente.nome, vendedorInterno, representante,
     armazem: it.opcao.tipo === "E" ? it.opcao.armazem : null,
     previsaoId: it.opcao.tipo === "P" ? it.opcao.previsaoId : null,
     formaPagamento: forma, unidadeNegocio: unidade, tipoTransporte, transportadora, clienteRetira,
-    tipoPedido: svTipoPedidoReserva(), pedidoId,
+    tipoPedido: svTipoPedidoReserva(), pedidoId, ordem: pedidoId ? i + 1 : null,
     situacao: "ATIVA", data, obs
   }));
   // um insert só: ou entram todos os produtos ou nenhum
@@ -4042,7 +4046,15 @@ async function svGerarProposta(e) {
 function svDocVenda(r) {
   if (!r || r.situacao !== "VENDIDA") return [];
   if (!r.pedidoId) return [r];
-  return svState.reservas.filter(x => x.pedidoId === r.pedidoId && x.situacao === "VENDIDA" && x.vendidoEm === r.vendidoEm && !svReservaMascarada(x));
+  return svState.reservas.filter(x => x.pedidoId === r.pedidoId && x.situacao === "VENDIDA" && x.vendidoEm === r.vendidoEm && !svReservaMascarada(x)).sort(svOrdemNoPedido);
+}
+
+// ordem em que os produtos foram colocados no pedido: pela posição gravada; pedidos antigos (sem posição) por hora de gravação
+function svOrdemNoPedido(a, b) {
+  const oa = a.ordem === null || a.ordem === undefined ? Infinity : a.ordem;
+  const ob = b.ordem === null || b.ordem === undefined ? Infinity : b.ordem;
+  if (oa !== ob) return oa < ob ? -1 : 1;
+  return String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id));
 }
 
 // pedido com 2+ produtos cujos vendidos formam um documento só (e com 2+ produtos nele): devolve uma linha dele; senão null
