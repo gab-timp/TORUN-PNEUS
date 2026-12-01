@@ -27,7 +27,7 @@ begin;
 
 do $do$
 declare
-  v_ensaio    boolean := true;   -- <<< troque para false so depois do ensaio aprovado
+  v_ensaio boolean := true;   -- <<< troque para false so depois do ensaio aprovado
   v_def       text;
   v_novo      text;
   v_sem_baixa text;
