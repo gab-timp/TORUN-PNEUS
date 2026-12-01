@@ -933,7 +933,18 @@ function createItemRowRep() {
     atualizarAvisosEstoqueRep();
     renderProdutoComboLista(combolista, buscaInput.value);
   });
-  buscaInput.addEventListener("focus", () => renderProdutoComboLista(combolista, buscaInput.value));
+  // Com produto já escolhido o campo mostra "código — medida", que não casa com o filtro:
+  // ao clicar, seleciona o texto (digitar substitui) e mostra a lista completa de novo.
+  const abrirLista = () => {
+    if (codigoInput.value) {
+      buscaInput.select();
+      renderProdutoComboLista(combolista, "");
+    } else {
+      renderProdutoComboLista(combolista, buscaInput.value);
+    }
+  };
+  buscaInput.addEventListener("focus", abrirLista);
+  buscaInput.addEventListener("click", () => { if (!combolista.classList.contains("show")) abrirLista(); });
   buscaInput.addEventListener("blur", () => {
     // pequeno atraso pra deixar o "mousedown" da lista disparar antes do blur
     // fechar tudo -- clicar numa opção conta como clique, não como "saiu do campo"
