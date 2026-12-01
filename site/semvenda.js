@@ -281,7 +281,7 @@ function svProdutoToRow(p) {
 function svPrevistoFromRow(r) {
   return {
     id: r.id, numeroProcesso: r.numero_processo, itens: Array.isArray(r.itens) ? r.itens.filter(it => it && typeof it === "object") : [], dataChegada: r.data_chegada || "",
-    status: r.status, armazem: r.armazem || "", obs: r.obs || "", dtc: !!r.dtc, transferencia: r.transferencia || null,
+    status: r.status, armazem: r.armazem || "", obs: r.obs || "", dtc: !!r.dtc, transferencia: r.transferencia || null, quantidadeContainers: r.quantidade_containers || null,
     // custo total do processo (sql/sem_venda_custo_no_processo.sql); vazio = ainda não informado
     custoTotal: r.custo_total === null || r.custo_total === undefined ? null : Number(r.custo_total),
     custoForaDoInvestido: !!r.custo_fora_do_investido, createdAt: r.created_at, updatedAt: r.updated_at
@@ -291,7 +291,7 @@ function svPrevistoFromRow(r) {
 function svPrevistoToRow(p) {
   return {
     id: p.id, numero_processo: p.numeroProcesso, itens: p.itens || [], data_chegada: p.dataChegada || null,
-    status: p.status, armazem: p.armazem || null, obs: p.obs || null, dtc: !!p.dtc,
+    status: p.status, armazem: p.armazem || null, obs: p.obs || null, dtc: !!p.dtc, quantidade_containers: p.quantidadeContainers || null,
     custo_total: p.custoTotal === null || p.custoTotal === undefined ? null : p.custoTotal,
     custo_fora_do_investido: !!p.custoForaDoInvestido
   };
@@ -850,6 +850,7 @@ function svRenderPrevistos() {
             ${p.dataChegada
               ? `<span class="kanban-card-tag ${svStatusChegou(status) ? "entregue" : ""}">Chegada ${formatDateBR(p.dataChegada)}</span>`
               : `<span class="kanban-card-tag sem-data">Sem data de chegada</span>`}
+            ${p.quantidadeContainers ? `<span class="kanban-card-tag containers" title="Quantidade de contêineres do processo">${prevTextoContainers(p.quantidadeContainers)}</span>` : ""}
             ${p.dtc ? `<span class="kanban-card-tag dtc" title="Processo com DTC">DTC</span>` : ""}
             ${comprometido > 0 ? `<span class="kanban-card-tag reservadas" title="Soma do reservado e do vendido deste processo">${fmt(comprometido)} reservadas ou vendidas</span>` : ""}
           </div>
@@ -934,6 +935,8 @@ function svAbrirPrevistoDetalhe(id) {
   document.getElementById("svPrevDetalheInfo").innerHTML = `
     <div class="prev-detalhe-cel"><span class="prev-detalhe-lbl">Armazém</span>${
       p.armazem ? valor(escapeHtml(svPrevTextoArmazem(p))) : valor("Sem armazém", true)}</div>
+    <div class="prev-detalhe-cel"><span class="prev-detalhe-lbl">Contêineres</span>${
+      p.quantidadeContainers ? valor(`<span class="mono">${p.quantidadeContainers}</span>`) : valor("Não informado", true)}</div>
     <div class="prev-detalhe-cel"><span class="prev-detalhe-lbl">Data de chegada</span>${
       p.dataChegada ? valor(`<span class="mono">${formatDateBR(p.dataChegada)}</span>`) : valor("Sem data de chegada", true)}</div>
     <div class="prev-detalhe-cel"><span class="prev-detalhe-lbl">${custoProc.antigo ? "Custo total antigo" : "Custo do processo"}</span>${
@@ -1097,6 +1100,7 @@ function svIniciarEdicaoPrevisto(id) {
   document.getElementById("svPrevDataChegada").value = p.dataChegada;
   document.getElementById("svPrevStatus").value = p.status;
   document.getElementById("svPrevDtc").checked = !!p.dtc;
+  document.getElementById("svPrevContainers").value = p.quantidadeContainers || "";
   document.getElementById("svPrevArmazem").value = p.armazem;
   document.getElementById("svPrevObs").value = p.obs;
   document.getElementById("svPrevCustoFora").checked = !!p.custoForaDoInvestido;
@@ -1159,6 +1163,9 @@ async function svSalvarPrevistoDados(e) {
   const dtc = document.getElementById("svPrevDtc").checked;
   const armazem = document.getElementById("svPrevArmazem").value;
   const obs = document.getElementById("svPrevObs").value.trim();
+  const contRaw = document.getElementById("svPrevContainers").value.trim();
+  const quantidadeContainers = contRaw === "" ? null : Number(contRaw);
+  if (quantidadeContainers !== null && (!Number.isInteger(quantidadeContainers) || quantidadeContainers < 1)) { toast("A quantidade de contêineres precisa ser um número inteiro de 1 em diante (ou deixe em branco)."); return; }
   if (!numeroProcesso) { toast("Informe o número do processo."); return; }
   if (svStatusChegou(status) && !armazem) { toast("Escolha o armazém de destino para finalizar o processo."); return; }
 
@@ -1176,7 +1183,7 @@ async function svSalvarPrevistoDados(e) {
   const atual = svEditandoPrevistoId ? svState.previsoes.find(x => x.id === svEditandoPrevistoId) : null;
   const custoTotal = atual && atual.custoTotal !== undefined ? atual.custoTotal : null;
   const custoForaDoInvestido = document.getElementById("svPrevCustoFora").checked;
-  const dados = { numeroProcesso, itens, dataChegada, status, armazem, obs, dtc, custoTotal, custoForaDoInvestido };
+  const dados = { numeroProcesso, itens, dataChegada, status, armazem, obs, dtc, quantidadeContainers, custoTotal, custoForaDoInvestido };
 
   if (svEditandoPrevistoId) {
     // com dados atualizados: alguém pode ter reservado desse processo agora há pouco
@@ -4144,6 +4151,17 @@ function initSemVendaTelas() {
   document.getElementById("svBtnNovoPrevisto").addEventListener("click", svNovoPrevisto);
   ["svPrevCancelar", "svPrevFechar"].forEach(id => document.getElementById(id).addEventListener("click", svCancelarEdicaoPrevisto));
   document.getElementById("svPrevOverlay").addEventListener("click", (e) => { if (e.target.id === "svPrevOverlay") svCancelarEdicaoPrevisto(); });
+  // seletor − n + dos contêineres (opcional: vazio é permitido)
+  {
+    const entrada = document.getElementById("svPrevContainers");
+    const passo = (delta) => {
+      const atual = parseInt(entrada.value, 10);
+      if (Number.isNaN(atual)) { if (delta > 0) entrada.value = 1; return; }
+      entrada.value = Math.max(1, atual + delta);
+    };
+    document.getElementById("svPrevContainersMais").addEventListener("click", () => passo(1));
+    document.getElementById("svPrevContainersMenos").addEventListener("click", () => passo(-1));
+  }
   document.getElementById("svBtnAddItemPrevisto").addEventListener("click", () => {
     document.getElementById("svPrevItens").appendChild(svCriarLinhaItem("svPrevItens"));
     updateItemRemoveVisibility("svPrevItens");

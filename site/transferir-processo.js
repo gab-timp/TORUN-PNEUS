@@ -83,7 +83,6 @@ async function transfAbrir(sentido, id) {
     if (semCadastro.length) bloqueios.push(`Produto(s) sem cadastro no Varejo e no Sem Venda: ${semCadastro.join(", ")}.`);
     const perde = [];
     if (p.representantes && p.representantes.length) perde.push(`os representantes (${p.representantes.join(", ")})`);
-    if (p.quantidadeContainers) perde.push(`a quantidade de contêineres (${p.quantidadeContainers})`);
     if (perde.length) perdas = transfMaiuscula(`${perde.join(" e ")} do Varejo não existem no Sem Venda e se perdem na transferência.`);
   } else {
     const ligadas = svState.reservas.filter(r => r.previsaoId === p.id);

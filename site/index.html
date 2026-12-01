@@ -3620,6 +3620,14 @@
               <label class="prev-dtc-caixa" for="svPrevDtc"><input type="checkbox" id="svPrevDtc"><span>DTC</span></label>
             </div>
             <div class="field">
+              <label for="svPrevContainers">Contêineres (opcional)</label>
+              <div class="prev-stepper">
+                <button type="button" id="svPrevContainersMenos" aria-label="Diminuir contêineres">−</button>
+                <input type="number" id="svPrevContainers" min="1" step="1" inputmode="numeric" placeholder="—">
+                <button type="button" id="svPrevContainersMais" aria-label="Aumentar contêineres">+</button>
+              </div>
+            </div>
+            <div class="field">
               <label>Armazém de destino</label>
               <select id="svPrevArmazem"></select>
             </div>
@@ -5249,9 +5257,9 @@
 
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=71"></script>
+<script src="semvenda.js?v=72"></script>
 <script src="semvenda-relatorios.js?v=1"></script>
-<script src="transferir-processo.js?v=4"></script>
+<script src="transferir-processo.js?v=5"></script>
 <script src="crm.js?v=50"></script>
 <script src="crm-ligacoes.js?v=11"></script>
 <script src="crm-perfil.js?v=11"></script>
