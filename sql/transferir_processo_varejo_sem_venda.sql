@@ -42,6 +42,7 @@ declare
   v_falta text;
   v_produtos int := 0;
   v_email text;
+  v_nome text;
   -- status do Sem Venda que ainda não chegaram (sem FINALIZADO e FATURADO)
   v_validos constant text[] := array['AGUARDANDO PRONTIDÃO', 'AGUARDANDO EMBARQUE', 'PROCESSO EM AGUA', 'AGUARDANDO PRESENÇA', 'PRESENCIADO', 'NACIONALIZADO, AG RETIRADA DO PORTO'];
 begin
@@ -79,10 +80,10 @@ begin
   where p.codigo = any (v_cods) and not exists (select 1 from sv_produtos s where s.codigo = p.codigo);
   get diagnostics v_produtos = row_count;
 
-  select email into v_email from user_roles where user_id = auth.uid();
+  select email, coalesce(nullif(nome, ''), email) into v_email, v_nome from user_roles where user_id = auth.uid();
   insert into sv_previsoes (id, numero_processo, itens, data_chegada, status, armazem, obs, dtc, created_by, transferencia)
   values (v_novo_id, v_prev.numero_processo, coalesce(v_prev.itens, '[]'::jsonb), v_prev.data_chegada, p_status, btrim(p_armazem), v_prev.obs, coalesce(v_prev.dtc, false), auth.uid(),
-          jsonb_build_object('de', 'varejo', 'em', now(), 'por', v_email, 'motivo', btrim(p_motivo)));
+          jsonb_build_object('de', 'varejo', 'em', now(), 'por', v_nome, 'motivo', btrim(p_motivo)));
 
   delete from previsoes where id = p_id;
 
@@ -109,6 +110,7 @@ declare
   v_falta text;
   v_produtos int := 0;
   v_email text;
+  v_nome text;
   v_ativas int;
   v_canceladas int;
   v_pedidos text;
@@ -160,10 +162,10 @@ begin
   select coalesce(jsonb_agg(e - 'custoUnitario'), '[]'::jsonb) into v_itens
   from jsonb_array_elements(coalesce(v_prev.itens, '[]'::jsonb)) e;
 
-  select email into v_email from user_roles where user_id = auth.uid();
+  select email, coalesce(nullif(nome, ''), email) into v_email, v_nome from user_roles where user_id = auth.uid();
   insert into previsoes (id, numero_processo, itens, data_chegada, status, obs, dtc, created_by, transferencia)
   values (v_novo_id, v_prev.numero_processo, v_itens, v_prev.data_chegada, p_status, v_prev.obs, coalesce(v_prev.dtc, false), auth.uid(),
-          jsonb_build_object('de', 'sem_venda', 'em', now(), 'por', v_email, 'motivo', btrim(p_motivo)));
+          jsonb_build_object('de', 'sem_venda', 'em', now(), 'por', v_nome, 'motivo', btrim(p_motivo)));
 
   delete from sv_previsoes where id = p_id;
 
