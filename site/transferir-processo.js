@@ -4,9 +4,8 @@
    a janela de confirmação (mostra o que vai acontecer, avisa o que se perde e pede o motivo) e a atualização das telas.
    Carrega DEPOIS do semvenda.js e ANTES do app.js; usa funções dos dois em tempo de execução. */
 
-// o que o outro sistema não tem: o status vem preenchido com o mais próximo, e a pessoa pode trocar na janela
-const TRANSF_STATUS_PARA_SV = { "ATRACADO": "PROCESSO EM AGUA", "AGUARDANDO RETIRADA DO PORTO": "NACIONALIZADO, AG RETIRADA DO PORTO" };
-const TRANSF_STATUS_PARA_VAREJO = { "PRESENCIADO": "AGUARDANDO PRESENÇA", "NACIONALIZADO, AG RETIRADA DO PORTO": "AGUARDANDO RETIRADA DO PORTO" };
+// Os dois sistemas usam a mesma lista de status (exceto FATURADO, que só existe no Sem Venda), então o status do
+// processo vai junto; a pessoa ainda pode trocar na janela.
 
 let transfContexto = null; // { sentido: "varejo" | "sv", id }
 
@@ -103,8 +102,7 @@ async function transfAbrir(sentido, id) {
   if (paraSV) transfOpcoes(document.getElementById("transfProcArmazem"), SV_ARMAZENS, "", "Escolha o armazém");
   document.getElementById("transfProcDestinoNome").textContent = paraSV ? "Sem Venda" : "Varejo";
   const statusDestino = paraSV ? SV_PREVISTO_STATUS.filter(s => !svStatusChegou(s)) : PREVISTO_STATUS.filter(s => s !== "FINALIZADO");
-  const sugerido = (paraSV ? TRANSF_STATUS_PARA_SV : TRANSF_STATUS_PARA_VAREJO)[p.status] || p.status;
-  transfOpcoes(document.getElementById("transfProcStatus"), statusDestino, sugerido);
+  transfOpcoes(document.getElementById("transfProcStatus"), statusDestino, p.status);
 
   const avPerdas = document.getElementById("transfProcPerdas");
   avPerdas.style.display = perdas ? "" : "none";

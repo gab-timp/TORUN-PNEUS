@@ -2789,14 +2789,14 @@ function abrirDetalheEntregaRep(id) {
 // processos vinculados a este representante, então não precisa filtrar de novo aqui.
 
 // mesmas colunas e cores do kanban do Estoque Previsto do sistema principal (PREVISTO_STATUS / PREVISTO_COR em app.js)
-const PREVISTO_STATUS_REP = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "ATRACADO", "AGUARDANDO PRESENÇA", "AGUARDANDO RETIRADA DO PORTO", "FINALIZADO"];
+const PREVISTO_STATUS_REP = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO", "NACIONALIZADO, AG RETIRADA DO PORTO", "FINALIZADO"];
 const PREVISTO_COR_REP = {
   "AGUARDANDO PRONTIDÃO": { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" },
   "AGUARDANDO EMBARQUE": { accent: "#FF6A13", deep: "#C64F0C", pale: "#FFE7D6" },
   "PROCESSO EM AGUA": { accent: "#2F80ED", deep: "#1D4FA8", pale: "#E4EEFD" },
-  "ATRACADO": { accent: "#6366F1", deep: "#4338CA", pale: "#E7E7FE" },
   "AGUARDANDO PRESENÇA": { accent: "#EC4899", deep: "#BE185D", pale: "#FCE7F3" },
-  "AGUARDANDO RETIRADA DO PORTO": { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
+  "PRESENCIADO": { accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD" },
+  "NACIONALIZADO, AG RETIRADA DO PORTO": { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
   "FINALIZADO": { accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8" }
 };
 const REP_PREVISTO_VIEW_KEY = "torun_rep_previsto_view";

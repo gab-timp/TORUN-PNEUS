@@ -70,15 +70,16 @@ let vendasMostrarTodas = false;
 const CONFLITO_MSG = "Este registro foi alterado por outra pessoa enquanto você editava. A tela foi atualizada com a versão mais recente — confira e tente salvar de novo.";
 
 // O DTC não é mais uma coluna: virou a etiqueta `dtc` do processo (previsoes.dtc), que vale em qualquer coluna.
-const PREVISTO_STATUS = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "ATRACADO", "AGUARDANDO PRESENÇA", "AGUARDANDO RETIRADA DO PORTO", "FINALIZADO"];
+// Mesmas colunas do Estoque Previsto do Sem Venda (SV_PREVISTO_STATUS em semvenda.js), exceto FATURADO, que só existe lá.
+const PREVISTO_STATUS = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO", "NACIONALIZADO, AG RETIRADA DO PORTO", "FINALIZADO"];
 // cor de cada coluna do kanban do Estoque Previsto (accent = borda/contador, deep = texto, pale = fundo do título)
 const PREVISTO_COR = {
   "AGUARDANDO PRONTIDÃO": { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" },
   "AGUARDANDO EMBARQUE": { accent: "#FF6A13", deep: "#C64F0C", pale: "#FFE7D6" },
   "PROCESSO EM AGUA": { accent: "#2F80ED", deep: "#1D4FA8", pale: "#E4EEFD" },
-  "ATRACADO": { accent: "#6366F1", deep: "#4338CA", pale: "#E7E7FE" },
   "AGUARDANDO PRESENÇA": { accent: "#EC4899", deep: "#BE185D", pale: "#FCE7F3" },
-  "AGUARDANDO RETIRADA DO PORTO": { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
+  "PRESENCIADO": { accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD" },
+  "NACIONALIZADO, AG RETIRADA DO PORTO": { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
   "FINALIZADO": { accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8" }
 };
 
@@ -1350,10 +1351,9 @@ function populatePrevistoStatusSelects() {
 }
 
 function statusBadgeClass(status) {
-  if (status === "AGUARDANDO RETIRADA DO PORTO") return "st-porto";
+  if (status === "NACIONALIZADO, AG RETIRADA DO PORTO") return "st-porto";
   if (status === "PROCESSO EM AGUA") return "st-agua";
-  if (status === "ATRACADO") return "st-atracado";
-  if (status === "AGUARDANDO PRESENÇA") return "st-presenca";
+  if (status === "AGUARDANDO PRESENÇA" || status === "PRESENCIADO") return "st-presenca";
   if (status === "FINALIZADO") return "st-chegou";
   return "st-aguardando";
 }

@@ -687,16 +687,13 @@ function svPodeEditarPrevisto() {
 
 let svPrevSortables = [];
 
-// Colunas do Estoque Previsto do Sem Venda. NÃO são as do Torun (PREVISTO_STATUS no app.js): aqui não há ATRACADO,
-// AGUARDANDO RETIRADA DO PORTO virou NACIONALIZADO, AG RETIRADA DO PORTO e entraram PRESENCIADO e FATURADO.
+// Colunas do Estoque Previsto do Sem Venda. São as mesmas do Torun (PREVISTO_STATUS no app.js), mais FATURADO.
 const SV_PREVISTO_STATUS = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO",
   "NACIONALIZADO, AG RETIRADA DO PORTO", "FINALIZADO", "FATURADO"];
 // Função (não constante): este arquivo carrega ANTES do app.js, então PREVISTO_COR ainda não existe aqui no
 // topo do arquivo -- só na hora de desenhar.
 function svCorPrevisto(status) {
   const extras = {
-    "PRESENCIADO": { accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD" },
-    "NACIONALIZADO, AG RETIRADA DO PORTO": PREVISTO_COR["AGUARDANDO RETIRADA DO PORTO"],
     "FATURADO": { accent: "#0D9488", deep: "#115E59", pale: "#D5F5F0" }
   };
   return extras[status] || PREVISTO_COR[status];

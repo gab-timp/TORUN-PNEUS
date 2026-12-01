@@ -108,7 +108,7 @@ declare
   v_pedidos text;
   v_itens jsonb;
   -- status do Varejo que ainda não chegaram (sem FINALIZADO)
-  v_validos constant text[] := array['AGUARDANDO PRONTIDÃO', 'AGUARDANDO EMBARQUE', 'PROCESSO EM AGUA', 'ATRACADO', 'AGUARDANDO PRESENÇA', 'AGUARDANDO RETIRADA DO PORTO'];
+  v_validos constant text[] := array['AGUARDANDO PRONTIDÃO', 'AGUARDANDO EMBARQUE', 'PROCESSO EM AGUA', 'AGUARDANDO PRESENÇA', 'PRESENCIADO', 'NACIONALIZADO, AG RETIRADA DO PORTO'];
 begin
   if not (current_user_role() = 'editor' and current_user_pode_acessar_sem_venda()) then
     raise exception 'Sem permissão para transferir processos (precisa editar e ter acesso ao Sem Venda).' using errcode = '42501';
