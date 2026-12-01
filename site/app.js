@@ -12000,7 +12000,11 @@ function guardarNoEstado(tabela, chave, registro) {
 
 // Aplica uma mudança do Realtime direto em state[table] (patch incremental,
 // sem refazer as consultas todas). Chamado pelo handler de cada canal.
-function aplicarMudancaRealtime({ table, key, fromRow }, payload) {
+function aplicarMudancaRealtime(def, payload) {
+  const { table, key, fromRow } = def;
+  // tabelas do Sem Venda: não aplicam o payload (reserva de outro executivo vem mascarada só pela função do servidor);
+  // avisam o semvenda.js, que recarrega os dados pelo caminho normal
+  if (def.sv) { svRealtimeMudou(table); return; }
   const list = state[table];
   if (!list) return;
   if (payload.eventType === "DELETE") {
@@ -12070,8 +12074,10 @@ function subscribeRealtime() {
   // tem como desalinhar. (vários issues em github.com/supabase/realtime-js)
   // Os canais entram um de cada vez (REALTIME_INTERVALO_ENTRE_CANAIS_MS), não todos no mesmo instante, pra não
   // bater no limite de entradas por segundo do servidor.
+  // as tabelas do Sem Venda só entram pra quem tem acesso a ele (menos canais abertos por pessoa)
+  const tabelasRealtime = [...REALTIME_TABLES, ...(temAcessoSemVenda() ? SV_REALTIME_TABLES.map(table => ({ table, sv: true })) : [])];
   let conectados = 0;
-  REALTIME_TABLES.forEach((def, i) => {
+  tabelasRealtime.forEach((def, i) => {
     realtimeEscalonaTimers.push(setTimeout(() => {
       const channel = sb.channel(`rt-${def.table}`);
       channel.on("postgres_changes", { event: "*", schema: "public", table: def.table },
@@ -12083,7 +12089,7 @@ function subscribeRealtime() {
         if (!realtimeChannels.includes(channel)) return;
         if (status === "SUBSCRIBED") {
           realtimeReconnectTentativas = 0;
-          if (++conectados === REALTIME_TABLES.length) {
+          if (++conectados === tabelasRealtime.length) {
             console.log("Realtime conectado — atualizações automáticas ativas.");
           }
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {

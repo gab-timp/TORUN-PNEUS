@@ -359,6 +359,62 @@ function svOpcoesCategoria(primeira) {
     Object.entries(CATEGORIA_LABEL).map(([k, label]) => `<option value="${escapeAttr(k)}">${escapeHtml(label)}</option>`).join("");
 }
 
+/* ---------- Tempo real ---------- */
+
+// Tabelas do Sem Venda que o app.js assina (um canal por tabela, junto com as do Varejo; só pra quem tem acesso ao Sem Venda).
+// O aviso de mudança NÃO aplica a linha do evento: as reservas de clientes de outro executivo só vêm mascaradas pela função
+// do servidor (sv_reservas_lista), então os dados são sempre recarregados pelo caminho normal.
+const SV_REALTIME_TABLES = ["sv_produtos", "sv_previsoes", "sv_reservas", "sv_vendedores", "sv_representantes", "sv_transportadoras"];
+let svRtTimer = null;
+let svRtDados = false;
+const svRtListas = new Set();
+let svRtTentativas = 0;
+
+function svRealtimeMudou(table) {
+  if (!temAcessoSemVenda()) return;
+  if (["sv_vendedores", "sv_representantes", "sv_transportadoras"].includes(table)) svRtListas.add(table);
+  else svRtDados = true;
+  svRtTentativas = 0;
+  clearTimeout(svRtTimer);
+  svRtTimer = setTimeout(svRealtimeAtualizar, 1200); // junta uma rajada de eventos (ex: uma transferência gera 2-3) numa recarga só
+}
+
+async function svRealtimeAtualizar() {
+  const ativo = document.querySelector(".nav-item.active");
+  const view = ativo ? ativo.dataset.view : "";
+  if (!view.startsWith("sv-")) {
+    // fora do Sem Venda: nada pra redesenhar; a próxima abertura de tela do Sem Venda recarrega
+    svRtDados = false; svRtListas.clear(); svUltimaCarga = 0;
+    return;
+  }
+  // janela aberta ou card sendo arrastado: não mexe na tela agora, tenta de novo em 3s (até 10 vezes)
+  if (document.querySelector(".modal-overlay.show, .sortable-chosen, .sortable-drag")) {
+    if (svRtTentativas++ < 10) svRtTimer = setTimeout(svRealtimeAtualizar, 3000);
+    else svUltimaCarga = 0;
+    return;
+  }
+  const dados = svRtDados;
+  const listas = [...svRtListas];
+  svRtDados = false;
+  svRtListas.clear();
+  try {
+    if (dados && !(await svCarregarDados(true))) return;
+    if (listas.includes("sv_vendedores")) await svCarregarVendedores();
+    if (listas.includes("sv_representantes")) await svCarregarRepresentantes();
+    if (listas.includes("sv_transportadoras")) await svCarregarTransportadoras();
+    if (!dados) return; // só listas de apoio mudaram: valem na próxima abertura da Reserva
+    if (view === "sv-produtos") svRenderProdutos();
+    else if (view === "sv-previsto") svRenderPrevistos();
+    else if (view === "sv-catalogo") svRenderCatalogo();
+    else if (view === "sv-dashboard") svRenderDashboard();
+    else if (view === "sv-estoque") svRenderEstoque();
+    else if (view === "sv-armazenagem") svRenderArmazenagem();
+    else if (view === "sv-reserva") { svRenderReservaKpis(); svRenderReservaTabela(); } // sem refazer o formulário: a pessoa pode estar digitando
+  } catch (e) {
+    console.error("Tempo real do Sem Venda: não consegui atualizar a tela.", e);
+  }
+}
+
 /* ---------- Produtos ---------- */
 
 function svRenderProdutos() {
