@@ -2100,7 +2100,7 @@ function buildPedidoPrintHtml(pedido) {
           ${specParts.length ? `<div class="ficha-spec">${escapeHtml(specParts.join(" · "))}</div>` : ""}
         </td>
         <td class="num mono">${fmt(it.quantidade)}</td>
-        <td class="num mono">${formatMoney(it.valorUnitario)}</td>
+        <td class="num mono">${formatMoney(it.valorSugerido > 0 ? it.valorSugerido : it.valorUnitario)}</td>
         <td class="num mono">${formatMoney(it.valorTotal)}</td>
       </tr>
     `;
@@ -2126,7 +2126,7 @@ function buildPedidoPrintHtml(pedido) {
         <div><b>Condição de frete</b>${escapeHtml(pedido.condicao_frete || "—")}</div>
       </div>
       <table class="ficha-table">
-        <thead><tr><th>Item</th><th>Qtd.</th><th>Vl. unitário</th><th>Total</th></tr></thead>
+        <thead><tr><th>Item</th><th>Qtd.</th><th>Vl. sugerido</th><th>Total</th></tr></thead>
         <tbody>${itensHtml}</tbody>
       </table>
       <div class="ficha-foot">
