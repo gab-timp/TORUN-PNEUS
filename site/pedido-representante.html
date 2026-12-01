@@ -273,7 +273,7 @@
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
         <div>
           <h2>Catálogo</h2>
-          <div class="note">Pneus em estoque, com especificações técnicas e preço por região e condição de pagamento.</div>
+          <div class="note">Pneus em estoque, com especificações técnicas e preço por região e parcelamento.</div>
         </div>
         <button type="button" class="btn primary" id="btnRepCatalogoPdf" title="Escolha os tipos de pneu e gere o catálogo em PDF, sem preço (respeita a busca da tela)">Gerar PDF</button>
       </div>
@@ -293,9 +293,9 @@
           <select id="repCatTipoClienteView"></select>
         </div>
         <div class="field">
-          <label>Condição de pagamento</label>
+          <label>Parcelamento</label>
           <select id="repCatCondicaoView">
-            <option value="">Todas as condições</option>
+            <option value="">Todos os parcelamentos</option>
           </select>
         </div>
         <div class="field">
@@ -309,7 +309,7 @@
           <label style="font-weight:600;"><input type="checkbox" id="repCatExibirValores"> Exibir valores</label>
         </div>
       </div>
-      <div class="note">Com um tipo de cliente escolhido, a lista traz os pneus com preço daquele tipo (e da <b>condição de pagamento</b> e da <b>região</b>, quando escolhidas). Marque <b>"Exibir valores"</b> pra ver o preço no card — some por padrão. Em <b>Todos os tipos</b> a lista traz todos os pneus e cada card mostra em quais tipos o pneu tem preço.</div>
+      <div class="note">Com um tipo de cliente escolhido, a lista traz os pneus com preço daquele tipo (e do <b>parcelamento</b> e da <b>região</b>, quando escolhidas). Marque <b>"Exibir valores"</b> pra ver o preço no card — some por padrão. Em <b>Todos os tipos</b> a lista traz todos os pneus e cada card mostra em quais tipos o pneu tem preço.</div>
     </div>
 
     <div class="cat-contador" id="repCatalogoContador" aria-live="polite"></div>
@@ -328,7 +328,7 @@
           <select id="repRelPrecoTipoCliente"></select>
         </div>
         <div class="field">
-          <label>Condição de pagamento</label>
+          <label>Parcelamento</label>
           <select id="repRelPrecoCondicao"></select>
         </div>
         <div class="field">
@@ -411,7 +411,7 @@
             <h4>Minhas vendas</h4>
             <div class="rep-itens-table-wrap">
               <table class="rep-itens-table">
-                <thead><tr><th>Data</th><th>NF</th><th class="num">Pneus</th><th class="num">Valor</th><th>Forma de pagamento</th></tr></thead>
+                <thead><tr><th>Data</th><th>NF</th><th class="num">Pneus</th><th class="num">Valor</th><th>Condição de pagamento</th></tr></thead>
                 <tbody id="repClienteModalVendasTbody"></tbody>
               </table>
             </div>
@@ -486,7 +486,7 @@
         <div class="field"><label>Mês</label><select id="repFatMesFiltro"></select></div>
         <div class="field grow"><label>Buscar</label><input type="text" id="repFatSearch" placeholder="Cliente, NF ou pedido…"></div>
         <div class="field">
-          <label>Forma de pagamento</label>
+          <label>Condição de pagamento</label>
           <select id="repFatFiltroFormaPagamento">
             <option value="">Todas</option>
             <option value="PIX">PIX</option>
@@ -518,7 +518,7 @@
 
     <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
       <div class="rep-section-card">
-        <h2>Formas de pagamento</h2>
+        <h2>Condições de pagamento</h2>
         <div class="rank-list" id="repFatFormaPagList"></div>
       </div>
       <div class="rep-section-card">
@@ -660,7 +660,7 @@
 
       <div class="catalogo-modal-section">
         <div class="catalogo-modal-section-head">
-          <h4>Preços por região e condição de pagamento</h4>
+          <h4>Preços por região e parcelamento</h4>
           <select id="repCatalogoModalTipoCliente" style="font-size:12px;"></select>
         </div>
         <div id="repCatalogoModalPrecoWrap" style="max-height:280px; overflow-y:auto;"></div>

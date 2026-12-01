@@ -1089,7 +1089,7 @@ function populateRepCatalogoFiltros() {
 
   const selCondicao = document.getElementById("repCatCondicaoView");
   if (selCondicao.options.length <= 1) {
-    selCondicao.innerHTML = `<option value="">Todas as condições</option>` + CATALOGO_CONDICOES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+    selCondicao.innerHTML = `<option value="">Todos os parcelamentos</option>` + CATALOGO_CONDICOES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   }
   const selRegiao = document.getElementById("repCatRegiao");
   if (selRegiao.options.length <= 1) {
@@ -1123,7 +1123,7 @@ function buildPrecoMatrixHtmlRep(codigo, tipoCliente) {
     return `<tr><td class="mono">${escapeHtml(cond)}</td>${cells.map(c => `<td class="num mono">${c ? formatMoney(Number(c.preco)) : "—"}</td>`).join("")}</tr>`;
   }).join("");
   return `<div class="table-wrap"><table class="catalogo-preco-table">
-    <thead><tr><th>Condição</th>${CATALOGO_REGIOES.map(r => `<th>${escapeHtml(r)}</th>`).join("")}</tr></thead>
+    <thead><tr><th>Parcelamento</th>${CATALOGO_REGIOES.map(r => `<th>${escapeHtml(r)}</th>`).join("")}</tr></thead>
     <tbody>${linhas}</tbody>
   </table></div>`;
 }
@@ -1746,7 +1746,7 @@ function buildCatalogoPdfHtml(produtosLista, fotos) {
         <img src="assets/logo-light.png" class="pc-logo" alt="Torun Pneus">
         <div>
           <h1>Catálogo de pneus</h1>
-          <div class="pc-sub">Atualizado em ${formatDateBR(todayISO())}<br>Valores e condições de pagamento sob consulta.</div>
+          <div class="pc-sub">Atualizado em ${formatDateBR(todayISO())}<br>Valores e parcelamentos sob consulta.</div>
         </div>
       </div>
       ${secoes}
@@ -2003,7 +2003,7 @@ function buildRelatorioPrecoRepHtml(tipo, cond, regiao, rows) {
 
   const summaryHtml = [
     { label: "Tipo de cliente", value: TIPO_CLIENTE_LABEL[tipo] || tipo },
-    { label: "Condição de pagamento", value: cond },
+    { label: "Parcelamento", value: cond },
     { label: "Região", value: regiao },
     { label: "Produtos incluídos", value: String(rows.length), total: true }
   ].map(s => `
