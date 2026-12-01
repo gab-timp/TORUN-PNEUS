@@ -1577,6 +1577,7 @@ function abrirPrevistoDetalhe(id) {
   const pode = podeEditarPrevisoes();
   document.getElementById("prevDetalheEditar").style.display = pode ? "" : "none";
   document.getElementById("prevDetalheExcluir").style.display = pode ? "" : "none";
+  transfAtualizarBotao("varejo", p);
   document.getElementById("prevDetalheOverlay").classList.add("show");
 }
 
@@ -9762,6 +9763,7 @@ function initForms() {
   initPrevRepresentantes();
   initPrevContainers();
   initPrevDetalhe();
+  initTransferirProcesso(); // botão "Transferir para o Sem Venda/Varejo" das janelas de processo (transferir-processo.js)
   document.getElementById("formPrevisto").addEventListener("submit", async (e) => {
     e.preventDefault();
     const numeroProcesso = document.getElementById("prevNumeroProcesso").value.trim();

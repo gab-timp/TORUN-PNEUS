@@ -985,6 +985,7 @@ function svAbrirPrevistoDetalhe(id) {
   document.getElementById("svPrevDetalheEditar").style.display = pode ? "" : "none";
   document.getElementById("svPrevDetalheExcluir").style.display = pode ? "" : "none";
   document.getElementById("svPrevDetalheReservar").disabled = inteiro || !svProcessoTemLivre(p, calcJanela.aChegar);
+  transfAtualizarBotao("sv", p);
   document.getElementById("svPrevDetalheOverlay").classList.add("show");
 }
 
