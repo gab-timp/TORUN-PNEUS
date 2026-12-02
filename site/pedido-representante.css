@@ -47,7 +47,10 @@
 /* .kpis (styles.css) estica os cards pra sempre preencher a fileira toda --
    com só 4 KPIs (contra 6-8 do Dashboard interno), isso vira card enorme e
    quase vazio numa tela larga. Trava um teto só aqui no portal do representante. */
-.rep-page .kpis{grid-template-columns:repeat(auto-fit,minmax(180px,240px));}
+.rep-page .kpis{grid-template-columns:repeat(auto-fit,minmax(240px,280px));}
+/* Valor em R$ com milhões (ex.: R$ 4.646.804,38) não pode quebrar em duas linhas no meio do número:
+   o card tem largura mínima pra caber, e o número fica numa linha só (21px em Space Mono). */
+.rep-page .kpi .val{font-size:21px; white-space:nowrap; overflow-wrap:normal;}
 
 .rep-section-card{
   background:var(--surface); border:1px solid var(--line); border-radius:12px;
