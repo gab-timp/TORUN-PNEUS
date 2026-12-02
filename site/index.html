@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=199">
-<link rel="stylesheet" href="semvenda.css?v=46">
+<link rel="stylesheet" href="semvenda.css?v=47">
 <link rel="stylesheet" href="crm.css?v=47">
 <link rel="stylesheet" href="usuarios.css?v=6">
 <link rel="stylesheet" href="seletores-dash.css?v=2">
@@ -897,6 +897,10 @@
               <select id="svPropArmazem"></select>
             </div>
             <div class="field">
+              <label>Marca</label>
+              <select id="svPropMarca"></select>
+            </div>
+            <div class="field">
               <label>Categoria</label>
               <select id="svPropCategoria"></select>
             </div>
@@ -911,6 +915,7 @@
             <div class="form-actions">
               <button type="submit" class="btn primary" id="svBtnGerarProposta">Gerar PDF da proposta</button>
             </div>
+            <div class="sv-prop-nota" id="svPropNota">Marque ao menos uma linha pra gerar o PDF.</div>
           </form>
         </div>
 
@@ -920,11 +925,17 @@
               <div class="sv-prop-sub" id="svPropSub"></div>
             </div>
           </div>
-          <div class="sv-prop-aviso"><strong>A quantidade já vem do estoque disponível; o preço você digita em cada linha.</strong> Dá pra ajustar os dois antes de gerar o PDF; o ajuste vale só pra esta proposta e não muda o estoque. Linha sem preço sai como "Sob consulta"; linha com quantidade 0 fica fora do PDF.</div>
+          <div class="sv-prop-aviso"><strong>Marque as linhas que vão pro PDF.</strong> A quantidade já vem do estoque disponível; o preço você digita em cada linha. Dá pra ajustar os dois antes de gerar o PDF; o ajuste vale só pra esta proposta e não muda o estoque. Linha sem preço sai como "Sob consulta"; linha com quantidade 0 fica fora do PDF.</div>
+          <div class="sv-prop-selecao">
+            <button type="button" class="btn outline small" id="svPropMarcarTodas">Marcar todas as visíveis</button>
+            <button type="button" class="btn outline small" id="svPropDesmarcarTodas">Desmarcar todas</button>
+            <span class="sv-prop-cont" id="svPropCont"></span>
+          </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
+                  <th class="sv-prop-chk"><input type="checkbox" id="svPropChkTopo" aria-label="Marcar todas as linhas visíveis"></th>
                   <th>Código</th>
                   <th>Medida</th>
                   <th>Modelo</th>
@@ -5257,7 +5268,7 @@
 
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=73"></script>
+<script src="semvenda.js?v=75"></script>
 <script src="semvenda-relatorios.js?v=1"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="crm.js?v=50"></script>

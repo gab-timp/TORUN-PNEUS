@@ -327,6 +327,14 @@ td.sv-num{font-family:'Space Mono',monospace;}
 }
 .sv-prop-qtd:focus,
 .sv-prop-preco:focus{border-color:var(--orange);background:var(--surface);box-shadow:0 0 0 3px var(--orange-pale);}
+/* escolha das linhas que vão pro PDF; o fundo da linha marcada usa o tint do sistema (muda com o tema) */
+.sv-prop-selecao{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+.sv-prop-cont{font-size:12px;color:var(--ink-soft);}
+.sv-prop-cont b{color:var(--ink);}
+.sv-prop-nota{font-size:11px;color:var(--ink-soft);margin-top:-4px;}
+.sv-prop-previa th.sv-prop-chk,.sv-prop-previa td.sv-prop-chk{width:34px;text-align:center;padding-left:6px;padding-right:6px;}
+.sv-prop-chk input{width:16px;height:16px;accent-color:var(--orange);cursor:pointer;}
+.sv-prop-previa tr.sv-prop-on td{background:var(--tint-orange);}
 .sv-prop-rodape{margin-top:14px;font-size:11px;color:var(--ink-soft);max-width:480px;}
 @media (max-width: 980px){.sv-prop-layout{grid-template-columns:1fr;}}
 

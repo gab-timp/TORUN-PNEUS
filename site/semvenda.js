@@ -3874,6 +3874,9 @@ function svLigarClientes() {
 let svPropostaPrecos = {};
 // quantidade digitada só pra esta proposta, por código + armazém (sem trava no disponível); zera junto com os preços
 let svPropostaQtds = {};
+// linhas marcadas pra sair no PDF (chave código + armazém); começa vazio, guarda as escolhas ao trocar os filtros
+// e zera sempre que a tela abre
+let svPropostaMarcadas = new Set();
 
 function svChaveQtdProposta(l) {
   return l.codigo + "|" + l.armazem;
@@ -3895,10 +3898,12 @@ function svPrecoProposta(codigo) {
 function svLinhasProposta() {
   const armazem = document.getElementById("svPropArmazem").value;
   const categoria = document.getElementById("svPropCategoria").value;
+  const marca = document.getElementById("svPropMarca").value;
   return svCalcularEstoque().linhas
     .filter(l => l.disp > 0)
     .map(l => ({ ...l, produto: svGetProduto(l.codigo) }))
     .filter(l => !armazem || (armazem === "__sem" ? !l.armazem : l.armazem === armazem))
+    .filter(l => !marca || (l.produto && l.produto.marca === marca))
     .filter(l => !categoria || (l.produto && l.produto.categoria === categoria))
     .sort((a, b) => a.codigo.localeCompare(b.codigo) || a.armazem.localeCompare(b.armazem));
 }
@@ -3924,7 +3929,15 @@ function svAtualizarCabecalhoProposta() {
 function svAbrirProposta() {
   svPropostaPrecos = {};
   svPropostaQtds = {};
+  svPropostaMarcadas = new Set();
   const disponiveis = svCalcularEstoque().linhas.filter(l => l.disp > 0);
+
+  const selMarca = document.getElementById("svPropMarca");
+  const marcaAtual = selMarca.value;
+  const marcas = [...new Set(disponiveis.map(l => svGetProduto(l.codigo)).map(p => p && p.marca).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  selMarca.innerHTML = `<option value="">Todas</option>` + marcas.map(m => `<option value="${escapeAttr(m)}">${escapeHtml(m)}</option>`).join("");
+  if ([...selMarca.options].some(o => o.value === marcaAtual)) selMarca.value = marcaAtual;
 
   const selArmazem = document.getElementById("svPropArmazem");
   const armazemAtual = selArmazem.value;
@@ -3955,8 +3968,10 @@ function svRenderTabelaProposta() {
   const linhas = svLinhasProposta();
   document.getElementById("svPropTbody").innerHTML = linhas.map(l => {
     const preco = svPrecoProposta(l.codigo);
+    const marcada = svPropostaMarcadas.has(svChaveQtdProposta(l));
     return `
-      <tr>
+      <tr${marcada ? ' class="sv-prop-on"' : ""}>
+        <td class="sv-prop-chk"><input type="checkbox" class="sv-prop-linha" data-svchave="${escapeAttr(svChaveQtdProposta(l))}"${marcada ? " checked" : ""} aria-label="Incluir ${escapeAttr(l.codigo)} na proposta"></td>
         <td class="mono">${escapeHtml(l.codigo)}</td>
         <td>${escapeHtml(l.produto ? l.produto.medida : "(produto removido)")}</td>
         ${svCelulaTexto(l.produto && l.produto.modelo, "muted")}
@@ -3972,6 +3987,25 @@ function svRenderTabelaProposta() {
   vazio.textContent = svCalcularEstoque().linhas.some(l => l.disp > 0)
     ? "Nenhum pneu disponível com esses filtros."
     : "Nenhum pneu disponível ainda. Quando um processo do Estoque Previsto for marcado como FINALIZADO (com o armazém), os pneus aparecem aqui.";
+  svAtualizarSelecaoProposta(linhas);
+}
+
+// contador, caixinha do cabeçalho e botão do PDF: só contam as linhas marcadas que aparecem nos filtros atuais
+function svAtualizarSelecaoProposta(linhasVisiveis) {
+  const linhas = linhasVisiveis || svLinhasProposta();
+  const marcadasVisiveis = linhas.filter(l => svPropostaMarcadas.has(svChaveQtdProposta(l))).length;
+  const fora = svPropostaMarcadas.size - marcadasVisiveis;
+  document.getElementById("svPropCont").innerHTML = `<b>${marcadasVisiveis}</b> de ${linhas.length} linhas marcadas` +
+    (fora > 0 ? ` · +${fora} marcada${fora === 1 ? "" : "s"} fora do filtro (não entram no PDF)` : "");
+  const topo = document.getElementById("svPropChkTopo");
+  topo.checked = linhas.length > 0 && marcadasVisiveis === linhas.length;
+  topo.indeterminate = marcadasVisiveis > 0 && marcadasVisiveis < linhas.length;
+  const botao = document.getElementById("svBtnGerarProposta");
+  botao.disabled = marcadasVisiveis === 0;
+  // o número do botão é o que sai de fato no PDF: marcadas com quantidade 0 ficam de fora
+  const vao = linhas.filter(l => svPropostaMarcadas.has(svChaveQtdProposta(l)) && svQtdProposta(l) > 0).length;
+  botao.textContent = marcadasVisiveis ? `Gerar PDF da proposta (${vao} ${vao === 1 ? "linha" : "linhas"})` : "Gerar PDF da proposta";
+  document.getElementById("svPropNota").style.display = marcadasVisiveis ? "none" : "block";
 }
 
 function svBuildPropostaHtml(linhas) {
@@ -4017,8 +4051,8 @@ async function svGerarProposta(e) {
     // confere o estoque com dados atualizados: a aba pode estar aberta há horas e o PDF vai pro cliente
     if (!(await svCarregarDados(true))) return;
     svRenderTabelaProposta();
-    const linhas = svLinhasProposta().filter(l => svQtdProposta(l) > 0);
-    if (linhas.length === 0) { toast("Não há pneus com quantidade na proposta com esses filtros."); return; }
+    const linhas = svLinhasProposta().filter(l => svPropostaMarcadas.has(svChaveQtdProposta(l)) && svQtdProposta(l) > 0);
+    if (linhas.length === 0) { toast("As linhas marcadas estão com quantidade 0 ou fora dos filtros. Ajuste e tente de novo."); return; }
     const area = document.getElementById("reportPrintArea");
     document.body.classList.remove("imprimindo-doc"); // caso uma impressão anterior tenha sido interrompida
     document.body.classList.add("imprimindo-doc");
@@ -4036,7 +4070,7 @@ async function svGerarProposta(e) {
     svLimparImpressaoProposta();
     toast("Não foi possível gerar o PDF da proposta: " + (err.message || err));
   } finally {
-    botao.disabled = false;
+    svAtualizarSelecaoProposta(); // reabilita o botão só se ainda houver linha marcada
   }
 }
 
@@ -4260,8 +4294,26 @@ function initSemVendaTelas() {
   document.getElementById("svResData").value = todayISO();
 
   document.getElementById("svFormProposta").addEventListener("submit", svGerarProposta);
-  ["svPropArmazem", "svPropCategoria"].forEach(id => {
+  ["svPropArmazem", "svPropMarca", "svPropCategoria"].forEach(id => {
     document.getElementById(id).addEventListener("change", svRenderTabelaProposta);
+  });
+  document.getElementById("svPropTbody").addEventListener("change", (e) => {
+    const caixa = e.target.closest(".sv-prop-linha");
+    if (!caixa) return;
+    if (caixa.checked) svPropostaMarcadas.add(caixa.dataset.svchave); else svPropostaMarcadas.delete(caixa.dataset.svchave);
+    caixa.closest("tr").classList.toggle("sv-prop-on", caixa.checked);
+    svAtualizarSelecaoProposta();
+  });
+  // marca ou desmarca só as linhas visíveis nos filtros atuais; as escolhas fora do filtro ficam como estão
+  const svMarcarVisiveis = (marcar) => {
+    svLinhasProposta().forEach(l => { if (marcar) svPropostaMarcadas.add(svChaveQtdProposta(l)); else svPropostaMarcadas.delete(svChaveQtdProposta(l)); });
+    svRenderTabelaProposta();
+  };
+  document.getElementById("svPropChkTopo").addEventListener("change", (e) => svMarcarVisiveis(e.target.checked));
+  document.getElementById("svPropMarcarTodas").addEventListener("click", () => svMarcarVisiveis(true));
+  document.getElementById("svPropDesmarcarTodas").addEventListener("click", () => {
+    svPropostaMarcadas.clear();
+    svRenderTabelaProposta();
   });
   ["svPropCliente", "svPropValidade", "svPropCondicao"].forEach(id => {
     document.getElementById(id).addEventListener("input", svAtualizarCabecalhoProposta);
@@ -4271,6 +4323,7 @@ function initSemVendaTelas() {
     if (campoQtd) {
       const q = Math.floor(Number(campoQtd.value));
       svPropostaQtds[campoQtd.dataset.svqtd] = Number.isFinite(q) && q > 0 ? q : 0;
+      svAtualizarSelecaoProposta();
       return;
     }
     const campo = e.target.closest(".sv-prop-preco");
