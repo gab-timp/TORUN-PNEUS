@@ -358,7 +358,8 @@ function crmFornColheCt() {
 }
 
 function crmFornAbrirForm(id) {
-  if (!crmFornPodeEditar()) return;
+  // novo fornecedor: gestão e executivo; editar uma opção que já existe: só a gestão
+  if (id ? !crmFornPodeEditar() : !crmFornPodeCriar()) return;
   const r = id ? crmForn.rows.find(x => x.id === id) : null;
   crmForn.fm = {
     r, tp: new Set(r ? r.tp : []), rs: r ? (r.rs || 0) : 0, conf: false,
