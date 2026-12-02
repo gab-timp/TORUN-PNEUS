@@ -371,3 +371,10 @@
 .rep-reserva-tabela td{padding:8px; border-bottom:1px solid var(--line);}
 .rep-reserva-tabela input{width:90px; text-align:right;}
 .rep-reserva-erro{margin-top:10px; padding:8px 10px; border-radius:8px; background:var(--danger-pale); color:var(--danger); border:1px solid var(--danger-border); font-size:12.5px;}
+
+/* faixa do topo da proposta (editar proposta ou proposta a partir de uma reserva) */
+#repEdicaoBanner{
+  background:var(--orange-pale); color:var(--orange-deep); border:1px solid var(--orange);
+  border-radius:10px; padding:10px 12px; font-size:13px; font-weight:600; line-height:1.45;
+}
+#repEdicaoBanner .btn{white-space:nowrap;}
