@@ -487,7 +487,7 @@ function entregaFromRow(r) {
 }
 
 const ETAPA_LABEL = {
-  PRE_VENDA: "Pré-venda", ENTRADA: "Entrada", AUTORIZACAO_GERENCIA: "Autorização de Gerência", ANALISE_CREDITO: "Análise de Crédito",
+  PRE_VENDA: "Pré-venda", ENTRADA: "Pedido", AUTORIZACAO_GERENCIA: "Pedido confirmado", ANALISE_CREDITO: "Análise de Crédito",
   AGUARDANDO_PAGAMENTO: "Aguardando Pagamento", VALIDACAO_TRANSPORTE: "Validação de Transporte",
   FATURAMENTO: "Faturamento", SEPARACAO: "Separação",
   AGUARDANDO_COLETA: "Aguardando Coleta", COLETA: "Coletado", RASTREIO: "Rastreio", FINALIZADOS: "Finalizados",
@@ -4855,7 +4855,7 @@ function initKanbanDrag() {
           return;
         }
         if (movimentoExigeAutorizacaoGerencia(antigaEtapa, novaEtapa) && !podeTirarDeAutorizacaoGerencia()) {
-          toast("Só um usuário autorizado pode mover esse pedido pra depois de Autorização de Gerência.");
+          toast("Só um usuário autorizado pode mover esse pedido pra depois de Pedido confirmado.");
           renderEntregas();
           return;
         }
@@ -5439,7 +5439,7 @@ function initEntregas() {
     if (editingPedidoId) {
       const alvo = state.entregas.find(x => x.id === editingPedidoId);
       if (alvo && movimentoExigeAutorizacaoGerencia(alvo.etapa, dados.etapa) && !podeTirarDeAutorizacaoGerencia()) {
-        toast("Só um usuário autorizado pode mover esse pedido pra depois de Autorização de Gerência.");
+        toast("Só um usuário autorizado pode mover esse pedido pra depois de Pedido confirmado.");
         return;
       }
       // Mescla com o registro original antes de montar a linha: o formulário não edita todos
@@ -5470,7 +5470,7 @@ function initEntregas() {
     const idxAGNovo = ETAPAS_PEDIDO.indexOf("AUTORIZACAO_GERENCIA");
     const idxEtapaNovo = ETAPAS_PEDIDO.indexOf(dados.etapa);
     if (idxAGNovo !== -1 && idxEtapaNovo > idxAGNovo && !podeTirarDeAutorizacaoGerencia()) {
-      toast("Só um usuário autorizado pode criar um pedido já numa etapa depois de Autorização de Gerência.");
+      toast("Só um usuário autorizado pode criar um pedido já numa etapa depois de Pedido confirmado.");
       return;
     }
 

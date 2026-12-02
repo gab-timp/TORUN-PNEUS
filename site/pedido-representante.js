@@ -61,7 +61,7 @@ Object.entries(CATEGORIA_LABEL).forEach(([key, label]) => {
 });
 
 const ETAPA_LABEL = {
-  PRE_VENDA: "Pré-venda", ENTRADA: "Entrada", AUTORIZACAO_GERENCIA: "Autorização de Gerência", ANALISE_CREDITO: "Análise de Crédito",
+  PRE_VENDA: "Pré-venda", ENTRADA: "Pedido", AUTORIZACAO_GERENCIA: "Pedido confirmado", ANALISE_CREDITO: "Análise de Crédito",
   AGUARDANDO_PAGAMENTO: "Aguardando Pagamento", VALIDACAO_TRANSPORTE: "Validação de Transporte",
   FATURAMENTO: "Faturamento", SEPARACAO: "Separação",
   AGUARDANDO_COLETA: "Aguardando Coleta", COLETA: "Coletado", RASTREIO: "Rastreio", FINALIZADOS: "Finalizados",
@@ -2469,7 +2469,7 @@ async function salvarPedidoRep() {
   document.getElementById("repConfirmacao").style.display = "flex";
   const avisoConf = document.getElementById("repConfirmacaoReserva");
   avisoConf.textContent = ehPedidoDireto
-    ? "O pedido foi para a etapa Entrada e o estoque já foi baixado. Acompanhe em Status do Pedido."
+    ? "O pedido foi para a etapa Pedido e o estoque já foi baixado. Acompanhe em Status do Pedido."
     : "A proposta está em Pré-venda e não baixa estoque. Confirme ou decline em Minhas Propostas.";
   avisoConf.style.display = "block";
   document.getElementById("btnNovoPedidoRep").textContent = ehPedidoDireto ? "Novo pedido" : "Nova proposta";
@@ -2503,7 +2503,7 @@ function aplicarTextosModoRep() {
   document.getElementById("repAvisoEstoqueTitulo").textContent = ehPedido ? "Pedido não foi salvo" : (editando ? "Alterações não foram salvas" : "Proposta não foi salva");
   document.getElementById("btnGerarPropostaRep").textContent = ehPedido ? "Lançar pedido" : (editando ? "Salvar alterações" : "Gerar proposta");
   document.getElementById("repNotaModo").textContent = ehPedido
-    ? "O pedido entra direto em Entrada e o estoque é baixado na hora."
+    ? "O pedido entra direto em Pedido e o estoque é baixado na hora."
     : (editando
       ? "A proposta continua em Pré-venda, com o mesmo número. Depois de confirmada ela vira pedido e não pode mais ser editada."
       : "A proposta fica em Pré-venda e não baixa estoque. Você confirma ou declina em Minhas Propostas.");
@@ -3542,7 +3542,7 @@ async function confirmarVendaRep(id) {
     toast(`Sem estoque para confirmar: ${faltas.map(f => `${f.medida} (faltam ${fmt(f.falta)} un.)`).join("; ")}`, 7000);
     return;
   }
-  const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai para a etapa "Entrada", o estoque é baixado agora e o escritório dá sequência ao processo.');
+  const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai para a etapa "Pedido", o estoque é baixado agora e o escritório dá sequência ao processo.');
   if (!ok) return;
   const agora = new Date().toISOString();
   const { error } = await sb.from("entregas").update({ etapa: "ENTRADA", nasceu_proposta: true, confirmada_em: agora }).eq("id", id);
@@ -3552,7 +3552,7 @@ async function confirmarVendaRep(id) {
   }
   pedido.etapa = "ENTRADA"; pedido.nasceu_proposta = true; pedido.confirmada_em = agora;
   await recarregarMovimentosRep();
-  toast("Venda confirmada — pedido avançou para Entrada e o estoque foi baixado.");
+  toast("Venda confirmada — pedido avançou para Pedido e o estoque foi baixado.");
   document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
   renderRepEntregas();
   renderRepPropostas();
