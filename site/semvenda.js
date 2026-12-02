@@ -4004,7 +4004,7 @@ function svAtualizarSelecaoProposta(linhasVisiveis) {
   botao.disabled = marcadasVisiveis === 0;
   // o número do botão é o que sai de fato no PDF: marcadas com quantidade 0 ficam de fora
   const vao = linhas.filter(l => svPropostaMarcadas.has(svChaveQtdProposta(l)) && svQtdProposta(l) > 0).length;
-  botao.textContent = marcadasVisiveis ? `Gerar PDF da proposta (${vao} ${vao === 1 ? "linha" : "linhas"})` : "Gerar PDF da proposta";
+  botao.textContent = marcadasVisiveis ? `Gerar PDF (${vao} ${vao === 1 ? "linha" : "linhas"})` : "Gerar PDF da proposta";
   document.getElementById("svPropNota").style.display = marcadasVisiveis ? "none" : "block";
 }
 

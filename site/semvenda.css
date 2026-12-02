@@ -299,7 +299,7 @@ td.sv-num{font-family:'Space Mono',monospace;}
 .kpi .sv-kpi-nota{margin-top:6px;}
 
 /* ---------------- Relatório de Preço ---------------- */
-.sv-prop-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start;}
+.sv-prop-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start;}
 .sv-prop-form form{display:flex;flex-direction:column;gap:12px;}
 .sv-prop-form form > .field{flex:0 0 auto;}
 .sv-prop-previa{min-width:0;}
@@ -316,15 +316,16 @@ td.sv-num{font-family:'Space Mono',monospace;}
   padding:9px 12px;margin-bottom:14px;font-size:11.5px;color:var(--ink-soft);line-height:1.5;
 }
 .sv-prop-aviso strong{color:var(--ink);}
-/* a prévia tem 7 colunas (com Modelo e Marca): cabeçalho quebra e o respiro lateral encolhe, senão a tabela
-   ganha barra de rolagem em tela de 1280px */
+/* a prévia tem 9 colunas (caixinha, Modelo e Marca incluídas): a coluna do formulário, o respiro lateral e os campos
+   de número são enxutos de propósito, senão a tabela ganha barra de rolagem e esconde o Preço em tela de 1280px */
 .sv-prop-previa th{white-space:normal;}
-.sv-prop-previa th,.sv-prop-previa td{padding-left:8px;padding-right:8px;}
+.sv-prop-previa th,.sv-prop-previa td{padding-left:5px;padding-right:5px;}
 .sv-prop-qtd,
 .sv-prop-preco{
-  width:96px;text-align:right;font-family:'Space Mono',monospace;font-size:12px;padding:6px 8px;
+  width:86px;text-align:right;font-family:'Space Mono',monospace;font-size:12px;padding:6px;
   border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);outline:none;
 }
+.sv-prop-preco::placeholder{font-family:Inter,sans-serif;font-size:11px;}
 .sv-prop-qtd:focus,
 .sv-prop-preco:focus{border-color:var(--orange);background:var(--surface);box-shadow:0 0 0 3px var(--orange-pale);}
 /* escolha das linhas que vão pro PDF; o fundo da linha marcada usa o tint do sistema (muda com o tema) */
