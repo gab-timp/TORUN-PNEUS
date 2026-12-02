@@ -874,6 +874,12 @@ function svRenderPrevistos() {
 
   SV_PREVISTO_STATUS.forEach((status, i) => {
     const doStatus = rows.filter(p => p.status === status);
+    // chegada mais próxima no topo; sem data no fim; já chegou (FINALIZADO/FATURADO): mais recente primeiro. Empate mantém a ordem por criação.
+    const jaChegou = svStatusChegou(status);
+    doStatus.sort((a, b) => {
+      if (!a.dataChegada || !b.dataChegada) return (a.dataChegada ? 0 : 1) - (b.dataChegada ? 0 : 1);
+      return jaChegou ? b.dataChegada.localeCompare(a.dataChegada) : a.dataChegada.localeCompare(b.dataChegada);
+    });
     document.getElementById("svPrevCount" + i).textContent = doStatus.length;
     document.getElementById("svPrevCol" + i).innerHTML = doStatus.map(p => {
       const medidas = svLivrePorMedida(p, calcCards);

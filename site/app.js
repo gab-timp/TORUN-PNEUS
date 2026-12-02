@@ -1531,6 +1531,12 @@ function renderPrevistos() {
 
   PREVISTO_STATUS.forEach((status, i) => {
     const doStatus = rows.filter(p => p.status === status);
+    // chegada mais próxima no topo; sem data no fim; FINALIZADO (já chegou): mais recente primeiro. Empate mantém a ordem por criação (sort é estável).
+    const jaChegou = status === "FINALIZADO";
+    doStatus.sort((a, b) => {
+      if (!a.dataChegada || !b.dataChegada) return (a.dataChegada ? 0 : 1) - (b.dataChegada ? 0 : 1);
+      return jaChegou ? b.dataChegada.localeCompare(a.dataChegada) : a.dataChegada.localeCompare(b.dataChegada);
+    });
     document.getElementById("prevCount" + i).textContent = doStatus.length;
     document.getElementById("prevCol" + i).innerHTML = doStatus.map(p => {
       const itensHtml = p.itens.map(it => {

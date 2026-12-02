@@ -3337,6 +3337,14 @@ function renderRepEstoquePrevisto() {
     });
   }
 
+  // chegada mais próxima no topo; sem data no fim; FINALIZADO (já chegou) depois dos demais, mais recente primeiro
+  rows.sort((a, b) => {
+    const fa = a.status === "FINALIZADO", fb = b.status === "FINALIZADO";
+    if (fa !== fb) return fa ? 1 : -1;
+    if (!a.data_chegada || !b.data_chegada) return (a.data_chegada ? 0 : 1) - (b.data_chegada ? 0 : 1);
+    return fa ? String(b.data_chegada).localeCompare(String(a.data_chegada)) : String(a.data_chegada).localeCompare(String(b.data_chegada));
+  });
+
   board.style.display = view === "kanban" ? "" : "none";
   grid.style.display = view === "cards" ? "" : "none";
   if (view === "cards") {
