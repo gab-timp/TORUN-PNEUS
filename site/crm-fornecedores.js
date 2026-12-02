@@ -21,6 +21,8 @@ const crmForn = {
 };
 
 function crmFornPodeEditar() { return crmPapelEfetivo() === "gestao" && crmPodeEscrever(); }
+// cadastrar fornecedor novo: gestão e executivo (editar, excluir e marcar lista continuam só da gestão)
+function crmFornPodeCriar() { return ["gestao", "executivo"].includes(crmPapelEfetivo()) && crmPodeEscrever(); }
 const crmFornEmailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const crmFornNome = (s) => String(s || "").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
 const crmFornHoje = () => Date.now();
@@ -220,7 +222,7 @@ function crmRenderFornecedores() {
   const corpo = document.getElementById("crmFornGrade");
   if (!corpo) return;
   const podeEditar = crmFornPodeEditar();
-  document.getElementById("crmFornBtnNovo").style.display = podeEditar ? "" : "none";
+  document.getElementById("crmFornBtnNovo").style.display = crmFornPodeCriar() ? "" : "none";
   if (!crmForn.carregou) {
     corpo.innerHTML = '<div class="empty-state">Carregando fornecedores…</div>';
     document.getElementById("crmFornRes").textContent = "";
