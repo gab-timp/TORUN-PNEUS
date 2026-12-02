@@ -23,7 +23,7 @@ const USR_TIPOS_PNEU = [
 const USR_BASE = {
   tipos_pneu_liberados: null,
   role: "editor", is_admin: false, pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_acessar_sem_venda: false,
-  pode_acessar_portal_representante: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
+  pode_acessar_portal_representante: false, pode_reservar_processos: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
 };
 
 // Perfis prontos da janela "Novo usuário". Executivo entra no Torun só com o Dashboard (visible_views = ["dashboard"]).
@@ -518,6 +518,7 @@ function usrDiferencas() {
   if (f.is_admin !== o.is_admin) itens.push(["Administrador", sim(o.is_admin), sim(f.is_admin)]);
   if (f.pode_autorizar_gerencia !== o.pode_autorizar_gerencia) itens.push(["Autorizar Gerência", sim(o.pode_autorizar_gerencia), sim(f.pode_autorizar_gerencia)]);
   if (f.pode_exportar_backup !== o.pode_exportar_backup) itens.push(["Exportar backup", sim(o.pode_exportar_backup), sim(f.pode_exportar_backup)]);
+  if (f.pode_reservar_processos !== o.pode_reservar_processos) itens.push(["Reservar processos", sim(o.pode_reservar_processos), sim(f.pode_reservar_processos)]);
   if (f.pode_acessar_portal_representante !== o.pode_acessar_portal_representante) itens.push(["Portal do representante", sim(o.pode_acessar_portal_representante), sim(f.pode_acessar_portal_representante)]);
   if (!igual(f.tipos_pneu_liberados, o.tipos_pneu_liberados)) itens.push(["Tipos de pneu no portal", usrTextoTipos(o.tipos_pneu_liberados), usrTextoTipos(f.tipos_pneu_liberados)]);
   return itens;
@@ -608,6 +609,9 @@ function usrRenderAcesso() {
         </div>
 
         ${usrCartaoTiposPneu(f, colunas)}
+
+        ${colunas.has("pode_reservar_processos") && (f.role === "representante" || f.pode_acessar_portal_representante)
+          ? `<div class="card usr-card-unico">${usrSwitch("pode_reservar_processos", "Pode reservar processos", "No Estoque Previsto do portal, reserva parte das quantidades dos processos vinculados a ele e gera proposta a partir da reserva.", false, "")}</div>` : ""}
 
         <div class="card usr-card-unico">${usrSwitch("pode_acessar_sem_venda", "Sem Venda", "Estoque previsto, catálogo, reservas e armazenagem dos pneus comprados a mais.", false, row.is_admin ? "(administrador sempre acessa)" : "")}</div>
 
@@ -711,6 +715,7 @@ async function usrSalvarAcesso() {
   ["role", "visible_views", "pode_acessar_sem_venda", "is_admin", "pode_autorizar_gerencia", "pode_exportar_backup"].forEach(k => { if (mudou(k)) payload[k] = f[k]; });
   if (colunas.has("pode_acessar_portal_representante") && mudou("pode_acessar_portal_representante")) payload.pode_acessar_portal_representante = f.pode_acessar_portal_representante;
   if (colunas.has("tipos_pneu_liberados") && mudou("tipos_pneu_liberados")) payload.tipos_pneu_liberados = f.tipos_pneu_liberados;
+  if (colunas.has("pode_reservar_processos") && mudou("pode_reservar_processos")) payload.pode_reservar_processos = f.pode_reservar_processos;
   if (colunas.has("crm_tem_carteira") && mudou("crm_tem_carteira")) payload.crm_tem_carteira = f.crm_tem_carteira;
   if (colunas.has("pode_acessar_varejo") && mudou("pode_acessar_varejo")) payload.pode_acessar_varejo = f.pode_acessar_varejo;
   if (colunas.has("crm_papel") && (mudou("crm_papel") || mudou("crm_sistemas") || mudou("crm_representante"))) {

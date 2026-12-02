@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=136">
 <link rel="stylesheet" href="usuarios.css?v=6">
-<link rel="stylesheet" href="pedido-representante.css?v=28">
+<link rel="stylesheet" href="pedido-representante.css?v=29">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 </head>
 <body>
@@ -399,7 +399,7 @@
   <div class="rep-page rep-page-wide rep-tab-content" id="repTabEstoquePrevisto" style="display:none;">
     <div class="rep-section-card">
       <h2>Estoque Previsto</h2>
-      <div class="note">Processos de compra vinculados a você — medida, quantidade e previsão de chegada (somente leitura).</div>
+      <div class="note">Processos de compra vinculados a você — medida, quantidade e previsão de chegada. A quantidade já não inclui o que outros representantes reservaram.</div>
     </div>
     <div class="rep-section-card">
       <div class="search-row">
@@ -615,6 +615,27 @@
     <div id="repDashDetalheWrap" style="display:none;">
       <button type="button" class="voltar-link" id="btnRepDashVoltar">← Meus clientes</button>
       <div id="repDashDetalheConteudo"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repReservaOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="repReservaTitulo">
+      <div class="cliente-modal-head">
+        <h3 id="repReservaTitulo">Reservar processo</h3>
+        <button type="button" class="btn small outline" id="repReservaFechar" aria-label="Fechar">✕</button>
+      </div>
+      <div class="note" style="margin-bottom:12px;">Informe quantas unidades de cada medida ficam reservadas para você. O saldo aparece neste card, e você gera a proposta a partir dele. Os outros representantes passam a ver só o que sobrou livre.</div>
+      <div style="overflow-x:auto;">
+        <table class="rep-reserva-tabela">
+          <thead><tr><th>Medida</th><th class="num">Livre</th><th class="num">Já reservado por você</th><th class="num">Reservar mais</th></tr></thead>
+          <tbody id="repReservaCorpo"></tbody>
+        </table>
+      </div>
+      <div class="rep-reserva-erro" id="repReservaErro" style="display:none;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" class="btn outline" id="repReservaCancelar">Fechar</button>
+        <button type="button" class="btn primary" id="repReservaSalvar">Salvar reserva</button>
+      </div>
     </div>
   </div>
 
@@ -844,6 +865,6 @@
 <div id="reportPrintArea" class="print-only"></div>
 <div id="toast"></div>
 
-<script src="pedido-representante.js?v=70"></script>
+<script src="pedido-representante.js?v=71"></script>
 </body>
 </html>

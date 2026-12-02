@@ -54,7 +54,7 @@ const UF_LIST = [
   "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
 ];
 
-let state = { produtos: [], movimentos: [], fretes: [], clientes: [], vendas: [], previsoes: [], entregas: [], representantes: [], notificacoes: [] };
+let state = { produtos: [], movimentos: [], fretes: [], clientes: [], vendas: [], previsoes: [], reservasPrevisto: [], entregas: [], representantes: [], notificacoes: [] };
 
 let editingMovimentoId = null;
 let editingFreteId = null;
@@ -482,7 +482,8 @@ function entregaFromRow(r) {
     tabelaPrecoRegiao: r.tabela_preco_regiao || "", tabelaPrecoCondicao: r.tabela_preco_condicao || "",
     tabelaPrecoTipoCliente: r.tabela_preco_tipo_cliente || "",
     cancelado: !!r.cancelado, canceladoMotivo: r.cancelado_motivo || "",
-    canceladoEm: r.cancelado_em || null, canceladoPor: r.cancelado_por || null
+    canceladoEm: r.cancelado_em || null, canceladoPor: r.cancelado_por || null,
+    previsaoId: r.previsao_id || null, createdBy: r.created_by || null
   };
 }
 
@@ -561,6 +562,21 @@ async function selectTudoPaginado(tabela, ordenarPor, tamanhoPagina = 1000) {
     linhas.push(...data);
     if (data.length < tamanhoPagina) return { data: linhas, error: null };
   }
+}
+
+// Reservas de processo feitas pelos representantes (sql/reserva_processo_representante.sql). Consulta à parte e
+// tolerante: sem o SQL a tabela não existe e o Estoque Previsto segue como antes.
+async function carregarReservasPrevisto() {
+  try {
+    const { data, error } = await sb.from("previsoes_reservas").select("*").order("created_at");
+    state.reservasPrevisto = error ? [] : (data || []);
+  } catch (_) { state.reservasPrevisto = []; }
+}
+
+// "usada" de cada reserva vem das propostas dos representantes (entregas.previsao_id), mesma conta do banco
+function reservaUsadaPrevisto(r) {
+  return (state.entregas || []).filter(e => e.previsaoId === r.previsao_id && e.createdBy === r.representante_id && !e.cancelado && e.etapa !== "DECLINADA")
+    .reduce((a, e) => a + (e.itens || []).filter(it => it.codigo === r.codigo).reduce((b, it) => b + (Number(it.quantidade) || 0), 0), 0);
 }
 
 async function loadState() {
@@ -682,6 +698,7 @@ async function loadState() {
     notificacoes: (notifRes.data || []).map(notificacaoFromRow)
   };
 
+  await carregarReservasPrevisto();
   atualizarAlertaEstoqueBaixo();
   atualizarAlertaNovaProposta();
   renderPreCadastrosClientes();
@@ -1105,7 +1122,7 @@ function setView(view) {
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + view));
   if (view === "dashboard") renderDashboard();
   if (view === "estoque") renderEstoque();
-  if (view === "previsto") { renderProdutoSelects(); renderPrevistos(); }
+  if (view === "previsto") { renderProdutoSelects(); renderPrevistos(); carregarReservasPrevisto().then(() => { if (document.getElementById("view-previsto").classList.contains("active")) renderPrevistos(); }); }
   if (view === "movimentacoes") { renderProdutoSelects(); renderMovimentos(); }
   if (view === "produtos") renderProdutos();
   if (view === "catalogo") renderCatalogo();
@@ -1485,6 +1502,17 @@ function prevTextoContainers(n) {
   return `${n} ${n === 1 ? "contêiner" : "contêineres"}`;
 }
 
+// "Reservado: Carlos 300" por representante, no card do processo
+function prevReservasChips(p) {
+  const por = {};
+  (state.reservasPrevisto || []).filter(r => r.previsao_id === p.id).forEach(r => {
+    const nome = r.representante_nome || "Representante";
+    por[nome] = (por[nome] || 0) + (Number(r.quantidade) || 0);
+  });
+  return Object.entries(por).map(([nome, q]) =>
+    `<span class="kanban-card-tag reserva" title="Reserva do representante (pneus reservados)">Reservado: ${escapeHtml(nome.split(" ")[0])} ${fmt(q)}</span>`).join("");
+}
+
 function renderPrevistos() {
   renderPrevRepLista();
   if (!document.getElementById("prevCol0")) montarKanbanPrevisto();
@@ -1525,6 +1553,7 @@ function renderPrevistos() {
               : `<span class="kanban-card-tag sem-data">Sem data de chegada</span>`}
             ${p.dtc ? `<span class="kanban-card-tag dtc" title="Processo com DTC">DTC</span>` : ""}
             ${p.representantes.map(nome => `<span class="kanban-card-tag" title="Representante vinculado">${escapeHtml(nome)}</span>`).join("")}
+            ${prevReservasChips(p)}
           </div>
           ${p.obs ? `<div class="kanban-card-obs">${escapeHtml(p.obs)}</div>` : ""}
         </div>`;
@@ -1572,6 +1601,7 @@ function abrirPrevistoDetalhe(id) {
       </tbody>
     </table>` : `<div class="prev-detalhe-obs">Nenhuma medida cadastrada.</div>`;
 
+  renderPrevistoReservas(p);
   document.getElementById("prevDetalheTransf").innerHTML = transfAvisoHtml(p);
   document.getElementById("prevDetalheObs").textContent = p.obs || "Sem observação.";
 
@@ -1580,6 +1610,35 @@ function abrirPrevistoDetalhe(id) {
   document.getElementById("prevDetalheExcluir").style.display = pode ? "" : "none";
   transfAtualizarBotao("varejo", p);
   document.getElementById("prevDetalheOverlay").classList.add("show");
+}
+
+function renderPrevistoReservas(p) {
+  const bloco = document.getElementById("prevDetalheReservasBloco");
+  const reservas = (state.reservasPrevisto || []).filter(r => r.previsao_id === p.id);
+  bloco.style.display = reservas.length ? "" : "none";
+  if (!reservas.length) return;
+  const pode = podeEditarPrevisoes();
+  document.getElementById("prevDetalheReservas").innerHTML = `
+    <table class="prev-detalhe-tabela">
+      <thead><tr><th>Representante</th><th>Medida</th><th class="num">Reservado</th><th class="num">Usado em propostas</th><th class="num">Saldo</th><th></th></tr></thead>
+      <tbody>
+        ${reservas.map(r => { const prod = getProduto(r.codigo); const usada = reservaUsadaPrevisto(r); const saldo = (Number(r.quantidade) || 0) - usada; return `
+          <tr><td>${escapeHtml(r.representante_nome || "—")}</td><td class="medida-txt">${escapeHtml(prod ? prod.medida : r.codigo)}</td>
+          <td class="num mono">${fmt(r.quantidade)}</td><td class="num mono">${fmt(usada)}</td><td class="num mono">${fmt(saldo)}</td>
+          <td>${pode && saldo > 0 ? `<button type="button" class="btn small outline" data-cancelar-reserva="${escapeHtml(r.id)}">Cancelar saldo</button>` : ""}</td></tr>`; }).join("")}
+      </tbody>
+    </table>`;
+}
+
+async function cancelarReservaPrevisto(reservaId) {
+  if (!window.confirm("Cancelar o saldo desta reserva? O que o representante já usou em propostas continua com ele.")) return;
+  const { error } = await sb.rpc("cancelar_reserva_processo", { p_reserva_id: reservaId });
+  if (error) { toast("Não foi possível cancelar: " + error.message, 6000); return; }
+  await carregarReservasPrevisto();
+  const p = state.previsoes.find(x => x.id === prevDetalheId);
+  if (p) renderPrevistoReservas(p);
+  renderPrevistos();
+  toast("Saldo da reserva cancelado.");
 }
 
 function fecharPrevistoDetalhe() {
@@ -1636,6 +1695,10 @@ function initPrevDetalhe() {
   document.getElementById("prevDetalheFechar").addEventListener("click", fecharPrevistoDetalhe);
   document.getElementById("prevDetalheOverlay").addEventListener("click", (e) => {
     if (e.target.id === "prevDetalheOverlay") fecharPrevistoDetalhe();
+  });
+  document.getElementById("prevDetalheReservas").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-cancelar-reserva]");
+    if (b) cancelarReservaPrevisto(b.dataset.cancelarReserva);
   });
   document.getElementById("prevDetalheDtc").addEventListener("change", (e) => {
     if (prevDetalheId) alternarDtcPrevisto(prevDetalheId, e.target.checked);
@@ -7061,6 +7124,7 @@ const NOTIF_TIPO_ICONE = {
   proposta_entrada: "↗",
   pedido_parado: "⏱",
   previsto_chegando: "🚢",
+  reserva_processo: "🔒",
   precadastro_novo: "＋"
 };
 function currentUserAceitaNotifTipo(tipo) {

@@ -16,6 +16,11 @@ let propostasDeclinadas = []; // etapa DECLINADA: ficam fora de "entregas" pra n
 let vendas = [];
 let clientesRep = [];
 let previsoes = [];
+// reserva de processo (sql/reserva_processo_representante.sql): só quem tem user_roles.pode_reservar_processos reserva.
+// reservaAtualRep != null = o formulário de proposta está preso a uma reserva ({previsaoId, numero, saldos: {codigo: saldo}}).
+let podeReservarProcessos = false;
+let reservaAtualRep = null;
+let abrindoReservaRep = false;
 let meusPreCadastros = [];
 let clienteAtual = null;
 let ultimoPedidoSalvo = null;
@@ -616,6 +621,20 @@ async function selectTudoPaginadoRep(tabela, colunas, ordenarPor, tamanhoPagina 
   }
 }
 
+// Estoque Previsto do portal. Pela função do banco, que já desconta o que outros reservaram e traz as reservas
+// deste representante (cada uma com "usada"). Sem o SQL da reserva a função não existe: cai na leitura antiga.
+async function carregarPrevisoesRep() {
+  const res = await sb.rpc("previsoes_do_representante");
+  if (!res.error && Array.isArray(res.data)) return { data: res.data, error: null };
+  return await sb.from("previsoes").select("id, numero_processo, itens, data_chegada, status, representante").order("data_chegada", { ascending: true, nullsFirst: false });
+}
+
+async function recarregarPrevisoesRep() {
+  const res = await carregarPrevisoesRep();
+  if (!res.error) previsoes = res.data || [];
+  if (document.getElementById("repTabEstoquePrevisto").style.display !== "none") renderRepEstoquePrevisto();
+}
+
 async function afterLogin() {
   document.getElementById("loginScreen").style.display = "none";
   document.getElementById("loadingScreen").style.display = "flex";
@@ -645,6 +664,11 @@ async function afterLogin() {
   currentUserTelefone = (perfilExtra && perfilExtra.telefone) || "";
   currentUserAvatarPath = (perfilExtra && perfilExtra.avatar_path) || null;
   renderAvatarRep();
+  // permissão de reservar processo: consulta à parte e tolerante (sem o SQL a coluna não existe e o portal segue igual)
+  try {
+    const { data: permRes } = await sb.from("user_roles").select("pode_reservar_processos").eq("user_id", currentUser.id).maybeSingle();
+    podeReservarProcessos = !!(permRes && permRes.pode_reservar_processos);
+  } catch (_) { podeReservarProcessos = false; }
   // botão "Trocar de sistema": só para quem tem outro sistema (login do escritório com portal, ou representante com o Sem Venda liberado)
   const temOutroSistema = roleData.role !== "representante" || !!(perfilExtra && perfilExtra.pode_acessar_sem_venda);
   document.getElementById("btnTrocarSistemaRep").style.display = temOutroSistema ? "" : "none";
@@ -656,7 +680,7 @@ async function afterLogin() {
     sb.from("entregas").select("*").order("data", { ascending: false }),
     sb.from("vendas").select("id, data, numero_nf_venda, numero_pedido, cliente, quantidade_pneus, valor_venda, valor_recebido, vendedor, comissao, forma_pagamento, obs, sub_representantes").order("data", { ascending: false }),
     sb.from("clientes").select("nome, estado"),
-    sb.from("previsoes").select("id, numero_processo, itens, data_chegada, status, representante").order("data_chegada", { ascending: true, nullsFirst: false }),
+    carregarPrevisoesRep(),
     sb.from("clientes_pendentes").select("*").eq("created_by", currentUser.id).order("created_at", { ascending: false }),
     sb.from("user_preferences").select("tema, notif_mudanca_etapa").eq("user_id", currentUser.id).maybeSingle(),
     sb.from("configuracoes_site").select("proposta_validade_dias, estoque_baixo_limite").maybeSingle()
@@ -1011,6 +1035,25 @@ function atualizarAvisoEstoqueRep(tr, porCodigo) {
   tr.classList.remove("estoque-baixo", "estoque-zerado");
   delete tr.dataset.estoqueMotivo;
   const codigo = tr.querySelector(".rep-item-produto").value;
+  // proposta presa a uma reserva de processo: o limite é o saldo da reserva (o processo ainda não chegou, não há estoque)
+  if (reservaAtualRep) {
+    if (codigo) {
+      const saldoRes = reservaAtualRep.saldos[codigo] || 0;
+      const qtdRes = (porCodigo || qtdPedidaPorCodigoRep())[codigo] || 0;
+      if (qtdRes > saldoRes) {
+        tr.classList.add("estoque-zerado");
+        tr.dataset.estoqueMotivo = "excede";
+        const msg = saldoRes > 0
+          ? `Sua reserva tem <span class="mono">${saldoRes} un.</span> desta medida e a proposta tem <span class="mono">${qtdRes}</span>. Reduza para no máximo <span class="mono">${saldoRes}</span>.`
+          : `Esta medida não está na sua reserva deste processo. Remova este item.`;
+        tr.querySelector(".produto-combo").insertAdjacentHTML("afterend", `<div class="estoque-aviso-linha"><div class="estoque-aviso zerado"><span>${msg}</span></div></div>`);
+        atualizarBannerEstoqueRep(false);
+        return { nivel: "excede", saldo: saldoRes };
+      }
+    }
+    atualizarBannerEstoqueRep(false);
+    return null;
+  }
   if (codigo) {
     const saldo = computeSaldoProduto(codigo);
     const status = statusEstoque(saldo);
@@ -1054,7 +1097,7 @@ function atualizarBannerEstoqueRep(forcarMostrar) {
   if (!forcarMostrar && banner.style.display === "none") return;
   const partes = [];
   if (zerados.length) partes.push(`Remova ${zerados.length > 1 ? "as medidas sem estoque" : "a medida sem estoque"}: ${zerados.join("; ")}.`);
-  if (acima.length) partes.push(`Reduza ${acima.length > 1 ? "as quantidades que passam" : "a quantidade que passa"} do estoque: ${acima.join("; ")}.`);
+  if (acima.length) partes.push(`Reduza ${acima.length > 1 ? "as quantidades que passam" : "a quantidade que passa"} d${reservaAtualRep ? "a reserva" : "o estoque"}: ${acima.join("; ")}.`);
   document.getElementById("repAvisoEstoqueTexto").textContent = partes.join(" ");
   banner.style.display = "flex";
 }
@@ -2198,6 +2241,8 @@ function resetFormularioRep() {
   ultimoPedidoSalvo = null;
   // sai do modo edição (cliente destravado, faixa escondida, textos de volta ao normal)
   editandoPropostaId = null;
+  reservaAtualRep = null;
+  document.getElementById("btnCancelarEdicaoRep").textContent = "Cancelar edição";
   document.getElementById("repEdicaoBanner").style.display = "none";
   document.getElementById("repDocumento").readOnly = false;
   document.querySelector(".rep-cliente-busca").style.display = "";
@@ -2261,9 +2306,21 @@ function iniciarEdicaoPropostaRep(id) {
   if (!tbody.children.length) tbody.appendChild(createItemRowRep());
   updateRemoveVisibilityRep();
   recalcularTotais();
+  // proposta feita a partir de uma reserva: o limite é o saldo da reserva mais o que esta própria proposta já usa
+  const prevDaReserva = e.previsao_id ? previsoes.find(x => x.id === e.previsao_id) : null;
+  reservaAtualRep = null;
+  if (prevDaReserva) {
+    const saldos = {};
+    (prevDaReserva.reservas || []).forEach(r => {
+      const dela = (e.itens || []).filter(it => it.codigo === r.codigo).reduce((a, it) => a + (Number(it.quantidade) || 0), 0);
+      saldos[r.codigo] = Math.max(0, (Number(r.quantidade) || 0) - (Number(r.usada) || 0) + dela);
+    });
+    reservaAtualRep = { previsaoId: prevDaReserva.id, numero: prevDaReserva.numero_processo, saldos };
+  }
   atualizarAvisosEstoqueRep();
 
-  document.getElementById("repEdicaoBannerTexto").textContent = `Editando a proposta ${e.numero_pedido || ""}. Ela segue em Pré-venda com o mesmo número.`;
+  document.getElementById("repEdicaoBannerTexto").textContent = `Editando a proposta ${e.numero_pedido || ""}. Ela segue em Pré-venda com o mesmo número.`
+    + (reservaAtualRep ? ` As quantidades saem da sua reserva do processo ${reservaAtualRep.numero}.` : "");
   document.getElementById("repEdicaoBanner").style.display = "flex";
   aplicarTextosModoRep();
   window.scrollTo({ top: 0 });
@@ -2304,7 +2361,9 @@ async function salvarEdicaoPropostaRep(itens) {
   }
   Object.assign(e, patch);
   const numero = e.numero_pedido || "";
+  const reservaEditada = !!reservaAtualRep;
   resetFormularioRep();
+  if (reservaEditada) await recarregarPrevisoesRep();
   document.querySelector('#repSidebar [data-reptab="propostas"]').click();
   toast(`Proposta ${numero} atualizada.`);
 }
@@ -2438,6 +2497,7 @@ async function salvarPedidoRep() {
     // Novo Pedido entra direto em Entrada (a trigger do banco baixa o estoque); Nova Proposta fica em Pré-venda até o representante confirmar.
     etapa: ehPedidoDireto ? "ENTRADA" : "PRE_VENDA",
     ...(ehPedidoDireto ? {} : { nasceu_proposta: true }),
+    ...(reservaAtualRep && !ehPedidoDireto ? { previsao_id: reservaAtualRep.previsaoId } : {}),
     cte_status: "aguardando",
     origem: "representante",
     created_by: currentUser.id,
@@ -2453,13 +2513,15 @@ async function salvarPedidoRep() {
   if (insertError) {
     resetBotoes();
     // a trava de estoque do banco (trg_travar_estoque_representante) responde "Estoque insuficiente: ..."
-    toast(/Estoque insuficiente/i.test(insertError.message)
+    toast(/Estoque insuficiente|Reserva insuficiente/i.test(insertError.message)
       ? insertError.message + " Atualize a página e ajuste as quantidades."
       : "Erro ao salvar: " + insertError.message, 6000);
     return;
   }
 
   resetBotoes();
+  // a proposta consumiu a reserva: o saldo mostrado no Estoque Previsto muda
+  if (payload.previsao_id) await recarregarPrevisoesRep();
 
   ultimoPedidoSalvo = payload;
   document.getElementById("repTipoConfirmado").textContent = ehPedidoDireto ? "Pedido" : "Proposta";
@@ -2532,7 +2594,7 @@ function initRepTabs() {
       if (alvo === "pedido" || alvo === "proposta") {
         setModoFormRep(alvo);
         // clicou em Nova Proposta no menu com uma edição aberta: começa uma proposta nova, limpa
-        if (editandoPropostaId && !abrindoEdicaoRep) resetFormularioRep();
+        if ((editandoPropostaId && !abrindoEdicaoRep) || (reservaAtualRep && !abrindoReservaRep)) resetFormularioRep();
       }
       // dois nomes podem apontar pro mesmo painel (pedido/proposta), então compara por id do painel
       new Set(Object.values(REP_TAB_IDS)).forEach(id => {
@@ -3079,6 +3141,123 @@ function initRepEstoquePrevisto() {
   document.getElementById("repEstoquePrevistoFiltro").addEventListener("change", renderRepEstoquePrevisto);
   document.getElementById("repEstoquePrevistoViewKanban").addEventListener("click", () => setRepPrevistoView("kanban"));
   document.getElementById("repEstoquePrevistoViewCards").addEventListener("click", () => setRepPrevistoView("cards"));
+  // botões do card (reservar, fazer proposta, cancelar saldo): o card é redesenhado a cada busca, então delegação
+  ["repEstoquePrevistoBoard", "repEstoquePrevistoGrid"].forEach(id => {
+    document.getElementById(id).addEventListener("click", (ev) => {
+      const reservar = ev.target.closest("[data-rep-reservar]");
+      if (reservar) { abrirReservaRep(reservar.dataset.repReservar); return; }
+      const proposta = ev.target.closest("[data-rep-proposta-reserva]");
+      if (proposta) { iniciarPropostaDaReservaRep(proposta.dataset.repPropostaReserva); return; }
+      const cancelar = ev.target.closest("[data-rep-cancelar-reserva]");
+      if (cancelar) cancelarReservaRep(cancelar.dataset.repCancelarReserva);
+    });
+  });
+  document.getElementById("repReservaFechar").addEventListener("click", fecharReservaRep);
+  document.getElementById("repReservaCancelar").addEventListener("click", fecharReservaRep);
+  document.getElementById("repReservaSalvar").addEventListener("click", salvarReservaRep);
+}
+
+/* ---------------- reserva de processo ---------------- */
+
+let reservandoPrevisaoId = null;
+
+function abrirReservaRep(previsaoId) {
+  const p = previsoes.find(x => x.id === previsaoId);
+  if (!p || !podeReservarProcessos) return;
+  reservandoPrevisaoId = previsaoId;
+  document.getElementById("repReservaTitulo").textContent = `Reservar no processo ${p.numero_processo}`;
+  const reservas = repReservasDoProcesso(p);
+  document.getElementById("repReservaCorpo").innerHTML = (p.itens || []).map((it, i) => {
+    const prod = produtos.find(x => x.codigo === it.codigo);
+    const minha = reservas.filter(r => r.codigo === it.codigo).reduce((a, r) => a + (Number(r.quantidade) || 0), 0);
+    // a quantidade do card já vem sem o que outros reservaram; o livre para mim tira também o que já reservei
+    const livre = Math.max(0, (Number(it.quantidade) || 0) - minha);
+    return `<tr data-codigo="${escapeHtml(it.codigo)}" data-livre="${livre}">
+      <td class="medida-txt">${escapeHtml(prod ? prod.medida : it.codigo)}</td>
+      <td class="num mono">${fmt(livre)}</td>
+      <td class="num mono">${fmt(minha)}</td>
+      <td class="num"><input type="number" class="rep-reserva-qtd" min="0" max="${livre}" step="1" value="0" ${livre <= 0 ? "disabled" : ""} aria-label="Reservar ${escapeHtml(prod ? prod.medida : it.codigo)}"></td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="4" style="text-align:center;color:var(--ink-soft);">Este processo não tem medidas.</td></tr>`;
+  document.getElementById("repReservaErro").style.display = "none";
+  document.getElementById("repReservaOverlay").classList.add("show");
+}
+
+function fecharReservaRep() {
+  document.getElementById("repReservaOverlay").classList.remove("show");
+  reservandoPrevisaoId = null;
+}
+
+async function salvarReservaRep() {
+  const erro = document.getElementById("repReservaErro");
+  const itens = [];
+  let acima = "";
+  document.querySelectorAll("#repReservaCorpo tr[data-codigo]").forEach(tr => {
+    const qtd = parseInt(tr.querySelector(".rep-reserva-qtd").value || "0", 10) || 0;
+    if (qtd <= 0) return;
+    const livre = Number(tr.dataset.livre) || 0;
+    if (qtd > livre) acima += (acima ? "; " : "") + `${tr.querySelector(".medida-txt").textContent} (livre ${livre}, pedido ${qtd})`;
+    itens.push({ codigo: tr.dataset.codigo, quantidade: qtd });
+  });
+  erro.style.display = "none";
+  if (acima) { erro.textContent = "Passou do livre: " + acima + "."; erro.style.display = "block"; return; }
+  if (!itens.length) { erro.textContent = "Informe a quantidade de pelo menos uma medida."; erro.style.display = "block"; return; }
+  const btn = document.getElementById("repReservaSalvar");
+  btn.disabled = true;
+  const { error } = await sb.rpc("reservar_processo", { p_previsao_id: reservandoPrevisaoId, p_itens: itens });
+  btn.disabled = false;
+  if (error) { erro.textContent = error.message; erro.style.display = "block"; return; }
+  const total = itens.reduce((a, it) => a + it.quantidade, 0);
+  fecharReservaRep();
+  await recarregarPrevisoesRep();
+  toast(`Reserva salva: ${fmt(total)} pneus. O escritório foi avisado.`);
+}
+
+async function cancelarReservaRep(reservaId) {
+  if (!window.confirm("Cancelar o saldo desta reserva? O que já foi usado em propostas continua com você.")) return;
+  const { error } = await sb.rpc("cancelar_reserva_processo", { p_reserva_id: reservaId });
+  if (error) { toast("Não foi possível cancelar: " + error.message, 6000); return; }
+  await recarregarPrevisoesRep();
+  toast("Saldo da reserva cancelado.");
+}
+
+// Abre a Nova Proposta já com as medidas da reserva (cada uma com o saldo). Escolher o cliente preenche os preços.
+function iniciarPropostaDaReservaRep(previsaoId) {
+  const p = previsoes.find(x => x.id === previsaoId);
+  if (!p) return;
+  const saldos = {};
+  repReservasDoProcesso(p).forEach(r => {
+    const s = (Number(r.quantidade) || 0) - (Number(r.usada) || 0);
+    if (s > 0) saldos[r.codigo] = s;
+  });
+  const codigos = Object.keys(saldos);
+  if (!codigos.length) { toast("Não há saldo na reserva deste processo."); return; }
+  abrindoReservaRep = true;
+  document.querySelector('#repSidebar [data-reptab="proposta"]').click();
+  abrindoReservaRep = false;
+  resetFormularioRep();
+  reservaAtualRep = { previsaoId: p.id, numero: p.numero_processo, saldos };
+  const tbody = document.getElementById("repItens");
+  tbody.innerHTML = "";
+  codigos.forEach(cod => {
+    const tr = createItemRowRep();
+    const prod = produtos.find(x => x.codigo === cod);
+    tr.querySelector(".rep-item-produto").value = cod;
+    tr.querySelector(".rep-item-produto-busca").value = `${cod} — ${prod ? prod.medida : "(produto removido)"}`;
+    tr.querySelector(".rep-item-qtd").value = saldos[cod];
+    tbody.appendChild(tr);
+  });
+  updateRemoveVisibilityRep();
+  recalcularTotais();
+  atualizarAvisosEstoqueRep();
+  document.getElementById("repEdicaoBannerTexto").textContent = `Proposta a partir da sua reserva do processo ${p.numero_processo}. Escolha o cliente: as quantidades vêm da reserva e não podem passar do saldo. O pedido só sai depois que o processo chegar.`;
+  document.getElementById("btnCancelarEdicaoRep").textContent = "Cancelar";
+  document.getElementById("repEdicaoBanner").style.display = "flex";
+  window.scrollTo({ top: 0 });
+}
+
+function repReservasDoProcesso(p) {
+  return Array.isArray(p.reservas) ? p.reservas : [];
 }
 
 function repPrevistoCardHtml(p, comStatus) {
@@ -3094,6 +3273,26 @@ function repPrevistoCardHtml(p, comStatus) {
     `;
   }).join("");
   const finalizado = p.status === "FINALIZADO";
+  const reservas = repReservasDoProcesso(p);
+  const comSaldo = reservas.some(r => (Number(r.quantidade) || 0) - (Number(r.usada) || 0) > 0);
+  const reservaHtml = reservas.length ? `
+      <div class="rep-reserva-bloco">
+        <div class="rep-reserva-titulo">Reservado para você</div>
+        ${reservas.map(r => {
+          const prod = produtos.find(x => x.codigo === r.codigo);
+          const saldo = (Number(r.quantidade) || 0) - (Number(r.usada) || 0);
+          return `<div class="rep-reserva-linha">
+            <span class="medida-txt">${escapeHtml(prod ? prod.medida : r.codigo)}</span>
+            <span class="mono" title="Reservado ${fmt(r.quantidade)}, usado em propostas ${fmt(r.usada)}">${fmt(saldo)} de ${fmt(r.quantidade)}</span>
+            ${saldo > 0 ? `<button type="button" class="rep-reserva-x" data-rep-cancelar-reserva="${escapeHtml(r.id)}" title="Cancelar o saldo desta reserva" aria-label="Cancelar saldo da reserva de ${escapeHtml(prod ? prod.medida : r.codigo)}">×</button>` : ""}
+          </div>`;
+        }).join("")}
+      </div>` : "";
+  const botoes = (podeReservarProcessos && !finalizado) || comSaldo ? `
+      <div class="rep-reserva-botoes">
+        ${podeReservarProcessos && !finalizado ? `<button type="button" class="btn small" data-rep-reservar="${escapeHtml(p.id)}">Reservar</button>` : ""}
+        ${comSaldo ? `<button type="button" class="btn small primary" data-rep-proposta-reserva="${escapeHtml(p.id)}">Fazer proposta com a reserva</button>` : ""}
+      </div>` : "";
   return `
     <div class="kanban-card" style="--col-accent:${cor.accent};">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -3101,11 +3300,13 @@ function repPrevistoCardHtml(p, comStatus) {
         ${comStatus ? `<span class="kanban-card-tag" style="background:${cor.pale}; color:${cor.deep}; border-color:${cor.accent};">${escapeHtml(p.status || "—")}</span>` : ""}
       </div>
       ${itensHtml ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
+      ${reservaHtml}
       <div class="kanban-card-meta">
         ${p.data_chegada
           ? `<span class="kanban-card-tag ${finalizado ? "entregue" : ""}">${finalizado ? "Chegada" : "Prev."} ${formatDateBR(p.data_chegada)}</span>`
           : `<span class="kanban-card-tag sem-data">Sem data de chegada</span>`}
       </div>
+      ${botoes}
     </div>
   `;
 }
@@ -3661,9 +3862,10 @@ async function declinarPropostaRep() {
   document.getElementById("repDeclinarOverlay").classList.remove("show");
   document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
   declinandoPropostaId = null;
-  toast("Proposta declinada. Ela ficou no arquivo, na aba Declinadas.");
+  toast(e.previsao_id ? "Proposta declinada. A quantidade voltou para a sua reserva." : "Proposta declinada. Ela ficou no arquivo, na aba Declinadas.");
   renderRepEntregas();
   renderRepPropostas();
+  if (e.previsao_id) await recarregarPrevisoesRep();
 }
 
 function initRepPropostas() {

@@ -1,0 +1,343 @@
+<title>Reserva de Processo para Representante</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* Visual do sistema (styles.css): fundo paper, sidebar preta com item ativo laranja, cards 16px, Inter + Space Mono.
+   Cores de etapa iguais ao Kanban: Pré-venda cinza, Entrada azul. Declinada usa o vermelho de perigo. */
+:root{
+  --black:#000;--black-soft:#181818;--ink:#161616;--ink-soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--paper-2:#EFEEEA;
+  --line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint-orange:#FFF4EC;
+  --danger:#B91C1C;--danger-pale:#FDE6E6;--danger-border:#EF4444;--good:#15803D;--good-pale:#DFF3E6;
+  --pre:#44403C;--pre-pale:#EFECEA;--ent:#1D4FA8;--ent-pale:#E4EEFD;
+  --shadow-card:0 1px 2px rgba(0,0,0,.04),0 10px 24px -14px rgba(0,0,0,.14);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--tint-orange:#2A1F16;
+  --pre:#D6D3D1;--pre-pale:#2B2826;--ent:#8DB6F5;--ent-pale:#182236;--danger-pale:#3A1A1A;--good-pale:#12301F;--good:#5FCB93;--danger:#F2887E;--orange-pale:#3A2414;--orange-deep:#FF9A5C;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--tint-orange:#2A1F16;
+  --pre:#D6D3D1;--pre-pale:#2B2826;--ent:#8DB6F5;--ent-pale:#182236;--danger-pale:#3A1A1A;--good-pale:#12301F;--good:#5FCB93;--danger:#F2887E;--orange-pale:#3A2414;--orange-deep:#FF9A5C;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding-block:22px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+h1{font-size:24px;font-weight:800;text-wrap:balance}
+h2{font-size:16px;font-weight:800;margin-bottom:10px}
+h3{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);margin-bottom:6px}
+.sub{color:var(--ink-soft);font-size:13px;margin:4px 0 18px;max-width:640px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line-strong);background:transparent;color:var(--ink);padding:8px 14px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.tab:hover{border-color:var(--orange);color:var(--orange-deep)}
+.tab[aria-selected="true"]{background:var(--orange);border-color:var(--orange);color:#000}
+.tab:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-card);padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.p-ped{background:var(--ent-pale);color:var(--ent)}
+.p-prop{background:var(--pre-pale);color:var(--pre)}
+.p-dec{background:var(--danger-pale);color:var(--danger)}
+.p-ok{background:var(--good-pale);color:var(--good)}
+.flow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.node{flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--paper)}
+.node b{display:block;margin-bottom:2px}
+.node small{color:var(--ink-soft)}
+.arrow{align-self:center;color:var(--ink-soft);font-weight:800}
+.lane{margin-bottom:18px}
+.lane-t{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700}
+ul.l{margin:6px 0 0;padding-left:18px}ul.l li{margin:4px 0}
+.btn{background:var(--black);color:#fff;border:1px solid var(--black);padding:9px 16px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--black-soft)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{background:#2C2C2C;border-color:#2C2C2C}}
+:root[data-theme="dark"] .btn{background:#2C2C2C;border-color:#2C2C2C}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#000}
+.btn.primary:hover{background:var(--orange-deep);border-color:var(--orange-deep);color:#fff}
+.btn.outline{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.btn.outline:hover{border-color:var(--orange);color:var(--orange-deep)}
+.btn.danger{background:var(--danger-pale);color:var(--danger);border-color:var(--danger-border)}
+.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.small{padding:5px 10px;font-size:11px;border-radius:6px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.fld{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font:inherit;font-size:13.5px;background:var(--paper);color:var(--ink)}
+label.lb{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+.portal{display:flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-card)}
+.side{background:var(--black);width:230px;flex:0 0 230px;padding:18px 14px;display:flex;flex-direction:column;gap:2px}
+.side .brand{color:#fff;font-weight:800;font-size:15px;margin:0 0 2px 6px}
+.side .brand-sub{color:rgba(255,255,255,.5);font-size:11px;margin:0 0 14px 6px}
+.side .it{padding:9px 12px;border-radius:10px;color:rgba(255,255,255,.62);font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.side .it.act{background:var(--orange);color:#fff}
+.side .it.new{outline:1px dashed var(--orange);outline-offset:-1px;color:#fff}
+.side .it.act.new{outline-color:#fff}
+.nb{margin-left:auto;background:var(--orange);color:#000;font-family:'Space Mono',monospace;font-size:10px;font-weight:800;border-radius:10px;padding:1px 7px}
+.side .it.act .nb{background:rgba(255,255,255,.24);color:#fff}
+.main{padding:20px;min-width:0;flex:1}
+@media (max-width:700px){.portal{flex-direction:column}.side{width:auto;flex:none}}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;padding:8px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-card);padding:14px 16px;min-width:0}
+.kpi .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);font-weight:700}
+.kpi .v{font-size:22px;font-weight:800;margin-top:6px;font-family:'Space Mono',monospace}
+.kpi.accent{border-color:var(--orange);background:var(--orange-pale)}
+.kpi.accent .k,.kpi.accent .v{color:var(--orange-deep)}
+.warn{background:var(--danger-pale);color:var(--danger);border-radius:6px;padding:6px 9px;font-size:12px;margin-top:6px}
+.note{background:var(--tint-orange);color:var(--orange-deep);border:1px solid var(--orange-pale);border-radius:10px;padding:9px 12px;font-size:12.5px}
+.bar{height:10px;border-radius:5px;background:var(--danger)}
+.bars div.row{display:grid;grid-template-columns:160px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.bars b{font-family:'Space Mono',monospace}
+code{font-family:'Space Mono',monospace;background:var(--paper-2);padding:1px 5px;border-radius:4px;font-size:11.5px}
+.q{border-left:3px solid var(--orange);padding:8px 12px;margin:10px 0;background:var(--surface);border-radius:0 10px 10px 0}
+.mock-tag{font-size:12px;color:var(--ink-soft);margin:0 0 10px}
+</style>
+
+<div class="wrap">
+  <h1>Reservar processo no portal do representante</h1>
+  <p class="sub">Desenho antes de implementar. Um representante liberado reserva parte das quantidades de um processo previsto, na tela dele de Estoque Previsto. Depois gera proposta e a reserva é consumida. Dados de exemplo.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-p="fluxo" aria-selected="true">1. Fluxo</button>
+    <button class="tab" role="tab" data-p="rep" aria-selected="false">2. Portal: reservar</button>
+    <button class="tab" role="tab" data-p="prop" aria-selected="false">3. Proposta da reserva</button>
+    <button class="tab" role="tab" data-p="esc" aria-selected="false">4. Escritório</button>
+    <button class="tab" role="tab" data-p="regras" aria-selected="false">5. Banco e regras</button>
+  </div>
+
+  <section class="panel on" id="p-fluxo">
+    <div class="card lane">
+      <div class="flow">
+        <div class="node"><b>0. Escritório libera</b><small>Em Usuários, permissão "Pode reservar processos" ligada só para esse representante.</small></div><div class="arrow">→</div>
+        <div class="node"><b>1. Representante reserva</b><small>No Estoque Previsto dele, botão Reservar no processo, quantidade por medida.</small></div><div class="arrow">→</div>
+        <div class="node"><b>2. Gera proposta</b><small>Botão no card abre a proposta com as medidas reservadas.</small></div><div class="arrow">→</div>
+        <div class="node"><b>3. Reserva consumida</b><small>A quantidade da proposta sai do saldo reservado.</small></div>
+      </div>
+    </div>
+    <div class="grid g2">
+      <div class="card">
+        <h2>O que cada um enxerga</h2>
+        <ul class="l">
+          <li><b>Quem reservou:</b> o bloco "Reservado para você" e o botão de proposta.</li>
+          <li><b>Outros representantes do processo:</b> só a quantidade livre (total menos reservas). Não sabem que existe reserva.</li>
+          <li><b>Escritório:</b> vê quem reservou quanto no card do processo e pode cancelar.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Limites</h2>
+        <ul class="l">
+          <li>Só reserva em processo já vinculado a ele.</li>
+          <li>Só reserva o que está livre.</li>
+          <li>Reserva sem prazo: vale até ser usada ou cancelada.</li>
+          <li>Antes da chegada: <span class="pill p-prop">só proposta</span>. Depois, o pedido pelo caminho de hoje.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-rep">
+    <p class="mock-tag">Estoque Previsto do portal. Troque "Ver como": só quem tem a permissão vê o botão Reservar. Teste reservar acima do livre.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+      <label class="lb" for="v-como" style="display:inline">Ver como</label>
+      <select id="v-como" class="fld"><option value="lib">Carlos Menezes (liberado para reservar)</option><option value="sem">Marcos Vieira (sem a permissão)</option></select>
+    </div>
+    <div class="portal">
+      <div class="side"><div class="brand">Torun Pneus</div><div class="brand-sub">Pedido de Compra</div>
+        <div class="it">Meu Desempenho</div><div class="it">Novo Pedido</div><div class="it">Nova Proposta</div>
+        <div class="it">Catálogo</div><div class="it">Status do Pedido</div><div class="it">Minhas Propostas</div>
+        <div class="it act">Estoque Previsto</div><div class="it">Clientes</div>
+      </div>
+      <div class="main">
+        <h2>Estoque Previsto</h2>
+        <div class="grid g2" id="v-cards"></div>
+        <div id="v-modal" class="card" style="display:none;margin-top:14px;border-color:var(--orange)">
+          <h2>Reservar no processo PRC-2026-0412</h2>
+          <div class="scroll"><table class="tbl">
+            <thead><tr><th>Medida</th><th>Livre</th><th>Já reservado por você</th><th>Reservar mais</th></tr></thead>
+            <tbody id="m-body"></tbody>
+          </table></div>
+          <div id="m-msg" class="warn" style="display:none"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+            <button class="btn primary" type="button" id="m-ok">Salvar reserva</button>
+            <button class="btn outline" type="button" id="m-fechar">Fechar</button>
+          </div>
+          <div id="m-done" class="note" style="display:none;margin-top:12px;background:var(--good-pale);color:var(--good);border-color:var(--good)"></div>
+        </div>
+      </div>
+    </div>
+    <div class="q"><b>Marcos</b> vê 400 de 295/80R22.5 (600 menos 200 do Carlos) e 300 de 11R22.5 (400 menos 100 do Carlos). Só o total livre, sem botão e sem saber de reserva.</div>
+  </section>
+
+  <section class="panel" id="p-prop">
+    <p class="mock-tag">Abre ao clicar em "Fazer proposta com a reserva". Altere as quantidades e veja o saldo da reserva.</p>
+    <div class="card">
+      <h2>Nova Proposta, a partir da reserva do processo PRC-2026-0412</h2>
+      <div class="grid g2" style="margin-bottom:12px">
+        <div><label class="lb" for="p-cli">Cliente</label><select id="p-cli" class="fld" style="width:100%;margin-top:6px"><option>Transportes Alfa</option><option>Agro Campos</option><option>Pneus Sul Ltda</option></select></div>
+        <div><label class="lb">Condições</label><div class="fld" style="margin-top:6px;color:var(--ink-soft)">Igual ao formulário de hoje (pagamento, frete, preços)</div></div>
+      </div>
+      <div class="scroll"><table class="tbl">
+        <thead><tr><th>Medida</th><th>Reservado</th><th>Nesta proposta</th><th>Sobra na reserva</th></tr></thead>
+        <tbody id="p-body"></tbody>
+      </table></div>
+      <div id="p-msg" class="warn" style="display:none"></div>
+      <p class="note" style="margin:12px 0">Chegada prevista do processo: 18/01/2027. A proposta fica em Pré-venda e só vira pedido depois que o processo chegar e o estoque entrar.</p>
+      <button class="btn primary" type="button" id="p-ok">Gerar proposta</button>
+      <div id="p-done" class="note" style="display:none;margin-top:12px;background:var(--good-pale);color:var(--good);border-color:var(--good)"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-esc">
+    <p class="mock-tag">Duas mudanças no sistema do escritório.</p>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Estoque Previsto: card do processo</h3>
+        <div style="border:1px solid var(--line);border-left:4px solid #2F80ED;border-radius:12px;padding:12px;background:var(--paper)">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+            <b style="font-family:'Space Mono',monospace">PRC-2026-0412</b>
+            <span class="pill" style="background:var(--ent-pale);color:var(--ent)">Processo em água</span>
+          </div>
+          <ul class="l" style="list-style:none;padding:0;font-size:12.5px">
+            <li style="display:flex;justify-content:space-between;gap:8px"><span>295/80R22.5</span><span style="font-family:'Space Mono',monospace">600</span></li>
+            <li style="display:flex;justify-content:space-between;gap:8px"><span>11R22.5</span><span style="font-family:'Space Mono',monospace">400</span></li>
+          </ul>
+          <div style="margin:6px 0;display:flex;gap:6px;flex-wrap:wrap"><span class="pill p-ok">Reservado: Carlos 300</span></div>
+          <span class="pill p-prop">Prev. 18/01/2027</span>
+        </div>
+        <h3 style="margin-top:16px">Detalhe: reservas do processo</h3>
+        <div class="scroll"><table class="tbl" id="e-tbl">
+          <thead><tr><th>Representante</th><th>Medida</th><th>Reservado</th><th>Usado</th><th>Saldo</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Carlos Menezes</td><td>295/80R22.5</td><td>200</td><td>0</td><td>200</td><td><button class="btn outline small" type="button">Cancelar saldo</button></td></tr>
+            <tr><td>Carlos Menezes</td><td>11R22.5</td><td>100</td><td>0</td><td>100</td><td><button class="btn outline small" type="button">Cancelar saldo</button></td></tr>
+          </tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <h3>Usuários: permissões do representante</h3>
+        <div style="font-weight:700;margin-bottom:8px">Carlos Menezes</div>
+        <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" checked disabled> Ver Estoque Previsto</label>
+        <label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="u-res" checked> <b>Pode reservar processos</b> <span class="pill p-ok" style="margin-left:4px">novo</span></label>
+        <p class="note" style="margin-top:12px">Marcado só para o Carlos. Quem não tem a marca não vê o botão Reservar, e o banco também recusa a reserva dele.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-regras">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Decidido</h2>
+        <ul class="l">
+          <li>Só no Varejo, no portal do representante. Não mexe no Sem Venda.</li>
+          <li>O próprio representante reserva, na tela dele de Estoque Previsto.</li>
+          <li>Função liberada por usuário (permissão em Usuários), hoje para 1 representante.</li>
+          <li>Reserva de <b>parte das quantidades</b>, por medida, só em processos vinculados a ele.</li>
+          <li>Reserva sem prazo, até ser usada ou cancelada.</li>
+          <li>Antes da chegada só proposta; a proposta consome a reserva.</li>
+          <li>Outros representantes veem só o que sobrou livre.</li>
+          <li>Escritório vê as reservas e cancela.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Como ficaria no banco</h2>
+        <ul class="l">
+          <li>Tabela nova <code>previsoes_reservas</code>: processo, representante, medida, quantidade reservada, usada e quando.</li>
+          <li>Permissão nova em <code>user_roles</code> para liberar o representante.</li>
+          <li>A proposta guarda de qual reserva saiu, para consumir e devolver.</li>
+          <li>O representante lê só as reservas dele. A quantidade livre vem de uma função no banco, então o navegador nunca recebe reserva alheia.</li>
+          <li>Trava no banco: só quem tem a permissão reserva; reserva não passa do livre; proposta não passa do saldo.</li>
+          <li>O SQL roda antes de publicar o site.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Ainda preciso de você</h2>
+      <div class="q"><b>1. Proposta declinada.</b> Devolve a quantidade ao saldo da reserva? Sugestão: sim.</div>
+      <div class="q"><b>2. Proposta editada.</b> Mudar a quantidade depois de gerada ajusta o saldo da reserva junto? Sugestão: sim.</div>
+      <div class="q"><b>3. Cancelar pelo representante.</b> Ele também pode cancelar o saldo que ainda não usou? Sugestão: sim, no próprio bloco "Reservado para você".</div>
+      <div class="q"><b>4. Quem recebe aviso.</b> Quando ele reserva, o escritório recebe uma notificação? Sugestão: sim, para saber na hora.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  var tabs=document.querySelectorAll('.tab');
+  function go(p){tabs.forEach(function(x){x.setAttribute('aria-selected',x.dataset.p===p?'true':'false')});
+    document.querySelectorAll('.panel').forEach(function(s){s.classList.toggle('on',s.id==='p-'+p)})}
+  tabs.forEach(function(t){t.addEventListener('click',function(){go(t.dataset.p)})});
+
+  var med=[{m:'295/80R22.5',tot:600},{m:'11R22.5',tot:400}];
+  var carlos=[200,100];
+  var vc=document.getElementById('v-cards'),vm=document.getElementById('v-modal');
+  var mb=document.getElementById('m-body'),mm=document.getElementById('m-msg'),md=document.getElementById('m-done');
+
+  function desenha(){
+    var lib=document.getElementById('v-como').value==='lib';
+    vm.style.display='none';
+    var h='<div class="card" style="border-left:4px solid #2F80ED;padding:14px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b style="font-family:\'Space Mono\',monospace">PRC-2026-0412</b><span class="pill" style="background:var(--ent-pale);color:var(--ent)">Processo em água</span></div><ul class="l" style="list-style:none;padding:0">';
+    med.forEach(function(x,i){
+      var livre=x.tot-(lib?0:carlos[i]);
+      h+='<li style="display:flex;justify-content:space-between;gap:8px"><span>'+x.m+'</span><span style="font-family:\'Space Mono\',monospace">'+livre+'</span></li>';
+    });
+    h+='</ul>';
+    if(lib){
+      h+='<div style="background:var(--orange-pale);border:1px solid var(--orange);border-radius:10px;padding:10px;margin:8px 0"><div style="font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--orange-deep);margin-bottom:4px">Reservado para você</div>';
+      med.forEach(function(x,i){if(carlos[i])h+='<div style="display:flex;justify-content:space-between;gap:8px;color:var(--orange-deep)"><span>'+x.m+'</span><b style="font-family:\'Space Mono\',monospace">'+carlos[i]+'</b></div>'});
+      h+='</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn primary small" type="button" id="v-res">Reservar</button><button class="btn outline small" type="button" id="v-prop">Fazer proposta com a reserva</button></div>';
+    }
+    h+='<div style="margin-top:8px"><span class="pill p-prop">Prev. 18/01/2027</span></div></div>';
+    vc.innerHTML=h;
+    var a=document.getElementById('v-prop');if(a)a.addEventListener('click',function(){go('prop');window.scrollTo(0,0)});
+    var r=document.getElementById('v-res');if(r)r.addEventListener('click',abre);
+  }
+  function abre(){
+    mb.innerHTML='';md.style.display='none';mm.style.display='none';
+    med.forEach(function(x,i){
+      var livre=x.tot-carlos[i]+carlos[i]-carlos[i];
+      var tr=document.createElement('tr');
+      tr.innerHTML='<td>'+x.m+'</td><td><b>'+(x.tot-carlos[i])+'</b></td><td>'+carlos[i]+'</td><td><input type="number" min="0" id="q'+i+'" class="fld" style="width:90px" value="0" aria-label="Reservar mais '+x.m+'"></td>';
+      mb.appendChild(tr);
+    });
+    vm.style.display='block';vm.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  document.getElementById('m-ok').addEventListener('click',function(){
+    var erro='',soma=0;
+    med.forEach(function(x,i){var q=parseInt(document.getElementById('q'+i).value||'0',10)||0;soma+=q;
+      if(q>x.tot-carlos[i])erro+=(erro?'; ':'')+x.m+': livre '+(x.tot-carlos[i])+', pedido '+q});
+    md.style.display='none';
+    if(erro){mm.style.display='block';mm.textContent='Passou do livre. '+erro;return}
+    if(!soma){mm.style.display='block';mm.textContent='Informe a quantidade de pelo menos uma medida.';return}
+    mm.style.display='none';
+    md.style.display='block';md.textContent='Reserva salva: mais '+soma+' pneus. O escritório foi avisado.';
+  });
+  document.getElementById('m-fechar').addEventListener('click',function(){vm.style.display='none'});
+  document.getElementById('v-como').addEventListener('change',desenha);desenha();
+
+  var pb=document.getElementById('p-body');
+  var res=[{m:'295/80R22.5',r:200,v:80},{m:'11R22.5',r:100,v:100}];
+  res.forEach(function(x,i){
+    var tr=document.createElement('tr');
+    tr.innerHTML='<td>'+x.m+'</td><td>'+x.r+'</td><td><input type="number" min="0" id="pq'+i+'" class="fld" style="width:90px" value="'+x.v+'" aria-label="Quantidade '+x.m+'"></td><td id="ps'+i+'" style="font-family:\'Space Mono\',monospace"></td>';
+    pb.appendChild(tr);
+  });
+  var pm=document.getElementById('p-msg'),pd=document.getElementById('p-done');
+  function calc(){
+    var ok=true,txt='';
+    res.forEach(function(x,i){
+      var q=parseInt(document.getElementById('pq'+i).value||'0',10)||0;
+      var s=x.r-q;document.getElementById('ps'+i).textContent=s;
+      if(s<0){ok=false;txt+=(txt?'; ':'')+x.m+': a reserva tem '+x.r+' e a proposta pede '+q}
+    });
+    pm.style.display=ok?'none':'block';pm.textContent=ok?'':'Passou da reserva. '+txt;
+    document.getElementById('p-ok').disabled=!ok;
+  }
+  res.forEach(function(x,i){document.getElementById('pq'+i).addEventListener('input',function(){pd.style.display='none';calc()})});
+  document.getElementById('p-ok').addEventListener('click',function(){
+    var t=0;res.forEach(function(x,i){t+=parseInt(document.getElementById('pq'+i).value||'0',10)||0});
+    pd.style.display='block';pd.textContent='Proposta 000131 salva em Minhas Propostas com '+t+' pneus. Saldo da reserva atualizado.';
+  });
+  calc();
+})();
+</script>
