@@ -3882,10 +3882,11 @@ function svChaveQtdProposta(l) {
   return l.codigo + "|" + l.armazem;
 }
 
-// quantidade que sai na proposta: a digitada, ou o disponível; vazio e 0 valem 0 (a linha fica de fora do PDF)
+// quantidade que sai na proposta: só a que a própria pessoa digitou nesta tela. Não vem preenchida com o disponível
+// (o disponível muda quando outro usuário mexe em processo ou reserva); vazio e 0 valem 0 e a linha fica de fora do PDF
 function svQtdProposta(l) {
   const chave = svChaveQtdProposta(l);
-  return Object.prototype.hasOwnProperty.call(svPropostaQtds, chave) ? svPropostaQtds[chave] : l.disp;
+  return Object.prototype.hasOwnProperty.call(svPropostaQtds, chave) ? svPropostaQtds[chave] : 0;
 }
 
 function svPrecoProposta(codigo) {
@@ -3978,7 +3979,7 @@ function svRenderTabelaProposta() {
         ${svCelulaTexto(l.produto && l.produto.marca, "muted")}
         <td>${escapeHtml(svNomeArmazem(l.armazem))}</td>
         <td class="sv-num">${fmt(l.disp)}</td>
-        <td class="sv-num"><input type="number" class="sv-prop-qtd" data-svqtd="${escapeAttr(svChaveQtdProposta(l))}" min="0" step="1" value="${svQtdProposta(l)}" aria-label="Quantidade de ${escapeAttr(l.codigo)} na proposta"></td>
+        <td class="sv-num"><input type="number" class="sv-prop-qtd" data-svqtd="${escapeAttr(svChaveQtdProposta(l))}" min="0" step="1" placeholder="0" value="${svQtdProposta(l) > 0 ? svQtdProposta(l) : ""}" aria-label="Quantidade de ${escapeAttr(l.codigo)} na proposta"></td>
         <td class="sv-num"><input type="number" class="sv-prop-preco" data-svpreco="${escapeAttr(l.codigo)}" min="0" step="0.01" placeholder="Sob consulta" value="${preco === null ? "" : preco}" aria-label="Preço por unidade de ${escapeAttr(l.codigo)}"></td>
       </tr>`;
   }).join("");
@@ -4001,11 +4002,13 @@ function svAtualizarSelecaoProposta(linhasVisiveis) {
   topo.checked = linhas.length > 0 && marcadasVisiveis === linhas.length;
   topo.indeterminate = marcadasVisiveis > 0 && marcadasVisiveis < linhas.length;
   const botao = document.getElementById("svBtnGerarProposta");
-  botao.disabled = marcadasVisiveis === 0;
-  // o número do botão é o que sai de fato no PDF: marcadas com quantidade 0 ficam de fora
+// o número do botão é o que sai de fato no PDF: marcadas e com quantidade digitada (maior que 0)
   const vao = linhas.filter(l => svPropostaMarcadas.has(svChaveQtdProposta(l)) && svQtdProposta(l) > 0).length;
-  botao.textContent = marcadasVisiveis ? `Gerar PDF (${vao} ${vao === 1 ? "linha" : "linhas"})` : "Gerar PDF da proposta";
-  document.getElementById("svPropNota").style.display = marcadasVisiveis ? "none" : "block";
+  botao.disabled = vao === 0;
+  botao.textContent = vao ? `Gerar PDF (${vao} ${vao === 1 ? "linha" : "linhas"})` : "Gerar PDF da proposta";
+  const nota = document.getElementById("svPropNota");
+  nota.style.display = vao ? "none" : "block";
+  nota.textContent = marcadasVisiveis ? "Digite a quantidade das linhas marcadas pra gerar o PDF." : "Marque as linhas e digite a quantidade pra gerar o PDF.";
 }
 
 function svBuildPropostaHtml(linhas) {
@@ -4052,7 +4055,7 @@ async function svGerarProposta(e) {
     if (!(await svCarregarDados(true))) return;
     svRenderTabelaProposta();
     const linhas = svLinhasProposta().filter(l => svPropostaMarcadas.has(svChaveQtdProposta(l)) && svQtdProposta(l) > 0);
-    if (linhas.length === 0) { toast("As linhas marcadas estão com quantidade 0 ou fora dos filtros. Ajuste e tente de novo."); return; }
+    if (linhas.length === 0) { toast("As linhas marcadas estão sem quantidade ou fora dos filtros. Digite a quantidade e tente de novo."); return; }
     const area = document.getElementById("reportPrintArea");
     document.body.classList.remove("imprimindo-doc"); // caso uma impressão anterior tenha sido interrompida
     document.body.classList.add("imprimindo-doc");
