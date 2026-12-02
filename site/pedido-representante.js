@@ -12,6 +12,7 @@ let produtos = [];
 let produtosPrecos = [];
 let movimentos = [];
 let entregas = [];
+let propostasDeclinadas = []; // etapa DECLINADA: ficam fora de "entregas" pra não entrar nas telas de pedido/cliente
 let vendas = [];
 let clientesRep = [];
 let previsoes = [];
@@ -64,8 +65,13 @@ const ETAPA_LABEL = {
   AGUARDANDO_PAGAMENTO: "Aguardando Pagamento", VALIDACAO_TRANSPORTE: "Validação de Transporte",
   FATURAMENTO: "Faturamento", SEPARACAO: "Separação",
   AGUARDANDO_COLETA: "Aguardando Coleta", COLETA: "Coletado", RASTREIO: "Rastreio", FINALIZADOS: "Finalizados",
-  FINANCEIRO: "Financeiro (etapa antiga)"
+  FINANCEIRO: "Financeiro (etapa antiga)", DECLINADA: "Declinada"
 };
+
+const MOTIVOS_DECLINIO = [
+  "Preço acima do mercado", "Cliente desistiu", "Comprou de outro fornecedor", "Prazo de entrega",
+  "Condição de pagamento", "Sem estoque da medida", "Outro"
+];
 
 // mesmas cores por etapa do quadro Kanban interno (--col-accent/--col-deep/--col-pale em styles.css),
 // só que aplicadas direto no card via inline style -- aqui não tem uma coluna .kanban-col por etapa
@@ -115,12 +121,12 @@ function formatDateBR(iso) {
 function normalizarDocumento(doc) {
   return (doc || "").replace(/\D/g, "");
 }
-function toast(msg) {
+function toast(msg, ms) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  toastTimer = setTimeout(() => el.classList.remove("show"), ms || 2600);
 }
 
 /* ---------------- tema (claro / escuro / sistema) ---------------- */
@@ -456,6 +462,16 @@ function subscribeRealtimeRep() {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") retomarRealtimeSePausadoRep(); });
 window.addEventListener("online", retomarRealtimeSePausadoRep);
 
+// Cancelado some de tudo; DECLINADA vai pra lista própria (arquivo de propostas declinadas).
+// Se o mesmo id aparece mais de uma vez, vale a linha que veio por último (quem chama põe a mais nova no fim).
+function separarDeclinadasRep(linhas) {
+  const porId = new Map();
+  linhas.forEach(e => porId.set(e.id, e));
+  const todas = Array.from(porId.values()).filter(e => !e.cancelado);
+  propostasDeclinadas = todas.filter(e => e.etapa === "DECLINADA");
+  entregas = todas.filter(e => e.etapa !== "DECLINADA");
+}
+
 let rerenderTimerRep = null;
 // Só re-renderiza as telas que já existem no DOM com o que já está em
 // produtos/produtosPrecos/movimentos/entregas -- barato o bastante aqui (volume
@@ -465,6 +481,7 @@ function scheduleRerenderRep() {
   rerenderTimerRep = setTimeout(() => {
     renderRepCatalogo();
     renderRepEntregas();
+    renderRepPropostas();
   }, 200);
 }
 
@@ -483,7 +500,7 @@ function aplicarMudancaRealtimeRep(def, payload) {
     def.setList(list);
   }
   // cancelado (UPDATE cancelado=true) sai da lista na hora, igual ao carregamento inicial
-  if (def.table === "entregas") entregas = entregas.filter(e => !e.cancelado);
+  if (def.table === "entregas") separarDeclinadasRep(propostasDeclinadas.concat(entregas));
   // Pedido do próprio representante mudou de etapa -- dispara o popup na hora,
   // não só na próxima visita (a comparação por localStorage abaixo continua
   // existindo como rede de segurança pra quando a aba estava fechada).
@@ -653,7 +670,7 @@ async function afterLogin() {
   produtosPrecos = precosRes.data || [];
   movimentos = movimentosRes.data || [];
   // pedido cancelado no admin some do Kanban de lá mas continua na tabela: aqui ele não aparece em lugar nenhum
-  entregas = (entregasRes.data || []).filter(e => !e.cancelado);
+  separarDeclinadasRep(entregasRes.data || []);
   vendas = vendasRes.data || [];
   if (vendasRes.error) {
     // coluna sub_representantes ainda não existe no banco (sql/vendas_sub_representantes.sql): carrega sem ela
@@ -2267,6 +2284,7 @@ async function salvarPedidoRep() {
     document.getElementById("repAvisoEstoque").scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
+  const ehPedidoDireto = repModoForm === "pedido";
   const btnProposta = document.getElementById("btnGerarPropostaRep");
   btnProposta.disabled = true;
   const labelOriginal = btnProposta.textContent;
@@ -2304,7 +2322,9 @@ async function salvarPedidoRep() {
     obs: document.getElementById("repObs").value.trim() || null,
     obs_impressao_nf: document.getElementById("repObsImpressaoNF").value.trim() || null,
     itens,
-    etapa: "PRE_VENDA",
+    // Novo Pedido entra direto em Entrada (a trigger do banco baixa o estoque); Nova Proposta fica em Pré-venda até o representante confirmar.
+    etapa: ehPedidoDireto ? "ENTRADA" : "PRE_VENDA",
+    ...(ehPedidoDireto ? {} : { nasceu_proposta: true }),
     cte_status: "aguardando",
     origem: "representante",
     created_by: currentUser.id,
@@ -2319,27 +2339,64 @@ async function salvarPedidoRep() {
   const { error: insertError } = await sb.from("entregas").insert(payload).select();
   if (insertError) {
     resetBotoes();
-    toast("Erro ao salvar: " + insertError.message);
+    // a trava de estoque do banco (trg_travar_estoque_representante) responde "Estoque insuficiente: ..."
+    toast(/Estoque insuficiente/i.test(insertError.message)
+      ? insertError.message + " Atualize a página e ajuste as quantidades."
+      : "Erro ao salvar: " + insertError.message, 6000);
     return;
   }
 
   resetBotoes();
 
   ultimoPedidoSalvo = payload;
-  document.getElementById("repTipoConfirmado").textContent = "Proposta";
+  document.getElementById("repTipoConfirmado").textContent = ehPedidoDireto ? "Pedido" : "Proposta";
   document.getElementById("repNumeroConfirmado").textContent = numeroFormatado;
   document.getElementById("repNumeroPedido").textContent = numeroFormatado;
   document.getElementById("formPedidoRepresentante").style.display = "none";
   document.getElementById("repConfirmacao").style.display = "flex";
-  document.getElementById("repConfirmacaoReserva").style.display = "none";
+  const avisoConf = document.getElementById("repConfirmacaoReserva");
+  avisoConf.textContent = ehPedidoDireto
+    ? "O pedido foi para a etapa Entrada e o estoque já foi baixado. Acompanhe em Status do Pedido."
+    : "A proposta está em Pré-venda e não baixa estoque. Confirme ou decline em Minhas Propostas.";
+  avisoConf.style.display = "block";
+  document.getElementById("btnNovoPedidoRep").textContent = ehPedidoDireto ? "Novo pedido" : "Nova proposta";
+  document.getElementById("btnIrMinhasPropostasRep").style.display = ehPedidoDireto ? "none" : "";
   entregas.unshift(payload);
+  if (ehPedidoDireto) await recarregarMovimentosRep();
   renderRepEntregas();
+  renderRepPropostas();
+}
+
+// O estoque baixou no banco; recarrega o saldo pra tela não ficar com número velho até o realtime chegar.
+async function recarregarMovimentosRep() {
+  try {
+    const res = await selectTudoPaginadoRep("movimentos", "id, codigo, tipo, quantidade, data, entrega_id", "id");
+    if (!res.error) movimentos = res.data;
+  } catch (_) { /* segue com o saldo que já tinha; o realtime corrige */ }
 }
 
 /* ---------------- abas ---------------- */
 
+// "pedido" e "proposta" usam o mesmo formulário (repTabPedido); só o modo muda o destino (Entrada x Pré-venda).
+let repModoForm = "pedido";
+function setModoFormRep(modo) {
+  const mudou = modo !== repModoForm;
+  repModoForm = modo;
+  const ehPedido = modo === "pedido";
+  document.getElementById("repDocTituloLabel").textContent = ehPedido ? "PEDIDO DE COMPRA" : "PROPOSTA";
+  document.getElementById("repItensTitulo").textContent = ehPedido ? "Itens do pedido" : "Itens da proposta";
+  document.getElementById("repTotalLabel").textContent = ehPedido ? "Total do pedido" : "Total da proposta";
+  document.getElementById("repAvisoEstoqueTitulo").textContent = ehPedido ? "Pedido não foi salvo" : "Proposta não foi salva";
+  document.getElementById("btnGerarPropostaRep").textContent = ehPedido ? "Lançar pedido" : "Gerar proposta";
+  document.getElementById("repNotaModo").textContent = ehPedido
+    ? "O pedido entra direto em Entrada e o estoque é baixado na hora."
+    : "A proposta fica em Pré-venda e não baixa estoque. Você confirma ou declina em Minhas Propostas.";
+  // trocou de modo com a tela de "salvo com sucesso" aberta: volta pro formulário limpo
+  if (mudou && document.getElementById("repConfirmacao").style.display !== "none") resetFormularioRep();
+}
+
 const REP_TAB_IDS = {
-  pedido: "repTabPedido", catalogo: "repTabCatalogo", entregas: "repTabEntregas", clientes: "repTabClientes",
+  pedido: "repTabPedido", proposta: "repTabPedido", propostas: "repTabPropostas", catalogo: "repTabCatalogo", entregas: "repTabEntregas", clientes: "repTabClientes",
   precadastro: "repTabPreCadastro", faturamento: "repTabFaturamento", dashboard: "repTabDashboard",
   estoqueprevisto: "repTabEstoquePrevisto", relatoriopreco: "repTabRelatorioPreco"
 };
@@ -2349,14 +2406,17 @@ function initRepTabs() {
     tab.addEventListener("click", () => {
       document.querySelectorAll("#repSidebar [data-reptab]").forEach(t => t.classList.toggle("active", t === tab));
       const alvo = tab.dataset.reptab;
-      Object.entries(REP_TAB_IDS).forEach(([nome, id]) => {
+      if (alvo === "pedido" || alvo === "proposta") setModoFormRep(alvo);
+      // dois nomes podem apontar pro mesmo painel (pedido/proposta), então compara por id do painel
+      new Set(Object.values(REP_TAB_IDS)).forEach(id => {
         const el = document.getElementById(id);
-        el.classList.toggle("active", nome === alvo);
-        el.style.display = nome === alvo ? "" : "none";
+        el.classList.toggle("active", id === REP_TAB_IDS[alvo]);
+        el.style.display = id === REP_TAB_IDS[alvo] ? "" : "none";
       });
       if (alvo === "faturamento") renderRepFaturamento();
       if (alvo === "catalogo") renderRepCatalogo();
       if (alvo === "dashboard") renderRepDashboard();
+      if (alvo === "propostas") renderRepPropostas();
       if (alvo === "clientes") renderRepClientes();
       if (alvo === "estoqueprevisto") renderRepEstoquePrevisto();
       setMobileMenuRep(false);
@@ -2475,6 +2535,48 @@ function buildEvolucaoSvg(pontos, ano) {
   `;
 }
 
+// Propostas do mês escolhido: enviadas (nasceram como proposta no mês), confirmadas e declinadas (pela data da decisão),
+// aguardando (todas as que estão em Pré-venda agora). Conversão = confirmadas ÷ (confirmadas + declinadas).
+function renderRepDashPropostas(mes) {
+  const todas = entregas.concat(propostasDeclinadas);
+  const noMes = (iso) => (iso || "").slice(0, 7) === mes;
+  const enviadas = todas.filter(e => e.nasceu_proposta && noMes(e.data)).length;
+  const confirmadas = todas.filter(e => e.confirmada_em && noMes(e.confirmada_em)).length;
+  const declinadasMes = propostasDeclinadas.filter(e => noMes(e.declinada_em));
+  const aguardando = entregas.filter(e => e.etapa === "PRE_VENDA").length;
+  const decididas = confirmadas + declinadasMes.length;
+  const conversao = decididas ? Math.round((confirmadas / decididas) * 100) + "%" : "—";
+  const valorDeclinado = declinadasMes.reduce((a, e) => a + totalItensRep(e), 0);
+
+  const card = document.getElementById("repDashPropostasCard");
+  const semDados = !enviadas && !confirmadas && !declinadasMes.length && !aguardando;
+  card.style.display = semDados ? "none" : "";
+  if (semDados) return;
+  card.querySelector(".rep-dash-card-head span").textContent = `Propostas de ${formatMesLabel(mes)}`;
+  document.getElementById("repDashPropostasKpis").innerHTML = [
+    { lbl: "Propostas enviadas", val: fmt(enviadas) },
+    { lbl: "Confirmadas", val: fmt(confirmadas) },
+    { lbl: "Declinadas", val: fmt(declinadasMes.length) },
+    { lbl: "Aguardando", val: fmt(aguardando) },
+    { lbl: "Conversão", val: conversao, accent: true },
+    { lbl: "Valor declinado", val: formatMoney(valorDeclinado) }
+  ].map(k => `<div class="kpi ${k.accent ? "accent" : ""}"><div class="lbl">${k.lbl}</div><div class="val">${k.val}</div></div>`).join("");
+
+  const porMotivo = {};
+  declinadasMes.forEach(e => { const m = e.declinada_motivo || "Sem motivo"; porMotivo[m] = (porMotivo[m] || 0) + 1; });
+  const lista = Object.entries(porMotivo).sort((a, b) => b[1] - a[1]);
+  const max = lista.length ? lista[0][1] : 1;
+  document.getElementById("repDashPropostasMotivos").innerHTML = lista.length
+    ? `<div style="font-size:10.5px; text-transform:uppercase; letter-spacing:.09em; color:var(--ink-soft); font-weight:700; margin:4px 0 8px;">Motivos de declínio</div>` +
+      lista.map(([m, n]) => `
+        <div style="display:grid; grid-template-columns:minmax(120px,200px) minmax(0,1fr) 28px; gap:10px; align-items:center; margin:6px 0; font-size:13px;">
+          <span>${escapeHtml(m)}</span>
+          <div style="height:10px; border-radius:5px; background:var(--danger,#B91C1C); width:${Math.round((n / max) * 100)}%;"></div>
+          <b class="mono">${n}</b>
+        </div>`).join("")
+    : "";
+}
+
 function renderRepDashboard() {
   document.getElementById("repDashDetalheWrap").style.display = "none";
   document.getElementById("repDashListaWrap").style.display = "";
@@ -2490,6 +2592,7 @@ function renderRepDashboard() {
     document.getElementById("repDashEvolucaoCard").style.display = "none";
     document.getElementById("repDashClientesCard").style.display = "none";
     document.getElementById("repDashVazio").style.display = "";
+    renderRepDashPropostas(todayISO().slice(0, 7));
     return;
   }
   document.getElementById("repDashKpis").style.display = "";
@@ -2501,6 +2604,7 @@ function renderRepDashboard() {
     `<option value="${m}" ${m === repDashMesAtual ? "selected" : ""}>${formatMesLabel(m)}</option>`
   ).join("");
 
+  renderRepDashPropostas(repDashMesAtual);
   const anoAtual = repDashMesAtual.slice(0, 4);
   const vendasDoMes = minhas.filter(v => (v.data || "").slice(0, 7) === repDashMesAtual);
   const vendasDoAno = minhas.filter(v => (v.data || "").slice(0, 4) === anoAtual);
@@ -2653,6 +2757,7 @@ function initRepBoardDrag(boardId) {
 }
 
 function initRepEntregas() {
+  initRepPropostas();
   initRepBoardDrag("repEntregasBoard");
   document.getElementById("repEntregasSearch").addEventListener("input", renderRepEntregas);
   document.getElementById("repEntregasFiltroEtapa").addEventListener("change", renderRepEntregas);
@@ -2729,7 +2834,8 @@ function repEntregaCardHtml(e) {
 function renderRepEntregas() {
   const search = (document.getElementById("repEntregasSearch").value || "").trim().toLowerCase();
   const filtroEtapa = document.getElementById("repEntregasFiltroEtapa").value;
-  let rows = entregas.slice();
+  // proposta ainda em Pré-venda não é pedido em andamento: fica em Minhas Propostas
+  let rows = entregas.filter(e => e.etapa !== "PRE_VENDA");
   if (filtroEtapa === "EM_ANDAMENTO") rows = rows.filter(e => e.etapa !== "FINALIZADOS");
   else if (filtroEtapa) rows = rows.filter(e => e.etapa === filtroEtapa);
   if (search) {
@@ -2751,7 +2857,7 @@ function renderRepEntregas() {
   } else {
     grid.innerHTML = "";
     const etapas = (typeof ETAPAS_ORDEM !== "undefined" ? ETAPAS_ORDEM : Object.keys(ETAPA_COR))
-      .filter(et => filtroEtapa !== "EM_ANDAMENTO" || et !== "FINALIZADOS");
+      .filter(et => et !== "PRE_VENDA" && (filtroEtapa !== "EM_ANDAMENTO" || et !== "FINALIZADOS"));
     board.innerHTML = rows.length ? etapas.map(et => {
       const lista = rows.filter(e => e.etapa === et);
       return `
@@ -2781,7 +2887,7 @@ function abrirLinkRastreioRep(id) {
 }
 
 function abrirDetalheEntregaRep(id) {
-  const e = entregas.find(x => x.id === id);
+  const e = entregas.find(x => x.id === id) || propostasDeclinadas.find(x => x.id === id);
   if (!e) return;
   entregaDetalheAtualId = id;
   document.getElementById("repEntregaDetalheTitulo").textContent = e.numero_nf || e.numero_pedido || "Sem NF";
@@ -3259,6 +3365,13 @@ function renderReservaEConfirmarVenda(pedido) {
 
   document.getElementById("repEntregaConfirmarVendaWrap").style.display =
     (souDono && pedido.etapa === "PRE_VENDA") ? "flex" : "none";
+  const wrapDeclinada = document.getElementById("repEntregaDeclinadaWrap");
+  if (pedido.etapa === "DECLINADA") {
+    wrapDeclinada.textContent = `Proposta declinada em ${pedido.declinada_em ? formatDateBR(pedido.declinada_em.slice(0, 10)) : "—"}. Motivo: ${pedido.declinada_motivo || "—"}${pedido.declinada_obs ? ` (${pedido.declinada_obs})` : ""}.`;
+    wrapDeclinada.style.display = "block";
+  } else {
+    wrapDeclinada.style.display = "none";
+  }
 
   const wrapPendente = document.getElementById("repEntregaReservaPendenteWrap");
   const wrapEstornada = document.getElementById("repEntregaReservaEstornadaWrap");
@@ -3281,16 +3394,167 @@ function renderReservaEConfirmarVenda(pedido) {
   if (podeVerAnexos) renderAnexosEntregaRep(pedido);
 }
 
+// Medidas da proposta que pedem mais do que o saldo de agora (a proposta não reserva estoque).
+function faltasEstoqueProposta(e) {
+  const porCodigo = {};
+  (e.itens || []).forEach(it => {
+    if (it.codigo) porCodigo[it.codigo] = (porCodigo[it.codigo] || 0) + (Number(it.quantidade) || 0);
+  });
+  return Object.entries(porCodigo).map(([codigo, qtd]) => {
+    const saldo = computeSaldoProduto(codigo);
+    const prod = produtos.find(p => p.codigo === codigo);
+    return qtd > saldo ? { codigo, medida: prod ? prod.medida : codigo, pedido: qtd, saldo, falta: qtd - Math.max(saldo, 0) } : null;
+  }).filter(Boolean);
+}
+
 async function confirmarVendaRep(id) {
-  const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai avançar para a etapa "Entrada" e o escritório vai dar sequência ao processo.');
-  if (!ok) return;
-  const { error } = await sb.from("entregas").update({ etapa: "ENTRADA" }).eq("id", id);
-  if (error) { toast("Erro ao confirmar venda: " + error.message); return; }
   const pedido = entregas.find(e => e.id === id);
-  if (pedido) pedido.etapa = "ENTRADA";
-  toast("Venda confirmada — pedido avançou para Entrada.");
-  if (pedido) renderReservaEConfirmarVenda(pedido);
+  if (!pedido) return;
+  const faltas = faltasEstoqueProposta(pedido);
+  if (faltas.length) {
+    toast(`Sem estoque para confirmar: ${faltas.map(f => `${f.medida} (faltam ${fmt(f.falta)} un.)`).join("; ")}`, 7000);
+    return;
+  }
+  const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai para a etapa "Entrada", o estoque é baixado agora e o escritório dá sequência ao processo.');
+  if (!ok) return;
+  const agora = new Date().toISOString();
+  const { error } = await sb.from("entregas").update({ etapa: "ENTRADA", nasceu_proposta: true, confirmada_em: agora }).eq("id", id);
+  if (error) {
+    toast(/Estoque insuficiente/i.test(error.message) ? error.message : "Erro ao confirmar venda: " + error.message, 7000);
+    return;
+  }
+  pedido.etapa = "ENTRADA"; pedido.nasceu_proposta = true; pedido.confirmada_em = agora;
+  await recarregarMovimentosRep();
+  toast("Venda confirmada — pedido avançou para Entrada e o estoque foi baixado.");
+  document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
   renderRepEntregas();
+  renderRepPropostas();
+}
+
+/* ---------------- Minhas Propostas (aguardando / declinadas) ---------------- */
+
+let repPropostasAba = "aguardando";
+let declinandoPropostaId = null;
+
+function totalItensRep(e) {
+  return (e.itens || []).reduce((a, it) => a + (Number(it.valorTotal) || 0), 0);
+}
+function resumoItensRep(e) {
+  return (e.itens || []).map(it => {
+    const prod = produtos.find(p => p.codigo === it.codigo);
+    return `${fmt(it.quantidade)}× ${escapeHtml(prod ? prod.medida : it.codigo)}`;
+  }).join(" · ") || "—";
+}
+
+function renderRepPropostas() {
+  const thead = document.getElementById("repPropostasThead");
+  if (!thead) return;
+  const aguardando = entregas.filter(e => e.etapa === "PRE_VENDA");
+  const badge = document.getElementById("repNavPropostasBadge");
+  badge.textContent = aguardando.length;
+  badge.style.display = aguardando.length ? "" : "none";
+
+  const ehAguardando = repPropostasAba === "aguardando";
+  document.getElementById("repPropAbaAguardando").setAttribute("aria-pressed", ehAguardando);
+  document.getElementById("repPropAbaDeclinadas").setAttribute("aria-pressed", !ehAguardando);
+  const selMotivo = document.getElementById("repPropostasFiltroMotivo");
+  selMotivo.style.display = ehAguardando ? "none" : "";
+  if (!selMotivo.options.length) {
+    selMotivo.innerHTML = `<option value="">Todos os motivos</option>` + MOTIVOS_DECLINIO.map(m => `<option>${escapeHtml(m)}</option>`).join("");
+  }
+
+  const busca = (document.getElementById("repPropostasSearch").value || "").trim().toLowerCase();
+  let rows = (ehAguardando ? aguardando : propostasDeclinadas.slice())
+    .filter(e => !busca || [e.numero_pedido, e.cliente].join(" ").toLowerCase().includes(busca));
+  if (!ehAguardando && selMotivo.value) rows = rows.filter(e => e.declinada_motivo === selMotivo.value);
+  rows.sort((a, b) => ((ehAguardando ? b.data : b.declinada_em) || "").localeCompare((ehAguardando ? a.data : a.declinada_em) || ""));
+
+  thead.innerHTML = ehAguardando
+    ? `<tr><th>Nº</th><th>Cliente</th><th>Data</th><th>Itens</th><th class="num">Total</th><th>Estoque agora</th><th></th></tr>`
+    : `<tr><th>Nº</th><th>Cliente</th><th>Declinada em</th><th>Itens</th><th class="num">Total</th><th>Motivo</th><th></th></tr>`;
+
+  document.getElementById("repPropostasTbody").innerHTML = rows.map(e => {
+    const total = totalItensRep(e);
+    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}</td>`;
+    const itens = `<td>${resumoItensRep(e)}</td><td class="num mono">${total ? formatMoney(total) : "—"}</td>`;
+    if (!ehAguardando) {
+      return `<tr>${base}<td>${e.declinada_em ? formatDateBR(e.declinada_em.slice(0, 10)) : "—"}</td>${itens}
+        <td>${escapeHtml(e.declinada_motivo || "—")}${e.declinada_obs ? `<div class="muted" style="font-size:11.5px;">${escapeHtml(e.declinada_obs)}</div>` : ""}</td>
+        <td><button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button></td></tr>`;
+    }
+    const souDono = e.created_by === currentUser.id;
+    const faltas = faltasEstoqueProposta(e);
+    const estoque = faltas.length
+      ? `<span class="kanban-card-tag" style="background:#FDE6E6;color:#B91C1C;border-color:#EF4444;">Falta</span>${faltas.map(f => `<div class="muted" style="font-size:11.5px;">${escapeHtml(f.medida)}: faltam ${fmt(f.falta)} un.</div>`).join("")}`
+      : `<span class="kanban-card-tag entregue">OK</span>`;
+    const acoes = souDono
+      ? `<div class="row-actions">
+           <button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button>
+           <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : ""}>Confirmar</button>
+           <button type="button" class="btn small danger" data-propdec="${escapeHtml(e.id)}">Declinar</button>
+         </div>`
+      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">Lançada pelo escritório</div>`;
+    return `<tr>${base}<td>${formatDateBR(e.data)}</td>${itens}<td>${estoque}</td><td>${acoes}</td></tr>`;
+  }).join("");
+
+  const vazio = document.getElementById("repPropostasEmpty");
+  vazio.style.display = rows.length ? "none" : "block";
+  vazio.textContent = ehAguardando
+    ? (busca ? "Nenhuma proposta encontrada." : 'Nenhuma proposta aguardando. Use "Nova Proposta" para criar.')
+    : "Nenhuma proposta declinada encontrada.";
+}
+
+function abrirDeclinarRep(id) {
+  const e = entregas.find(x => x.id === id);
+  if (!e) return;
+  declinandoPropostaId = id;
+  document.getElementById("repDeclinarResumo").textContent = `Proposta ${e.numero_pedido || ""} · ${e.cliente || ""}`;
+  document.getElementById("repDeclinarMotivo").innerHTML = MOTIVOS_DECLINIO.map(m => `<option>${escapeHtml(m)}</option>`).join("");
+  document.getElementById("repDeclinarObs").value = "";
+  document.getElementById("repDeclinarOverlay").classList.add("show");
+}
+
+async function declinarPropostaRep() {
+  const e = entregas.find(x => x.id === declinandoPropostaId);
+  if (!e) return;
+  const btn = document.getElementById("btnDeclinarConfirmar");
+  btn.disabled = true;
+  const agora = new Date().toISOString();
+  const patch = {
+    etapa: "DECLINADA", nasceu_proposta: true, declinada_em: agora,
+    declinada_motivo: document.getElementById("repDeclinarMotivo").value,
+    declinada_obs: document.getElementById("repDeclinarObs").value.trim() || null
+  };
+  const { error } = await sb.from("entregas").update(patch).eq("id", e.id);
+  btn.disabled = false;
+  if (error) { toast("Erro ao declinar: " + error.message); return; }
+  Object.assign(e, patch);
+  separarDeclinadasRep(propostasDeclinadas.concat(entregas));
+  document.getElementById("repDeclinarOverlay").classList.remove("show");
+  document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
+  declinandoPropostaId = null;
+  toast("Proposta declinada. Ela ficou no arquivo, na aba Declinadas.");
+  renderRepEntregas();
+  renderRepPropostas();
+}
+
+function initRepPropostas() {
+  document.getElementById("repPropAbaAguardando").addEventListener("click", () => { repPropostasAba = "aguardando"; renderRepPropostas(); });
+  document.getElementById("repPropAbaDeclinadas").addEventListener("click", () => { repPropostasAba = "declinadas"; renderRepPropostas(); });
+  document.getElementById("repPropostasSearch").addEventListener("input", renderRepPropostas);
+  document.getElementById("repPropostasFiltroMotivo").addEventListener("change", renderRepPropostas);
+  document.getElementById("repPropostasTbody").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button");
+    if (!b) return;
+    if (b.dataset.propver) abrirDetalheEntregaRep(b.dataset.propver);
+    else if (b.dataset.propconf) confirmarVendaRep(b.dataset.propconf);
+    else if (b.dataset.propdec) abrirDeclinarRep(b.dataset.propdec);
+  });
+  document.getElementById("btnDeclinarVoltar").addEventListener("click", () => document.getElementById("repDeclinarOverlay").classList.remove("show"));
+  document.getElementById("btnDeclinarConfirmar").addEventListener("click", declinarPropostaRep);
+  document.getElementById("btnDeclinarPropostaRep").addEventListener("click", () => { if (entregaDetalheAtualId) abrirDeclinarRep(entregaDetalheAtualId); });
+  document.getElementById("btnIrMinhasPropostasRep").addEventListener("click", () => document.querySelector('#repSidebar [data-reptab="propostas"]').click());
+  renderRepPropostas();
 }
 
 async function finalizarReservaRep(id) {

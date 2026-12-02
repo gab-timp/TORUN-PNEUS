@@ -106,6 +106,9 @@
       <button type="button" class="nav-item" data-reptab="pedido">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-invoice"/></svg> Novo Pedido
       </button>
+      <button type="button" class="nav-item" data-reptab="proposta">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-invoice"/></svg> Nova Proposta
+      </button>
       <button type="button" class="nav-item" data-reptab="catalogo">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-image"/></svg> Catálogo
       </button>
@@ -114,6 +117,10 @@
       </button>
       <button type="button" class="nav-item" data-reptab="entregas">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-truck"/></svg> Status do Pedido
+      </button>
+      <button type="button" class="nav-item" data-reptab="propostas">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Minhas Propostas
+        <span class="nav-badge" id="repNavPropostasBadge" style="display:none;"></span>
       </button>
       <button type="button" class="nav-item" data-reptab="estoqueprevisto">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-calendar"/></svg> Estoque Previsto
@@ -149,7 +156,7 @@
       <div class="rep-doc-header">
         <img src="assets/logo-dark.png" alt="Torun Pneus" class="rep-doc-logo">
         <div class="rep-doc-title">
-          <div class="rep-doc-title-label">PEDIDO DE COMPRA</div>
+          <div class="rep-doc-title-label" id="repDocTituloLabel">PEDIDO DE COMPRA</div>
           <div class="rep-doc-numero">N° <span id="repNumeroPedido">a gerar</span></div>
         </div>
         <div class="rep-doc-data-box">
@@ -187,7 +194,7 @@
 
       <div class="rep-doc-itens-box" id="repItensBox" style="display:none;">
         <div class="rep-doc-itens-head">
-          <h2>Itens do pedido</h2>
+          <h2 id="repItensTitulo">Itens do pedido</h2>
           <button type="button" class="btn outline" id="btnAddItemRep">+ Adicionar item</button>
         </div>
 
@@ -236,7 +243,7 @@
           </table>
         </div>
         <div class="rep-doc-total-row">
-          <span>Total do pedido</span>
+          <span id="repTotalLabel">Total do pedido</span>
           <b id="repTotalGeral">R$ 0,00</b>
         </div>
 
@@ -248,15 +255,15 @@
         <div class="rep-aviso-estoque" id="repAvisoEstoque" role="alert" style="display:none;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
           <div>
-            <div class="rep-aviso-estoque-titulo">Pedido não foi salvo</div>
+            <div class="rep-aviso-estoque-titulo" id="repAvisoEstoqueTitulo">Pedido não foi salvo</div>
             <div class="rep-aviso-estoque-texto" id="repAvisoEstoqueTexto"></div>
           </div>
         </div>
 
         <div class="rep-doc-actions">
-          <button type="submit" class="btn primary" id="btnGerarPropostaRep">Gerar proposta</button>
+          <button type="submit" class="btn primary" id="btnGerarPropostaRep">Lançar pedido</button>
         </div>
-        <div class="note">Todo pedido do representante gera uma proposta (pré-venda) — não reserva estoque</div>
+        <div class="note" id="repNotaModo">O pedido entra direto em Entrada e o estoque é baixado na hora.</div>
       </div>
     </form>
 
@@ -265,6 +272,7 @@
       <div class="rep-confirmacao-reserva" id="repConfirmacaoReserva" style="display:none;">Reserva de estoque criada. Você tem 72h para finalizar este pedido na aba "Status do Pedido" — depois disso a reserva expira automaticamente.</div>
       <button type="button" class="btn outline" id="btnImprimirPedidoRep">Imprimir / gerar PDF</button>
       <button type="button" class="btn primary" id="btnNovoPedidoRep">Novo pedido</button>
+      <button type="button" class="btn outline" id="btnIrMinhasPropostasRep" style="display:none;">Ver Minhas Propostas</button>
     </div>
   </div>
 
@@ -343,7 +351,7 @@
   <div class="rep-page rep-page-wide rep-tab-content" id="repTabEntregas" style="display:none;">
     <div class="rep-section-card">
       <h2>Status do Pedido</h2>
-      <div class="note">Andamento dos seus pedidos (somente leitura). Clique num card pra ver os itens.</div>
+      <div class="note">Andamento dos seus pedidos (somente leitura). Clique num card pra ver os itens. Propostas ainda não confirmadas ficam em Minhas Propostas.</div>
       <div class="search-row">
         <input type="text" id="repEntregasSearch" placeholder="Buscar por NF, pedido, cliente ou transportadora…">
         <select id="repEntregasFiltroEtapa">
@@ -359,6 +367,28 @@
     <div id="repEntregasBoard" class="kanban-board rep-entregas-board"></div>
     <div id="repEntregasGrid" class="rep-entregas-grid" style="display:none;"></div>
     <div class="note" id="repEntregasEmpty" style="display:none;">Nenhum pedido encontrado.</div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabPropostas" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Minhas Propostas</h2>
+      <div class="note">Propostas aguardando a sua confirmação. Ao confirmar, o pedido vai para Entrada e o estoque é baixado. Se faltar estoque em alguma medida, a confirmação fica bloqueada.</div>
+      <div class="search-row" style="margin-top:12px;">
+        <div class="rep-view-toggle" role="group" aria-label="Lista">
+          <button type="button" class="btn" id="repPropAbaAguardando" aria-pressed="true">Aguardando</button>
+          <button type="button" class="btn" id="repPropAbaDeclinadas" aria-pressed="false">Declinadas</button>
+        </div>
+        <input type="text" id="repPropostasSearch" placeholder="Buscar por cliente ou número…">
+        <select id="repPropostasFiltroMotivo" style="display:none;"></select>
+      </div>
+      <div class="rep-itens-table-wrap">
+        <table class="rep-itens-table">
+          <thead id="repPropostasThead"></thead>
+          <tbody id="repPropostasTbody"></tbody>
+        </table>
+      </div>
+      <div class="note" id="repPropostasEmpty" style="display:none; margin-top:12px;"></div>
+    </div>
   </div>
 
   <div class="rep-page rep-page-wide rep-tab-content" id="repTabEstoquePrevisto" style="display:none;">
@@ -546,6 +576,12 @@
 
       <div class="kpis" id="repDashKpis"></div>
 
+      <div class="rep-dash-card" id="repDashPropostasCard">
+        <div class="rep-dash-card-head"><span>Propostas do mês</span></div>
+        <div class="kpis" id="repDashPropostasKpis"></div>
+        <div id="repDashPropostasMotivos"></div>
+      </div>
+
       <div class="rep-dash-card" id="repDashEvolucaoCard">
         <div class="rep-dash-card-head"><span>Evolução Mensal do Faturamento</span></div>
         <div id="repDashEvolucaoChart"></div>
@@ -590,8 +626,12 @@
 
       <div id="repEntregaConfirmarVendaWrap" class="rep-acomp-reserva-aviso" style="display:none;">
         <span>Esta é uma proposta — ainda não é um pedido em processamento.</span>
-        <button type="button" class="btn primary" id="btnConfirmarVendaRep">Confirmar venda</button>
+        <span style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn danger" id="btnDeclinarPropostaRep">Declinar</button>
+          <button type="button" class="btn primary" id="btnConfirmarVendaRep">Confirmar venda</button>
+        </span>
       </div>
+      <div id="repEntregaDeclinadaWrap" class="rep-acomp-reserva-estornada" style="display:none;"></div>
       <div id="repEntregaReservaPendenteWrap" class="rep-acomp-reserva-aviso" style="display:none;">
         <span id="repEntregaReservaPendenteTexto"></span>
         <button type="button" class="btn primary" id="btnFinalizarReserva">Finalizar pedido</button>
@@ -611,6 +651,19 @@
         <div id="repEntregaAnexosPreviews"></div>
         <input type="file" id="repEntregaAnexoInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
         <button type="button" class="btn small outline" id="btnAnexarEntregaRep" style="margin-top:8px;">+ Anexar arquivo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repDeclinarOverlay">
+    <div class="modal" role="dialog" aria-labelledby="repDeclinarTitulo" style="max-width:460px;">
+      <h3 id="repDeclinarTitulo">Declinar proposta</h3>
+      <div class="note" id="repDeclinarResumo" style="margin:8px 0 12px;"></div>
+      <div class="field"><label for="repDeclinarMotivo">Motivo</label><select id="repDeclinarMotivo"></select></div>
+      <div class="field" style="margin-top:10px;"><label for="repDeclinarObs">Observação (opcional)</label><textarea id="repDeclinarObs" rows="2"></textarea></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+        <button type="button" class="btn outline" id="btnDeclinarVoltar">Voltar</button>
+        <button type="button" class="btn danger" id="btnDeclinarConfirmar">Declinar proposta</button>
       </div>
     </div>
   </div>

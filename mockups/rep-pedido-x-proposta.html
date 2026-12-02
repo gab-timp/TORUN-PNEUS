@@ -1,0 +1,324 @@
+<title>Pedido e Proposta</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* Visual do sistema (styles.css): fundo paper, sidebar preta com item ativo laranja, cards 16px, Inter + Space Mono.
+   Cores de etapa iguais ao Kanban: Pré-venda cinza, Entrada azul. Declinada usa o vermelho de perigo. */
+:root{
+  --black:#000;--black-soft:#181818;--ink:#161616;--ink-soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--paper-2:#EFEEEA;
+  --line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint-orange:#FFF4EC;
+  --danger:#B91C1C;--danger-pale:#FDE6E6;--danger-border:#EF4444;--good:#15803D;--good-pale:#DFF3E6;
+  --pre:#44403C;--pre-pale:#EFECEA;--ent:#1D4FA8;--ent-pale:#E4EEFD;
+  --shadow-card:0 1px 2px rgba(0,0,0,.04),0 10px 24px -14px rgba(0,0,0,.14);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--tint-orange:#2A1F16;
+  --pre:#D6D3D1;--pre-pale:#2B2826;--ent:#8DB6F5;--ent-pale:#182236;--danger-pale:#3A1A1A;--good-pale:#12301F;--good:#5FCB93;--danger:#F2887E;--orange-pale:#3A2414;--orange-deep:#FF9A5C;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--tint-orange:#2A1F16;
+  --pre:#D6D3D1;--pre-pale:#2B2826;--ent:#8DB6F5;--ent-pale:#182236;--danger-pale:#3A1A1A;--good-pale:#12301F;--good:#5FCB93;--danger:#F2887E;--orange-pale:#3A2414;--orange-deep:#FF9A5C;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding-block:22px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+h1{font-size:24px;font-weight:800;text-wrap:balance}
+h2{font-size:16px;font-weight:800;margin-bottom:10px}
+h3{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);margin-bottom:6px}
+.sub{color:var(--ink-soft);font-size:13px;margin:4px 0 18px;max-width:640px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line-strong);background:transparent;color:var(--ink);padding:8px 14px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.tab:hover{border-color:var(--orange);color:var(--orange-deep)}
+.tab[aria-selected="true"]{background:var(--orange);border-color:var(--orange);color:#000}
+.tab:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-card);padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.p-ped{background:var(--ent-pale);color:var(--ent)}
+.p-prop{background:var(--pre-pale);color:var(--pre)}
+.p-dec{background:var(--danger-pale);color:var(--danger)}
+.p-ok{background:var(--good-pale);color:var(--good)}
+.flow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.node{flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--paper)}
+.node b{display:block;margin-bottom:2px}
+.node small{color:var(--ink-soft)}
+.arrow{align-self:center;color:var(--ink-soft);font-weight:800}
+.lane{margin-bottom:18px}
+.lane-t{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700}
+ul.l{margin:6px 0 0;padding-left:18px}ul.l li{margin:4px 0}
+.btn{background:var(--black);color:#fff;border:1px solid var(--black);padding:9px 16px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--black-soft)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{background:#2C2C2C;border-color:#2C2C2C}}
+:root[data-theme="dark"] .btn{background:#2C2C2C;border-color:#2C2C2C}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#000}
+.btn.primary:hover{background:var(--orange-deep);border-color:var(--orange-deep);color:#fff}
+.btn.outline{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.btn.outline:hover{border-color:var(--orange);color:var(--orange-deep)}
+.btn.danger{background:var(--danger-pale);color:var(--danger);border-color:var(--danger-border)}
+.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.small{padding:5px 10px;font-size:11px;border-radius:6px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.fld{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font:inherit;font-size:13.5px;background:var(--paper);color:var(--ink)}
+label.lb{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+.portal{display:flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-card)}
+.side{background:var(--black);width:230px;flex:0 0 230px;padding:18px 14px;display:flex;flex-direction:column;gap:2px}
+.side .brand{color:#fff;font-weight:800;font-size:15px;margin:0 0 2px 6px}
+.side .brand-sub{color:rgba(255,255,255,.5);font-size:11px;margin:0 0 14px 6px}
+.side .it{padding:9px 12px;border-radius:10px;color:rgba(255,255,255,.62);font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.side .it.act{background:var(--orange);color:#fff}
+.side .it.new{outline:1px dashed var(--orange);outline-offset:-1px;color:#fff}
+.side .it.act.new{outline-color:#fff}
+.nb{margin-left:auto;background:var(--orange);color:#000;font-family:'Space Mono',monospace;font-size:10px;font-weight:800;border-radius:10px;padding:1px 7px}
+.side .it.act .nb{background:rgba(255,255,255,.24);color:#fff}
+.main{padding:20px;min-width:0;flex:1}
+@media (max-width:700px){.portal{flex-direction:column}.side{width:auto;flex:none}}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;padding:8px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-card);padding:14px 16px;min-width:0}
+.kpi .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);font-weight:700}
+.kpi .v{font-size:22px;font-weight:800;margin-top:6px;font-family:'Space Mono',monospace}
+.kpi.accent{border-color:var(--orange);background:var(--orange-pale)}
+.kpi.accent .k,.kpi.accent .v{color:var(--orange-deep)}
+.warn{background:var(--danger-pale);color:var(--danger);border-radius:6px;padding:6px 9px;font-size:12px;margin-top:6px}
+.note{background:var(--tint-orange);color:var(--orange-deep);border:1px solid var(--orange-pale);border-radius:10px;padding:9px 12px;font-size:12.5px}
+.bar{height:10px;border-radius:5px;background:var(--danger)}
+.bars div.row{display:grid;grid-template-columns:160px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.bars b{font-family:'Space Mono',monospace}
+code{font-family:'Space Mono',monospace;background:var(--paper-2);padding:1px 5px;border-radius:4px;font-size:11.5px}
+.q{border-left:3px solid var(--orange);padding:8px 12px;margin:10px 0;background:var(--surface);border-radius:0 10px 10px 0}
+.mock-tag{font-size:12px;color:var(--ink-soft);margin:0 0 10px}
+</style>
+
+<div class="wrap">
+  <h1>Pedido e Proposta no portal do representante</h1>
+  <p class="sub">Desenho da lógica antes de implementar. Hoje o menu tem só "Novo Pedido", que sempre gera uma proposta (Pré-venda). A ideia é separar em dois caminhos. Nada disto mexe no painel do Varejo/Torun.</p>
+
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" data-p="fluxo" aria-selected="true">1. Fluxo</button>
+    <button class="tab" role="tab" data-p="menu" aria-selected="false">2. Menu e telas</button>
+    <button class="tab" role="tab" data-p="props" aria-selected="false">3. Minhas propostas</button>
+    <button class="tab" role="tab" data-p="dec" aria-selected="false">4. Declinadas</button>
+    <button class="tab" role="tab" data-p="dash" aria-selected="false">5. Desempenho</button>
+    <button class="tab" role="tab" data-p="regras" aria-selected="false">6. Banco e regras</button>
+  </div>
+
+  <!-- 1 FLUXO -->
+  <section class="panel on" id="p-fluxo">
+    <div class="card lane">
+      <div class="lane-t"><span class="pill p-ped">Novo Pedido</span> venda fechada, entra direto</div>
+      <div class="flow">
+        <div class="node"><b>Representante preenche</b><small>Cliente, itens, preços, pagamento. Estoque conferido na tela.</small></div><div class="arrow">→</div>
+        <div class="node"><b>Salvar</b><small>Grava já com etapa <code>ENTRADA</code></small></div><div class="arrow">→</div>
+        <div class="node"><b>Baixa automática</b><small>A regra do banco lança a venda no estoque na hora (já existe desde 30/11)</small></div><div class="arrow">→</div>
+        <div class="node"><b>Entregas (escritório)</b><small>Card em Entrada, segue o fluxo normal</small></div>
+      </div>
+    </div>
+
+    <div class="card lane">
+      <div class="lane-t"><span class="pill p-prop">Nova Proposta</span> orçamento, precisa do aceite</div>
+      <div class="flow">
+        <div class="node"><b>Representante preenche</b><small>Mesmo formulário do pedido</small></div><div class="arrow">→</div>
+        <div class="node"><b>Salvar</b><small>Grava com etapa <code>PRE_VENDA</code>. Não baixa estoque</small></div><div class="arrow">→</div>
+        <div class="node"><b>Pré-venda</b><small>Fica em "Minhas propostas" aguardando o representante</small></div>
+      </div>
+      <div class="flow" style="margin-top:10px">
+        <div class="node" style="border-color:var(--good)"><b style="color:var(--good)">Confirmar</b><small>Confere o estoque. Se ok: etapa <code>ENTRADA</code> e a baixa acontece. Se faltar: bloqueia e mostra o que falta</small></div>
+        <div class="node" style="border-color:var(--danger-border)"><b style="color:var(--danger)">Declinar</b><small>Pede o motivo. Vira <b>proposta declinada</b>, sai da Pré-venda, vai para o arquivo e conta no Desempenho</small></div>
+      </div>
+    </div>
+    <div class="note">Uma proposta confirmada fica igual a um pedido normal dali em diante, mas guarda que nasceu como proposta (para a taxa de conversão).</div>
+  </section>
+
+  <!-- 2 MENU -->
+  <section class="panel" id="p-menu">
+    <p class="mock-tag">Barra lateral do portal. Em destaque tracejado o que é novo ou muda de nome.</p>
+    <div class="portal">
+      <div class="side"><div class="brand">Torun Pneus</div><div class="brand-sub">Pedido de Compra</div>
+        <div class="it">Meu Desempenho</div>
+        <div class="it act new">Novo Pedido <span class="nb">direto</span></div>
+        <div class="it new">Nova Proposta <span class="nb">novo</span></div>
+        <div class="it">Catálogo</div>
+        <div class="it">Relatório de Preço</div>
+        <div class="it">Status do Pedido</div>
+        <div class="it new">Minhas Propostas <span class="nb">3</span></div>
+        <div class="it">Estoque Previsto</div>
+        <div class="it">Clientes</div>
+        <div class="it">Pré-cadastro de Cliente</div>
+        <div class="it">Faturamento</div>
+      </div>
+      <div class="main">
+        <h2>Novo Pedido</h2>
+        <p class="sub" style="margin-bottom:10px">Mesmo formulário de hoje. O botão e o aviso mudam.</p>
+        <div class="grid g2">
+          <div class="card">
+            <h3>Novo Pedido</h3>
+            <p style="margin:0 0 8px">Cliente, itens e valores iguais aos de hoje.</p>
+            <button class="btn primary" type="button" id="b-lanc">Lançar pedido</button>
+            <p class="note" style="margin-top:10px">O pedido entra direto em Entrada e o estoque é baixado agora.</p>
+          </div>
+          <div class="card">
+            <h3>Nova Proposta</h3>
+            <p style="margin:0 0 8px">Formulário idêntico, título e botão diferentes.</p>
+            <button class="btn outline" type="button">Gerar proposta</button>
+            <p class="note" style="margin-top:10px">A proposta fica em Pré-venda. Não reserva nem baixa estoque até você confirmar.</p>
+          </div>
+        </div>
+        <p class="sub" style="margin-top:12px;margin-bottom:0">Confirmação depois de salvar: o texto diz "Pedido 000123 lançado e estoque baixado" ou "Proposta 000124 salva. Confirme em Minhas Propostas".</p>
+      </div>
+    </div>
+    <div class="q"><b>Sobre "Status do Pedido":</b> hoje ela mostra propostas e pedidos misturados, com o botão Confirmar venda dentro do detalhe. Proposta sai dali e vai só para "Minhas Propostas". Status do Pedido passa a mostrar só pedidos (Entrada em diante).</div>
+  </section>
+
+  <!-- 3 PROPOSTAS -->
+  <section class="panel" id="p-props">
+    <p class="mock-tag">Tela interativa: teste Confirmar e Declinar. A proposta 000126 tem medida sem estoque para mostrar o bloqueio.</p>
+    <div class="card">
+      <div class="scroll"><table class="tbl" id="tbl-props">
+        <thead><tr><th>Nº</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Estoque agora</th><th>Ações</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div id="dec-box" style="display:none;margin-top:14px" class="card">
+        <h3>Declinar proposta <span id="dec-num"></span></h3>
+        <label class="lb" for="dec-motivo">Motivo</label><br>
+        <select id="dec-motivo" class="fld" style="margin:6px 0">
+          <option>Preço acima do mercado</option><option>Cliente desistiu</option><option>Comprou de outro fornecedor</option>
+          <option>Prazo de entrega</option><option>Condição de pagamento</option><option>Sem estoque da medida</option><option>Outro</option>
+        </select><br>
+        <input id="dec-obs" class="fld" style="width:100%;max-width:420px" placeholder="Observação (opcional)">
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn danger" type="button" id="dec-ok">Declinar proposta</button>
+          <button class="btn" type="button" id="dec-cancel">Voltar</button>
+        </div>
+      </div>
+      <div id="msg" class="note" style="display:none;margin-top:12px"></div>
+    </div>
+  </section>
+
+  <!-- 4 DECLINADAS -->
+  <section class="panel" id="p-dec">
+    <p class="mock-tag">Arquivo de consulta. Aba dentro de "Minhas Propostas" (ou item próprio no menu, a decidir).</p>
+    <div class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <input class="fld" placeholder="Buscar cliente ou nº" aria-label="Buscar">
+        <select class="fld" aria-label="Motivo"><option>Todos os motivos</option><option>Preço</option></select>
+        <select class="fld" aria-label="Período"><option>Dezembro/2026</option><option>Novembro/2026</option></select>
+      </div>
+      <div class="scroll"><table class="tbl">
+        <thead><tr><th>Nº</th><th>Cliente</th><th>Total</th><th>Declinada em</th><th>Motivo</th><th></th></tr></thead>
+        <tbody>
+          <tr><td>000118</td><td>Transportes Alfa</td><td>R$ 48.900,00</td><td>27/11</td><td><span class="pill p-dec">Preço acima do mercado</span><br><small style="color:var(--ink-soft)">Concorrente a R$ 1.020/un.</small></td><td><button class="btn outline small" type="button">Ver</button> <button class="btn outline small" type="button">Reabrir como proposta</button></td></tr>
+          <tr><td>000121</td><td>Pneus Sul Ltda</td><td>R$ 12.300,00</td><td>30/11</td><td><span class="pill p-dec">Cliente desistiu</span></td><td><button class="btn outline small" type="button">Ver</button> <button class="btn outline small" type="button">Reabrir como proposta</button></td></tr>
+          <tr><td>000123</td><td>Agro Campos</td><td>R$ 31.050,00</td><td>01/12</td><td><span class="pill p-dec">Prazo de entrega</span></td><td><button class="btn outline small" type="button">Ver</button> <button class="btn outline small" type="button">Reabrir como proposta</button></td></tr>
+        </tbody>
+      </table></div>
+    </div>
+    <div class="q"><b>Reabrir:</b> cria uma proposta nova com os mesmos itens (a declinada fica intacta no arquivo). É uma sugestão minha, pode sair.</div>
+  </section>
+
+  <!-- 5 DASH -->
+  <section class="panel" id="p-dash">
+    <p class="mock-tag">Novo bloco em "Meu Desempenho", abaixo dos KPIs de faturamento. Dados de exemplo.</p>
+    <div class="card">
+      <h2>Propostas do mês</h2>
+      <div class="kpis">
+        <div class="kpi"><div class="v">14</div><div class="k">Propostas enviadas</div></div>
+        <div class="kpi"><div class="v" style="color:var(--good)">8</div><div class="k">Confirmadas</div></div>
+        <div class="kpi"><div class="v" style="color:var(--danger)">4</div><div class="k">Declinadas</div></div>
+        <div class="kpi"><div class="v">2</div><div class="k">Aguardando</div></div>
+        <div class="kpi"><div class="v">67%</div><div class="k">Conversão (confirm. ÷ decididas)</div></div>
+        <div class="kpi"><div class="v">R$ 92 mil</div><div class="k">Valor declinado</div></div>
+      </div>
+      <h3>Motivos de declínio</h3>
+      <div class="bars">
+        <div class="row"><span>Preço acima do mercado</span><div class="bar" style="width:100%"></div><b>2</b></div>
+        <div class="row"><span>Cliente desistiu</span><div class="bar" style="width:50%"></div><b>1</b></div>
+        <div class="row"><span>Prazo de entrega</span><div class="bar" style="width:50%"></div><b>1</b></div>
+      </div>
+    </div>
+    <div class="q"><b>Conversão:</b> confirmadas ÷ (confirmadas + declinadas). Proposta ainda aguardando não entra na conta. Pedido direto (sem proposta) também fica fora.</div>
+  </section>
+
+  <!-- 6 REGRAS -->
+  <section class="panel" id="p-regras">
+    <div class="grid g2">
+      <div class="card">
+        <h2>Decidido</h2>
+        <ul class="l">
+          <li>Só no portal do representante. Varejo/Torun não muda.</li>
+          <li>Novo Pedido grava direto em <code>ENTRADA</code> e baixa estoque.</li>
+          <li>Nova Proposta grava em <code>PRE_VENDA</code>, sem baixa.</li>
+          <li>Quem confirma é o próprio representante que criou.</li>
+          <li>Faltou estoque em qualquer medida: Confirmar fica bloqueado.</li>
+          <li>Declinar vira "proposta declinada", vai para um arquivo e entra como métrica no Desempenho.</li>
+          <li>Formulário da proposta é igual ao do pedido.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Como ficaria no banco</h2>
+        <ul class="l">
+          <li>Nova etapa <code>DECLINADA</code> no check de etapas (o Kanban do escritório não tem coluna para ela, então o card some de lá).</li>
+          <li>Colunas novas em <code>entregas</code>: <code>nasceu_proposta</code> (bool), <code>confirmada_em</code>, <code>declinada_em</code>, <code>declinada_motivo</code>, <code>declinada_obs</code>.</li>
+          <li>Confirmar = <code>etapa → ENTRADA</code> + <code>confirmada_em</code>. A trigger de baixa já faz o resto.</li>
+          <li>A política do representante já deixa mudar a própria entrega enquanto está em PRE_VENDA, então declinar passa sem política nova.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h2>Decisões que ainda preciso de você</h2>
+      <div class="q"><b>1. Trava de estoque no banco.</b> Hoje a conferência é só na tela ("o banco não barra"). Com Novo Pedido direto, dois representantes lançando ao mesmo tempo a última unidade deixam o saldo negativo. Proposta: uma regra no banco que recusa entrar em Entrada se faltar saldo. Você não pediu isso, então só faço se disser sim.</div>
+      <div class="q"><b>2. Número.</b> A proposta já nasce com número (000124). Ao confirmar, o pedido mantém o mesmo número? Eu sugiro que sim, um número só por venda.</div>
+      <div class="q"><b>3. Propostas antigas.</b> Já existem propostas em Pré-venda criadas pelo formulário de hoje. Elas aparecem normalmente em "Minhas Propostas" e valem as mesmas regras. Confirma?</div>
+      <div class="q"><b>4. Arquivo.</b> Declinadas como aba dentro de Minhas Propostas ou item próprio no menu?</div>
+      <div class="q"><b>5. Escritório.</b> O escritório vê as declinadas? Por enquanto o desenho deixa só o representante ver as dele.</div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+  // abas
+  var tabs=document.querySelectorAll('.tab');
+  tabs.forEach(function(t){t.addEventListener('click',function(){
+    tabs.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+    document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('on',p.id==='p-'+t.dataset.p)});
+  })});
+
+  // propostas de exemplo
+  var props=[
+    {n:'000124',c:'Transportes Alfa',it:'10× 295/80R22.5 · 6× 275/80R22.5',tot:'R$ 38.400,00',ok:true,est:'OK'},
+    {n:'000125',c:'Agro Campos',it:'20× 18.4-34 R1',tot:'R$ 54.000,00',ok:true,est:'OK'},
+    {n:'000126',c:'Pneus Sul Ltda',it:'8× 295/80R22.5 · 12× 11R22.5',tot:'R$ 29.760,00',ok:false,est:'Faltam 5 un. de 11R22.5'}
+  ];
+  var tb=document.querySelector('#tbl-props tbody'),msg=document.getElementById('msg'),alvo=null;
+  function show(t){msg.style.display='block';msg.textContent=t}
+  function draw(){
+    tb.innerHTML='';
+    props.forEach(function(p){
+      var tr=document.createElement('tr');
+      var estoque=p.ok?'<span class="pill p-ok">OK</span>':'<span class="pill p-dec">Falta</span><div class="warn">'+p.est+'</div>';
+      tr.innerHTML='<td>'+p.n+'</td><td>'+p.c+'</td><td>'+p.it+'</td><td>'+p.tot+'</td><td>'+estoque+'</td><td></td>';
+      var td=tr.lastChild;
+      var ok=document.createElement('button');ok.className='btn primary';ok.type='button';ok.textContent='Confirmar';
+      if(!p.ok){ok.disabled=true;ok.title='Sem estoque para confirmar'}
+      ok.addEventListener('click',function(){props=props.filter(function(x){return x!==p});draw();show('Proposta '+p.n+' confirmada. Foi para Entrada e o estoque foi baixado.')});
+      var no=document.createElement('button');no.className='btn danger';no.type='button';no.textContent='Declinar';no.style.marginLeft='6px';
+      no.addEventListener('click',function(){alvo=p;document.getElementById('dec-num').textContent=p.n;document.getElementById('dec-box').style.display='block'});
+      td.appendChild(ok);td.appendChild(no);tb.appendChild(tr);
+    });
+    if(!props.length){tb.innerHTML='<tr><td colspan="6" style="color:var(--ink-soft)">Nenhuma proposta aguardando. Use "Nova Proposta" para criar.</td></tr>'}
+  }
+  document.getElementById('dec-ok').addEventListener('click',function(){
+    var m=document.getElementById('dec-motivo').value;
+    props=props.filter(function(x){return x!==alvo});draw();
+    document.getElementById('dec-box').style.display='none';
+    show('Proposta '+alvo.n+' declinada ('+m+'). Foi para o arquivo de declinadas.');
+  });
+  document.getElementById('dec-cancel').addEventListener('click',function(){document.getElementById('dec-box').style.display='none'});
+  draw();
+})();
+</script>
