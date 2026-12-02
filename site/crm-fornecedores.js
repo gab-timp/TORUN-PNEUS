@@ -342,7 +342,7 @@ function crmFornFecharFicha() { const e = document.getElementById("crmFornFichaO
 /* ---------------- cadastro / edição ---------------- */
 
 const crmFornPgLinha = (x, i) => {
-  const outro = x.w && !CRM_FORN_QUANDO.includes(x.w);
+  const outro = x.outro || (x.w && !CRM_FORN_QUANDO.includes(x.w)); // "outro": escolheu Outro e ainda não digitou
   return `<div class="crm-forn-pgl" data-i="${i}"><div class="pc2"><input type="number" class="n" min="1" max="100" inputmode="numeric" value="${escapeAttr(x.p)}" aria-label="Percentual"><span>%</span></div>
     <div class="qd"><select class="w" aria-label="Quando paga">${CRM_FORN_QUANDO.map(w => `<option${w === x.w ? " selected" : ""}>${w}</option>`).join("")}<option value="${CRM_FORN_OUTRO}"${outro ? " selected" : ""}>Outro (digitar)…</option></select>
     <input class="o" placeholder="Ex.: 45 dias após o BL" value="${outro ? escapeAttr(x.w) : ""}" style="${outro ? "" : "display:none"}"></div>
@@ -351,7 +351,7 @@ const crmFornPgLinha = (x, i) => {
 const crmFornCtLinha = (x, i) => `<div class="crm-forn-ctl" data-i="${i}"><input class="cn" placeholder="Nome" value="${escapeAttr(x.n)}" aria-label="Nome do contato"><input class="ce" type="email" placeholder="e-mail" value="${escapeAttr(x.e)}" aria-label="E-mail do contato"><button type="button" class="crm-forn-rm" data-crmfornrmct="${i}" aria-label="Remover contato">×</button><div class="av"></div></div>`;
 
 function crmFornColhePg() {
-  crmForn.fm.pg = [...document.querySelectorAll("#crmFornFmPg .crm-forn-pgl")].map(l => { const s = l.querySelector(".w").value; return { p: l.querySelector(".n").value, w: s === CRM_FORN_OUTRO ? l.querySelector(".o").value : s }; });
+  crmForn.fm.pg = [...document.querySelectorAll("#crmFornFmPg .crm-forn-pgl")].map(l => { const s = l.querySelector(".w").value; return { p: l.querySelector(".n").value, w: s === CRM_FORN_OUTRO ? l.querySelector(".o").value : s, outro: s === CRM_FORN_OUTRO }; });
 }
 function crmFornColheCt() {
   crmForn.fm.ct = [...document.querySelectorAll("#crmFornFmCt .crm-forn-ctl")].map(l => ({ n: l.querySelector(".cn").value, e: l.querySelector(".ce").value }));
@@ -721,7 +721,7 @@ function initCrmFornecedores() {
       if (c) { await crmFornMarcarRecebida(c.dataset.crmfornrec, c.checked); crmFornAbrirFicha(crmForn.fichaKey, crmForn.fichaIdx); }
     } else if (e.target.closest("#crmFornFormOverlay")) {
       const w = e.target.closest(".w");
-      if (w) { const o = w.parentElement.querySelector(".o"); o.style.display = w.value === CRM_FORN_OUTRO ? "" : "none"; if (w.value === CRM_FORN_OUTRO) o.focus(); }
+      if (w) { const o = w.closest(".qd").querySelector(".o"); o.style.display = w.value === CRM_FORN_OUTRO ? "" : "none"; if (w.value === CRM_FORN_OUTRO) o.focus(); }
       if (e.target.name === "crmFornRs" && crmForn.fm) crmForn.fm.rs = +e.target.value;
       crmFornAtualizaForm();
     } else if (e.target.closest("#crmFornMailOverlay")) crmFornChangeMail(e);
