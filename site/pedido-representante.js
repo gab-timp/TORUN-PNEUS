@@ -2391,8 +2391,9 @@ function setModoFormRep(modo) {
   document.getElementById("repNotaModo").textContent = ehPedido
     ? "O pedido entra direto em Entrada e o estoque é baixado na hora."
     : "A proposta fica em Pré-venda e não baixa estoque. Você confirma ou declina em Minhas Propostas.";
-  // trocou de modo com a tela de "salvo com sucesso" aberta: volta pro formulário limpo
-  if (mudou && document.getElementById("repConfirmacao").style.display !== "none") resetFormularioRep();
+  // são o mesmo formulário por baixo: ao trocar entre Novo Pedido e Nova Proposta ele volta limpo,
+  // pra um não aparecer preenchido com o que foi digitado no outro
+  if (mudou) resetFormularioRep();
 }
 
 const REP_TAB_IDS = {
