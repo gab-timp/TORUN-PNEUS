@@ -725,12 +725,15 @@ label.crm-forn-lrow{cursor:pointer;}
 .crm-forn-fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .crm-forn-fg2 .field{min-width:0;margin:0;}
 .crm-forn-dica{font-size:12px;font-weight:600;color:var(--blue-deep);background:var(--blue-pale);border-radius:8px;padding:6px 10px;margin-top:6px;}
-.crm-forn-pgl{display:grid;grid-template-columns:78px 1fr 34px;gap:8px;align-items:center;margin-bottom:8px;}
+.crm-forn-pgl{display:grid;grid-template-columns:78px 1fr 34px;gap:8px;align-items:start;margin-bottom:8px;}
 .crm-forn-pgl .pc2{position:relative;}
 .crm-forn-pgl .pc2 input{width:100%;padding-right:26px;font-family:'Space Mono',monospace;font-weight:700;}
 .crm-forn-pgl .pc2 span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--ink-soft);font-weight:700;}
-.crm-forn-pgl .qd{display:flex;gap:6px;min-width:0;}
-.crm-forn-pgl .qd select,.crm-forn-pgl .qd input{min-width:0;flex:1;}
+.crm-forn-pgl .qd{display:flex;flex-direction:column;gap:6px;min-width:0;}
+.crm-forn-pgl .qd select,.crm-forn-pgl .qd input{min-width:0;width:100%;}
+/* os campos da linha de pagamento não ficam dentro de .field: mesmo visual dos outros campos do formulário (claro e escuro) */
+.crm-forn-pgl input,.crm-forn-pgl select{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:13.5px;background:var(--paper);color:var(--ink);outline:none;}
+.crm-forn-pgl input:focus,.crm-forn-pgl select:focus{border-color:var(--orange);background:var(--surface);box-shadow:0 0 0 3px var(--orange-pale);}
 .crm-forn-rm{border:0;background:var(--paper-2);color:var(--ink-soft);width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:16px;}
 .crm-forn-rm:hover{background:var(--danger-pale);color:var(--danger);}
 .crm-forn-prev{margin-top:12px;}
