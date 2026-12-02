@@ -2196,6 +2196,117 @@ function resetFormularioRep() {
   document.getElementById("repNumeroPedido").textContent = "a gerar";
   clienteAtual = null;
   ultimoPedidoSalvo = null;
+  // sai do modo edição (cliente destravado, faixa escondida, textos de volta ao normal)
+  editandoPropostaId = null;
+  document.getElementById("repEdicaoBanner").style.display = "none";
+  document.getElementById("repDocumento").readOnly = false;
+  document.querySelector(".rep-cliente-busca").style.display = "";
+  document.getElementById("repDataPedido").textContent = formatDateBR(todayISO());
+  aplicarTextosModoRep();
+}
+
+// Abre a proposta (só em Pré-venda, só do próprio representante) no formulário da Nova Proposta, com o cliente travado.
+function iniciarEdicaoPropostaRep(id) {
+  const e = entregas.find(x => x.id === id);
+  if (!e || e.etapa !== "PRE_VENDA" || e.created_by !== currentUser.id) {
+    toast("Esta proposta não pode mais ser editada.");
+    renderRepPropostas();
+    return;
+  }
+  document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
+  abrindoEdicaoRep = true;
+  document.querySelector('#repSidebar [data-reptab="proposta"]').click();
+  abrindoEdicaoRep = false;
+  resetFormularioRep();
+  editandoPropostaId = id;
+  clienteAtual = { nome: e.cliente, razao_social: e.razao_social, documento: e.documento_cliente, endereco: e.destino };
+
+  const doc = document.getElementById("repDocumento");
+  doc.value = e.cliente || "";
+  doc.readOnly = true;
+  document.querySelector(".rep-cliente-busca").style.display = "none";
+  document.getElementById("repClienteNome").textContent = e.cliente || "—";
+  document.getElementById("repRazaoSocial").textContent = e.razao_social || "—";
+  document.getElementById("repEndereco").textContent = e.destino || "—";
+  document.getElementById("repVendedorDisplay").textContent = e.vendedor || currentUserNome;
+  document.getElementById("repClienteGrid").style.display = "flex";
+  document.getElementById("repItensBox").style.display = "block";
+  document.getElementById("repNumeroPedido").textContent = e.numero_pedido || "—";
+  document.getElementById("repDataPedido").textContent = formatDateBR(e.data);
+
+  document.getElementById("repFrete").value = e.condicao_frete || "";
+  document.getElementById("repFormaPagamento").value = e.forma_pagamento || "";
+  document.getElementById("repCatalogoRegiao").value = e.tabela_preco_regiao || "";
+  document.getElementById("repCatalogoTipoCliente").value = e.tabela_preco_tipo_cliente || "";
+  document.getElementById("repCatalogoCondicao").value = e.tabela_preco_condicao || "";
+  document.getElementById("repCondicaoParcelamento").value = e.condicao_parcelamento || "";
+  document.getElementById("repObs").value = e.obs || "";
+  document.getElementById("repObsImpressaoNF").value = e.obs_impressao_nf || "";
+
+  // itens com os valores que foram salvos (não puxa de novo da tabela de preço: a proposta guarda o que foi combinado)
+  const tbody = document.getElementById("repItens");
+  tbody.innerHTML = "";
+  (e.itens || []).forEach(it => {
+    const tr = createItemRowRep();
+    const prod = produtos.find(p => p.codigo === it.codigo);
+    tr.querySelector(".rep-item-produto").value = it.codigo;
+    tr.querySelector(".rep-item-produto-busca").value = `${it.codigo} — ${prod ? prod.medida : "(produto removido)"}`;
+    tr.querySelector(".rep-item-qtd").value = it.quantidade;
+    const valor = tr.querySelector(".rep-item-valor");
+    valor.value = it.valorUnitario != null ? it.valorUnitario : "";
+    valor.dataset.manual = "1";
+    tr.querySelector(".rep-item-sugerido").value = it.valorSugerido != null ? it.valorSugerido : "";
+    tbody.appendChild(tr);
+  });
+  if (!tbody.children.length) tbody.appendChild(createItemRowRep());
+  updateRemoveVisibilityRep();
+  recalcularTotais();
+  atualizarAvisosEstoqueRep();
+
+  document.getElementById("repEdicaoBannerTexto").textContent = `Editando a proposta ${e.numero_pedido || ""}. Ela segue em Pré-venda com o mesmo número.`;
+  document.getElementById("repEdicaoBanner").style.display = "flex";
+  aplicarTextosModoRep();
+  window.scrollTo({ top: 0 });
+}
+
+function cancelarEdicaoPropostaRep() {
+  resetFormularioRep();
+  document.querySelector('#repSidebar [data-reptab="propostas"]').click();
+}
+
+async function salvarEdicaoPropostaRep(itens) {
+  const e = entregas.find(x => x.id === editandoPropostaId);
+  if (!e || e.etapa !== "PRE_VENDA") {
+    toast("Esta proposta não pode mais ser editada.");
+    return;
+  }
+  const btn = document.getElementById("btnGerarPropostaRep");
+  btn.disabled = true;
+  const patch = {
+    condicao_frete: document.getElementById("repFrete").value.trim() || null,
+    condicao_pagamento: document.getElementById("repCatalogoCondicao").value || null,
+    forma_pagamento: document.getElementById("repFormaPagamento").value.trim() || null,
+    condicao_parcelamento: document.getElementById("repCondicaoParcelamento").value.trim() || null,
+    obs: document.getElementById("repObs").value.trim() || null,
+    obs_impressao_nf: document.getElementById("repObsImpressaoNF").value.trim() || null,
+    itens,
+    tabela_preco_regiao: document.getElementById("repCatalogoRegiao").value || null,
+    tabela_preco_tipo_cliente: document.getElementById("repCatalogoTipoCliente").value || null,
+    tabela_preco_condicao: document.getElementById("repCatalogoCondicao").value || null
+  };
+  // .eq("etapa") garante que nada é gravado se a proposta já virou pedido; sem linha devolvida = não gravou
+  const { data, error } = await sb.from("entregas").update(patch).eq("id", e.id).eq("etapa", "PRE_VENDA").select("id");
+  btn.disabled = false;
+  if (error) { toast("Erro ao salvar alterações: " + error.message); return; }
+  if (!data || !data.length) {
+    toast("Não foi possível salvar: a proposta já não está em Pré-venda.");
+    return;
+  }
+  Object.assign(e, patch);
+  const numero = e.numero_pedido || "";
+  resetFormularioRep();
+  document.querySelector('#repSidebar [data-reptab="propostas"]').click();
+  toast(`Proposta ${numero} atualizada.`);
 }
 
 let formInitialized = false;
@@ -2285,6 +2396,7 @@ async function salvarPedidoRep() {
     document.getElementById("repAvisoEstoque").scrollIntoView({ block: "nearest", behavior: "smooth" });
     return;
   }
+  if (editandoPropostaId) { await salvarEdicaoPropostaRep(itens); return; }
   const ehPedidoDireto = repModoForm === "pedido";
   const btnProposta = document.getElementById("btnGerarPropostaRep");
   btnProposta.disabled = true;
@@ -2380,18 +2492,27 @@ async function recarregarMovimentosRep() {
 
 // "pedido" e "proposta" usam o mesmo formulário (repTabPedido); só o modo muda o destino (Entrada x Pré-venda).
 let repModoForm = "pedido";
+let editandoPropostaId = null;   // proposta em Pré-venda aberta no formulário pra editar
+let abrindoEdicaoRep = false;
+function aplicarTextosModoRep() {
+  const ehPedido = repModoForm === "pedido";
+  const editando = !!editandoPropostaId;
+  document.getElementById("repDocTituloLabel").textContent = ehPedido ? "PEDIDO DE COMPRA" : (editando ? "PROPOSTA · EDITANDO" : "PROPOSTA");
+  document.getElementById("repItensTitulo").textContent = ehPedido ? "Itens do pedido" : "Itens da proposta";
+  document.getElementById("repTotalLabel").textContent = ehPedido ? "Total do pedido" : "Total da proposta";
+  document.getElementById("repAvisoEstoqueTitulo").textContent = ehPedido ? "Pedido não foi salvo" : (editando ? "Alterações não foram salvas" : "Proposta não foi salva");
+  document.getElementById("btnGerarPropostaRep").textContent = ehPedido ? "Lançar pedido" : (editando ? "Salvar alterações" : "Gerar proposta");
+  document.getElementById("repNotaModo").textContent = ehPedido
+    ? "O pedido entra direto em Entrada e o estoque é baixado na hora."
+    : (editando
+      ? "A proposta continua em Pré-venda, com o mesmo número. Depois de confirmada ela vira pedido e não pode mais ser editada."
+      : "A proposta fica em Pré-venda e não baixa estoque. Você confirma ou declina em Minhas Propostas.");
+}
+
 function setModoFormRep(modo) {
   const mudou = modo !== repModoForm;
   repModoForm = modo;
-  const ehPedido = modo === "pedido";
-  document.getElementById("repDocTituloLabel").textContent = ehPedido ? "PEDIDO DE COMPRA" : "PROPOSTA";
-  document.getElementById("repItensTitulo").textContent = ehPedido ? "Itens do pedido" : "Itens da proposta";
-  document.getElementById("repTotalLabel").textContent = ehPedido ? "Total do pedido" : "Total da proposta";
-  document.getElementById("repAvisoEstoqueTitulo").textContent = ehPedido ? "Pedido não foi salvo" : "Proposta não foi salva";
-  document.getElementById("btnGerarPropostaRep").textContent = ehPedido ? "Lançar pedido" : "Gerar proposta";
-  document.getElementById("repNotaModo").textContent = ehPedido
-    ? "O pedido entra direto em Entrada e o estoque é baixado na hora."
-    : "A proposta fica em Pré-venda e não baixa estoque. Você confirma ou declina em Minhas Propostas.";
+  aplicarTextosModoRep();
   // são o mesmo formulário por baixo: ao trocar entre Novo Pedido e Nova Proposta ele volta limpo,
   // pra um não aparecer preenchido com o que foi digitado no outro
   if (mudou) resetFormularioRep();
@@ -2408,7 +2529,11 @@ function initRepTabs() {
     tab.addEventListener("click", () => {
       document.querySelectorAll("#repSidebar [data-reptab]").forEach(t => t.classList.toggle("active", t === tab));
       const alvo = tab.dataset.reptab;
-      if (alvo === "pedido" || alvo === "proposta") setModoFormRep(alvo);
+      if (alvo === "pedido" || alvo === "proposta") {
+        setModoFormRep(alvo);
+        // clicou em Nova Proposta no menu com uma edição aberta: começa uma proposta nova, limpa
+        if (editandoPropostaId && !abrindoEdicaoRep) resetFormularioRep();
+      }
       // dois nomes podem apontar pro mesmo painel (pedido/proposta), então compara por id do painel
       new Set(Object.values(REP_TAB_IDS)).forEach(id => {
         const el = document.getElementById(id);
@@ -3492,6 +3617,7 @@ function renderRepPropostas() {
     const acoes = souDono
       ? `<div class="row-actions">
            <button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button>
+           <button type="button" class="btn small outline" data-propedit="${escapeHtml(e.id)}">Editar</button>
            <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : ""}>Confirmar</button>
            <button type="button" class="btn small danger" data-propdec="${escapeHtml(e.id)}">Declinar</button>
          </div>`
@@ -3549,11 +3675,14 @@ function initRepPropostas() {
     const b = ev.target.closest("button");
     if (!b) return;
     if (b.dataset.propver) abrirDetalheEntregaRep(b.dataset.propver);
+    else if (b.dataset.propedit) iniciarEdicaoPropostaRep(b.dataset.propedit);
     else if (b.dataset.propconf) confirmarVendaRep(b.dataset.propconf);
     else if (b.dataset.propdec) abrirDeclinarRep(b.dataset.propdec);
   });
   document.getElementById("btnDeclinarVoltar").addEventListener("click", () => document.getElementById("repDeclinarOverlay").classList.remove("show"));
   document.getElementById("btnDeclinarConfirmar").addEventListener("click", declinarPropostaRep);
+  document.getElementById("btnEditarPropostaRep").addEventListener("click", () => { if (entregaDetalheAtualId) iniciarEdicaoPropostaRep(entregaDetalheAtualId); });
+  document.getElementById("btnCancelarEdicaoRep").addEventListener("click", cancelarEdicaoPropostaRep);
   document.getElementById("btnDeclinarPropostaRep").addEventListener("click", () => { if (entregaDetalheAtualId) abrirDeclinarRep(entregaDetalheAtualId); });
   document.getElementById("btnIrMinhasPropostasRep").addEventListener("click", () => document.querySelector('#repSidebar [data-reptab="propostas"]').click());
   renderRepPropostas();

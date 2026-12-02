@@ -153,6 +153,11 @@
   <div class="rep-page rep-tab-content" id="repTabPedido" style="display:none;">
     <form id="formPedidoRepresentante" class="rep-doc" novalidate>
 
+      <div class="note" id="repEdicaoBanner" style="display:none; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <span id="repEdicaoBannerTexto"></span>
+        <button type="button" class="btn small outline" id="btnCancelarEdicaoRep">Cancelar edição</button>
+      </div>
+
       <div class="rep-doc-header">
         <img src="assets/logo-dark.png" alt="Torun Pneus" class="rep-doc-logo">
         <div class="rep-doc-title">
@@ -627,6 +632,7 @@
       <div id="repEntregaConfirmarVendaWrap" class="rep-acomp-reserva-aviso" style="display:none;">
         <span>Esta é uma proposta — ainda não é um pedido em processamento.</span>
         <span style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn outline" id="btnEditarPropostaRep">Editar</button>
           <button type="button" class="btn danger" id="btnDeclinarPropostaRep">Declinar</button>
           <button type="button" class="btn primary" id="btnConfirmarVendaRep">Confirmar venda</button>
         </span>
@@ -838,6 +844,6 @@
 <div id="reportPrintArea" class="print-only"></div>
 <div id="toast"></div>
 
-<script src="pedido-representante.js?v=68"></script>
+<script src="pedido-representante.js?v=69"></script>
 </body>
 </html>

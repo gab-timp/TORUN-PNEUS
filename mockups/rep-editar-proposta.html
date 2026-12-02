@@ -1,0 +1,166 @@
+<title>Editar Proposta</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* Visual do sistema (styles.css): fundo paper, sidebar preta com item ativo laranja, cards 16px, Inter + Space Mono.
+   Cores de etapa iguais ao Kanban: Pré-venda cinza, Entrada azul. Declinada usa o vermelho de perigo. */
+:root{
+  --black:#000;--black-soft:#181818;--ink:#161616;--ink-soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--paper-2:#EFEEEA;
+  --line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint-orange:#FFF4EC;
+  --danger:#B91C1C;--danger-pale:#FDE6E6;--danger-border:#EF4444;--good:#15803D;--good-pale:#DFF3E6;
+  --pre:#44403C;--pre-pale:#EFECEA;--ent:#1D4FA8;--ent-pale:#E4EEFD;
+  --shadow-card:0 1px 2px rgba(0,0,0,.04),0 10px 24px -14px rgba(0,0,0,.14);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--tint-orange:#2A1F16;
+  --pre:#D6D3D1;--pre-pale:#2B2826;--ent:#8DB6F5;--ent-pale:#182236;--danger-pale:#3A1A1A;--good-pale:#12301F;--good:#5FCB93;--danger:#F2887E;--orange-pale:#3A2414;--orange-deep:#FF9A5C;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--tint-orange:#2A1F16;
+  --pre:#D6D3D1;--pre-pale:#2B2826;--ent:#8DB6F5;--ent-pale:#182236;--danger-pale:#3A1A1A;--good-pale:#12301F;--good:#5FCB93;--danger:#F2887E;--orange-pale:#3A2414;--orange-deep:#FF9A5C;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:'Inter',system-ui,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  padding-block:22px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+h1,h2,h3{margin:0;letter-spacing:-.01em}
+h1{font-size:24px;font-weight:800;text-wrap:balance}
+h2{font-size:16px;font-weight:800;margin-bottom:10px}
+h3{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);margin-bottom:6px}
+.sub{color:var(--ink-soft);font-size:13px;margin:4px 0 18px;max-width:640px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.tab{border:1px solid var(--line-strong);background:transparent;color:var(--ink);padding:8px 14px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.tab:hover{border-color:var(--orange);color:var(--orange-deep)}
+.tab[aria-selected="true"]{background:var(--orange);border-color:var(--orange);color:#000}
+.tab:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.panel{display:none}.panel.on{display:block}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-card);padding:18px 20px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.p-ped{background:var(--ent-pale);color:var(--ent)}
+.p-prop{background:var(--pre-pale);color:var(--pre)}
+.p-dec{background:var(--danger-pale);color:var(--danger)}
+.p-ok{background:var(--good-pale);color:var(--good)}
+.flow{display:flex;gap:10px;align-items:stretch;flex-wrap:wrap}
+.node{flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--paper)}
+.node b{display:block;margin-bottom:2px}
+.node small{color:var(--ink-soft)}
+.arrow{align-self:center;color:var(--ink-soft);font-weight:800}
+.lane{margin-bottom:18px}
+.lane-t{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-weight:700}
+ul.l{margin:6px 0 0;padding-left:18px}ul.l li{margin:4px 0}
+.btn{background:var(--black);color:#fff;border:1px solid var(--black);padding:9px 16px;border-radius:7px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--black-soft)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{background:#2C2C2C;border-color:#2C2C2C}}
+:root[data-theme="dark"] .btn{background:#2C2C2C;border-color:#2C2C2C}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#000}
+.btn.primary:hover{background:var(--orange-deep);border-color:var(--orange-deep);color:#fff}
+.btn.outline{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.btn.outline:hover{border-color:var(--orange);color:var(--orange-deep)}
+.btn.danger{background:var(--danger-pale);color:var(--danger);border-color:var(--danger-border)}
+.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.small{padding:5px 10px;font-size:11px;border-radius:6px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.fld{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font:inherit;font-size:13.5px;background:var(--paper);color:var(--ink)}
+label.lb{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+.portal{display:flex;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-card)}
+.side{background:var(--black);width:230px;flex:0 0 230px;padding:18px 14px;display:flex;flex-direction:column;gap:2px}
+.side .brand{color:#fff;font-weight:800;font-size:15px;margin:0 0 2px 6px}
+.side .brand-sub{color:rgba(255,255,255,.5);font-size:11px;margin:0 0 14px 6px}
+.side .it{padding:9px 12px;border-radius:10px;color:rgba(255,255,255,.62);font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:8px}
+.side .it.act{background:var(--orange);color:#fff}
+.side .it.new{outline:1px dashed var(--orange);outline-offset:-1px;color:#fff}
+.side .it.act.new{outline-color:#fff}
+.nb{margin-left:auto;background:var(--orange);color:#000;font-family:'Space Mono',monospace;font-size:10px;font-weight:800;border-radius:10px;padding:1px 7px}
+.side .it.act .nb{background:rgba(255,255,255,.24);color:#fff}
+.main{padding:20px;min-width:0;flex:1}
+@media (max-width:700px){.portal{flex-direction:column}.side{width:auto;flex:none}}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;padding:8px;border-bottom:1px solid var(--line-strong);white-space:nowrap}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.scroll{overflow-x:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-card);padding:14px 16px;min-width:0}
+.kpi .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--ink-soft);font-weight:700}
+.kpi .v{font-size:22px;font-weight:800;margin-top:6px;font-family:'Space Mono',monospace}
+.kpi.accent{border-color:var(--orange);background:var(--orange-pale)}
+.kpi.accent .k,.kpi.accent .v{color:var(--orange-deep)}
+.warn{background:var(--danger-pale);color:var(--danger);border-radius:6px;padding:6px 9px;font-size:12px;margin-top:6px}
+.note{background:var(--tint-orange);color:var(--orange-deep);border:1px solid var(--orange-pale);border-radius:10px;padding:9px 12px;font-size:12.5px}
+.bar{height:10px;border-radius:5px;background:var(--danger)}
+.bars div.row{display:grid;grid-template-columns:160px minmax(0,1fr) 30px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+.bars b{font-family:'Space Mono',monospace}
+code{font-family:'Space Mono',monospace;background:var(--paper-2);padding:1px 5px;border-radius:4px;font-size:11.5px}
+.q{border-left:3px solid var(--orange);padding:8px 12px;margin:10px 0;background:var(--surface);border-radius:0 10px 10px 0}
+.mock-tag{font-size:12px;color:var(--ink-soft);margin:0 0 10px}
+</style>
+<style>
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin-bottom:14px}
+.ro{background:var(--paper-2);border:1px solid var(--line);border-radius:7px;padding:9px 10px;font-size:13.5px;display:flex;justify-content:space-between;gap:8px}
+.lock{font-size:11px;color:var(--ink-soft)}
+.edit-banner{background:var(--tint-orange);border:1px solid var(--orange);color:var(--orange-deep);border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.num{text-align:right}
+.sec{margin-bottom:22px}
+</style>
+<div class="wrap">
+  <h1>Editar proposta</h1>
+  <p class="sub">A proposta pode ser editada enquanto estiver em Pré-venda. Depois de confirmada (vira pedido em Entrada) não edita mais. O cliente fica travado.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" data-p="a" aria-selected="true">1. Minhas Propostas</button>
+    <button class="tab" data-p="b" aria-selected="false">2. Formulário em edição</button>
+    <button class="tab" data-p="c" aria-selected="false">3. Depois de confirmada</button>
+  </div>
+
+  <section class="panel on" id="p-a">
+    <p class="mock-tag">Botão novo "Editar" na linha de cada proposta aguardando (só nas que o representante criou).</p>
+    <div class="card"><div class="scroll"><table class="tbl">
+      <thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th>Itens</th><th class="num">Total</th><th>Estoque agora</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>000124</td><td>Transportes Alfa</td><td>02/12/2026</td><td>10× 295/80R22.5 · 6× 275/80R22.5</td><td class="num">R$ 38.400,00</td><td><span class="pill p-ok">OK</span></td>
+          <td><button class="btn small outline" type="button">Ver</button> <button class="btn small outline" type="button" style="border-color:var(--orange);color:var(--orange-deep)">Editar</button> <button class="btn small primary" type="button">Confirmar</button> <button class="btn small danger" type="button">Declinar</button></td></tr>
+        <tr><td>000126</td><td>Pneus Sul Ltda</td><td>02/12/2026</td><td>8× 295/80R22.5 · 12× 11R22.5</td><td class="num">R$ 29.760,00</td><td><span class="pill p-dec">Falta</span><div class="warn">11R22.5: faltam 5 un.</div></td>
+          <td><button class="btn small outline" type="button">Ver</button> <button class="btn small outline" type="button" style="border-color:var(--orange);color:var(--orange-deep)">Editar</button> <button class="btn small primary" type="button" disabled>Confirmar</button> <button class="btn small danger" type="button">Declinar</button></td></tr>
+      </tbody></table></div></div>
+    <div class="q">A proposta 000126 está sem estoque: o Editar serve justamente para reduzir a quantidade e conseguir confirmar.</div>
+  </section>
+
+  <section class="panel" id="p-b">
+    <p class="mock-tag">É o mesmo formulário da Nova Proposta, aberto já preenchido.</p>
+    <div class="card">
+      <div class="edit-banner"><span><b>Editando a proposta 000126.</b> Ela segue em Pré-venda com o mesmo número.</span><button class="btn small outline" type="button">Cancelar edição</button></div>
+      <div class="fgrid">
+        <div><label class="lb">Cliente <span class="lock">(travado)</span></label><div class="ro">Pneus Sul Ltda <span class="lock">🔒</span></div></div>
+        <div><label class="lb">Representante</label><div class="ro">Nome do representante</div></div>
+        <div><label class="lb">Frete</label><select class="fld" style="width:100%"><option>CIF</option><option>FOB</option></select></div>
+        <div><label class="lb">Condição de pagamento</label><input class="fld" style="width:100%" value="20/40/60"></div>
+      </div>
+      <h3>Itens da proposta</h3>
+      <div class="scroll"><table class="tbl">
+        <thead><tr><th>Código / Produto</th><th class="num">Quantidade</th><th class="num">Valor unitário</th><th class="num">Total</th></tr></thead>
+        <tbody>
+          <tr><td>295/80R22.5</td><td class="num"><input class="fld" style="width:80px;text-align:right" value="8"></td><td class="num">R$ 1.240,00</td><td class="num">R$ 9.920,00</td></tr>
+          <tr><td>11R22.5</td><td class="num"><input class="fld" style="width:80px;text-align:right" value="7"></td><td class="num">R$ 1.240,00</td><td class="num">R$ 8.680,00</td></tr>
+        </tbody></table></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;justify-content:flex-end">
+        <button class="btn outline" type="button">Cancelar edição</button>
+        <button class="btn primary" type="button">Salvar alterações</button>
+      </div>
+    </div>
+    <div class="q">Menu lateral: durante a edição o item "Nova Proposta" fica marcado e o título do formulário vira "PROPOSTA · EDITANDO". Ao salvar, volta para Minhas Propostas com o aviso "Proposta 000126 atualizada".</div>
+  </section>
+
+  <section class="panel" id="p-c">
+    <p class="mock-tag">Depois de Confirmar, a proposta vira pedido e sai de Minhas Propostas.</p>
+    <div class="card">
+      <h2>Status do Pedido · pedido 000124</h2>
+      <div class="note">Esta proposta foi confirmada e virou pedido. Pedidos não podem ser editados pelo representante.</div>
+      <p style="margin:12px 0 0">Sem botão Editar no detalhe. Se algo precisar mudar, o escritório ajusta pelo painel.</p>
+    </div>
+    <div class="q"><b>Trava no banco:</b> a regra que já existe só deixa o representante alterar a própria entrega enquanto está em Pré-venda. Depois de Entrada, mesmo burlando a tela, o banco recusa.</div>
+  </section>
+</div>
+<script>
+document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){
+  document.querySelectorAll('.tab').forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false')});
+  document.querySelectorAll('.panel').forEach(function(p){p.classList.toggle('on',p.id==='p-'+t.dataset.p)});
+})});
+</script>
