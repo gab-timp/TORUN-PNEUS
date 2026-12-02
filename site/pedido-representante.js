@@ -2190,6 +2190,7 @@ function resetFormularioRep() {
   document.getElementById("repClienteGrid").style.display = "none";
   document.getElementById("repItensBox").style.display = "none";
   document.getElementById("repItens").innerHTML = "";
+  document.getElementById("repTotalGeral").textContent = formatMoney(0);
   document.getElementById("repAvisoEstoque").style.display = "none";
   document.getElementById("repClienteErro").style.display = "none";
   document.getElementById("repNumeroPedido").textContent = "a gerar";
