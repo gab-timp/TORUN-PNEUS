@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editar acesso sóbrio</title>
+<style>
+/* Layout: um único painel com abas sublinhadas; dentro, linhas de configuração (título e explicação à esquerda, controle à direita) separadas por filete. Sem etiquetas coloridas, barras ou resumo lateral */
+:root{--ink:#1A1A1A;--soft:#6B6B6B;--paper:#F5F5F3;--surface:#fff;--line:#E4E2DC;--line-strong:#C9C6BC;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint:#FFF6EE;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.45;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.wrap{max-width:900px;margin:0 auto}
+.exemplo{font-size:12px;color:var(--soft);margin-bottom:16px}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:2px solid var(--orange);outline-offset:2px}
+.soft{color:var(--soft)}
+.cam{font-size:12px;color:var(--soft);margin-bottom:10px}
+.cam button{background:none;border:0;padding:0;color:var(--orange-deep);text-decoration:underline}
+
+.cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em;padding-left:12px;border-left:4px solid var(--orange)}
+.cab .soft{padding-left:16px}
+.cab .soft{margin-top:2px}
+.btn{border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);border-radius:7px;padding:7px 14px;font-weight:600;font-size:13px}
+.btn.pri{background:var(--orange);color:#fff;border-color:var(--orange)}
+.btn.pri:hover:not(:disabled){background:var(--orange-deep);border-color:var(--orange-deep)}
+.btn:hover:not(:disabled):not(.pri){border-color:var(--orange);color:var(--orange-deep)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.acoes{display:flex;gap:8px}
+
+.abas{display:flex;gap:26px;border-bottom:1px solid var(--line-strong);overflow-x:auto}
+.abas button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 0;font-weight:600;color:var(--soft);white-space:nowrap}
+.abas button:hover{color:var(--orange-deep)}
+.abas button[aria-selected="true"]{color:var(--orange-deep);border-bottom-color:var(--orange);border-bottom-width:3px}
+
+.painel{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
+.linha{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;padding:20px 24px;border-top:1px solid var(--line)}
+.linha:first-child{border-top:0}
+.linha h2{margin:0;font-size:13px;font-weight:700}
+.linha p{margin:3px 0 0;color:var(--soft);font-size:12px}
+input[type=text]{font:inherit;padding:8px 10px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink);width:100%;max-width:340px}
+select{font:inherit;padding:8px 10px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink);min-width:220px}
+
+.sw{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+.sw input{position:absolute;opacity:0}
+.sw .tr{width:36px;height:20px;border-radius:99px;background:var(--line-strong);position:relative;transition:background .15s;flex:0 0 auto}
+.sw .tr::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked+.tr{background:var(--orange)}.sw input:checked+.tr::after{left:18px}
+.sw input:focus-visible+.tr{outline:2px solid var(--orange);outline-offset:2px}
+
+.opcoes{display:grid;gap:10px}
+.opcoes label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.opcoes input{margin:2px 0 0;accent-color:var(--orange)}
+.opcoes label:has(input:checked) b{color:var(--orange-deep)}
+.opcoes b{font-weight:600;display:block}.opcoes span{color:var(--soft);font-size:12px}
+
+.tela-topo{display:flex;gap:14px;align-items:baseline;margin-bottom:12px;font-size:12px;color:var(--soft)}
+.tela-topo span{background:var(--orange-pale);color:var(--orange-deep);font-weight:700;border-radius:99px;padding:2px 10px}
+.tela-topo button{background:none;border:0;padding:0;color:var(--orange-deep);font-weight:600;text-decoration:underline;font-size:12px}
+.grupo{margin-bottom:16px}.grupo:last-child{margin-bottom:0}
+.grupo h3{margin:0 0 6px;padding-left:8px;border-left:3px solid var(--orange);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 20px}
+.cols label{display:flex;gap:8px;align-items:center;padding:4px 0;cursor:pointer}
+.cols input{margin:0;accent-color:var(--orange)}
+.cols label:has(input:checked){font-weight:600}
+.desl{opacity:.4;pointer-events:none}
+.nota{color:var(--soft);font-size:12px;margin-top:10px}
+
+.rodape{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:14px;min-height:34px}
+.rodape .soft{font-size:12px}
+#status:not(:empty){color:var(--orange-deep);font-weight:600;background:var(--tint);border:1px solid var(--orange-pale);border-radius:8px;padding:7px 12px}
+[hidden]{display:none!important}
+@media (max-width:760px){.linha{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="exemplo">Versão em modo claro, com mais laranja. Nomes de exemplo. Dá para clicar nas abas e mexer nas opções.</div>
+  <div class="cam"><button type="button">Usuários e acessos</button> / Marina Souza</div>
+
+  <div class="cab">
+    <div><h1>Marina Souza</h1><div class="soft">marina.souza@timptrade.com.br</div></div>
+    <div class="acoes"><button class="btn" type="button" id="descartar">Descartar</button><button class="btn pri" type="button" id="salvar" disabled>Salvar acesso</button></div>
+  </div>
+
+  <div class="abas" role="tablist" id="abas"></div>
+  <div class="painel" id="painel" role="tabpanel"></div>
+  <div class="rodape"><span class="soft" id="status"></span></div>
+</div>
+
+<script>
+const GAVETAS = [
+  ["Estoque", ["Dashboard","Estoque","Estoque Previsto","Movimentações","Produtos","Catálogo"]],
+  ["Comercial", ["Clientes","Fretes","Coleta","Entregas"]],
+  ["Financeiro", ["Faturamento","Limite de Crédito","Contas a Receber","Comissões","Histórico de Crédito","Fluxo de Caixa"]],
+  ["Gestão", ["Relatórios","Histórico"]]
+];
+const TODAS = GAVETAS.flatMap(g => g[1]);
+const SV = ["Dashboard","Estoque","Estoque Previsto","Produtos","Catálogo","Clientes","Reserva","Propostas","Armazenagem","Relatórios"];
+const CRM = ["Hoje","Clientes","Fornecedores","Ligações","Ligações e desempenho","Dashboard","Faturamento","Relatório de comissão","Metas e comissões"];
+const PAPEL_CRM = [["none","Sem acesso","Não vê o CRM."],["executivo","Executivo","Só a própria carteira."],["financeiro","Financeiro","Lê todas as carteiras."],["gestao","Gestão / Direção","Lê tudo e redistribui."]];
+const ABAS = [["geral","Geral"],["torun","Torun (Varejo)"],["sv","Sem Venda"],["crm","Atacado e Encomenda"],["avancado","Avançado"]];
+const original = { nome:"Marina Souza", torun:true, papel:"editor", telasTorun:["Dashboard","Estoque","Estoque Previsto","Clientes","Entregas"], sv:true, telasSv:SV.slice(), crm:"executivo", sist:["atacado","encomenda"], telasCrm:["Hoje","Clientes","Fornecedores"], gerencia:false, backup:false, portal:false };
+let f = JSON.parse(JSON.stringify(original)), aba = "geral";
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const txt = (l, n) => l.length === n ? "todas as telas" : l.length + " de " + n + " telas";
+const nomePapel = k => PAPEL_CRM.find(p => p[0] === k)[1];
+
+const sw = (campo, rot) => `<label class="sw"><input type="checkbox" data-sw="${campo}" ${f[campo] ? "checked" : ""}><span class="tr"></span>${rot}</label>`;
+const linha = (t, d, c) => `<div class="linha"><div><h2>${t}</h2>${d ? `<p>${d}</p>` : ""}</div><div>${c}</div></div>`;
+const caixas = (chave, itens, marcadas) => `<div class="cols">${itens.map(i => `<label><input type="checkbox" data-tela="${chave}" value="${esc(i)}" ${marcadas.includes(i) ? "checked" : ""}>${esc(i)}</label>`).join("")}</div>`;
+const topoTelas = (chave, lista, n, extra) => `<div class="tela-topo"><span>${txt(lista, n)}</span><button type="button" data-todas="${chave}">Marcar todas</button>${extra || ""}</div>`;
+
+const VIEWS = {
+  geral: () =>
+    linha("Nome", "Como aparece no sistema.", `<input type="text" id="nome" value="${esc(f.nome)}" autocomplete="off">`) +
+    linha("Senha", "Ninguém vê a senha atual. Gere uma provisória se a Marina esqueceu; vale na hora, sem salvar.", `<button class="btn" type="button">Redefinir senha</button>`),
+  torun: () =>
+    linha("Acesso ao Torun", "Desligado, o Varejo some do sistema dela.", sw("torun", f.torun ? "Ligado" : "Desligado")) +
+    `<div class="${f.torun ? "" : "desl"}">` +
+    linha("Papel", "Vale para todos os sistemas dela.", `<select data-sel="papel"><option value="editor" ${f.papel==="editor"?"selected":""}>Editor</option><option value="leitura" ${f.papel==="leitura"?"selected":""}>Somente leitura</option></select>`) +
+    linha("Telas liberadas", "Organizadas como no menu.", topoTelas("torun", f.telasTorun, TODAS.length, `<button type="button" data-fin="1">Só Financeiro</button><button type="button" data-dash="1">Só Dashboard</button>`) + GAVETAS.map(([g, it]) => `<div class="grupo"><h3>${g}</h3>${caixas("torun", it, f.telasTorun)}</div>`).join("")) +
+    `</div>`,
+  sv: () =>
+    linha("Acesso ao Sem Venda", "Estoque previsto, catálogo, reservas e armazenagem.", sw("sv", f.sv ? "Ligado" : "Desligado")) +
+    `<div class="${f.sv ? "" : "desl"}">` + linha("Telas liberadas", "", topoTelas("sv", f.telasSv, SV.length) + caixas("sv", SV, f.telasSv)) + `</div>`,
+  crm: () => {
+    const exe = f.crm === "executivo";
+    return linha("Papel no CRM", "Define o que a pessoa enxerga nas carteiras de clientes.", `<div class="opcoes">${PAPEL_CRM.map(([k,n,d]) => `<label><input type="radio" name="crm" data-crm="${k}" ${f.crm===k?"checked":""}><div><b>${n}</b><span>${d}</span></div></label>`).join("")}</div>`) +
+      (exe ? linha("Sistemas do executivo", "Marque um ou os dois.", `<div class="opcoes">${[["atacado","Atacado","Kanban, Hoje e carteira própria."],["encomenda","Encomenda","Hoje e carteira própria."]].map(([k,n,d]) => `<label><input type="checkbox" data-sist="${k}" ${f.sist.includes(k)?"checked":""}><div><b>${n}</b><span>${d}</span></div></label>`).join("")}</div>`) : "") +
+      (f.crm !== "none" ? linha("Telas liberadas", "Só escondem telas que o papel já permitiria.", topoTelas("crm", f.telasCrm, CRM.length) + caixas("crm", CRM, f.telasCrm)) : "");
+  },
+  avancado: () =>
+    linha("Autorização de Gerência", "Pode tirar pedidos da etapa Autorização de Gerência.", sw("gerencia", f.gerencia ? "Ligado" : "Desligado")) +
+    linha("Exportar backup", "Pode baixar o backup (JSON).", sw("backup", f.backup ? "Ligado" : "Desligado")) +
+    linha("Portal do representante", "Abre o portal de pedidos com o mesmo login.", sw("portal", f.portal ? "Ligado" : "Desligado")) +
+    linha("Administrador", "Acessa a Administração e vê tudo. Pede confirmação ao salvar.", `<span class="soft">Desligado</span>`)
+};
+
+function diferencas(){
+  const o = original, j = JSON.stringify, d = [];
+  if (f.nome.trim() !== o.nome) d.push("nome");
+  if (f.torun !== o.torun) d.push("acesso ao Torun");
+  if (f.papel !== o.papel) d.push("papel no Torun");
+  if (j(f.telasTorun) !== j(o.telasTorun)) d.push("telas do Torun");
+  if (f.sv !== o.sv) d.push("acesso ao Sem Venda");
+  if (j(f.telasSv) !== j(o.telasSv)) d.push("telas do Sem Venda");
+  if (f.crm !== o.crm || j(f.sist) !== j(o.sist)) d.push("papel no CRM");
+  if (j(f.telasCrm) !== j(o.telasCrm)) d.push("telas do CRM");
+  ["gerencia","backup","portal"].forEach(k => { if (f[k] !== o[k]) d.push({gerencia:"Autorização de Gerência",backup:"exportar backup",portal:"portal do representante"}[k]); });
+  return d;
+}
+function rodape(){
+  const d = diferencas();
+  $("#salvar").disabled = !d.length;
+  $("#status").textContent = d.length ? `${d.length} ${d.length === 1 ? "alteração não salva" : "alterações não salvas"}: ${d.join(", ")}.` : "";
+}
+function abas(){ $("#abas").innerHTML = ABAS.map(([k,n]) => `<button type="button" role="tab" data-aba="${k}" aria-selected="${aba===k}">${n}</button>`).join(""); }
+function desenha(){ const y = scrollY; abas(); $("#painel").innerHTML = VIEWS[aba](); rodape(); scrollTo(0, y); }
+
+document.addEventListener("click", e => {
+  if (e.target.id === "descartar") { f = JSON.parse(JSON.stringify(original)); desenha(); return; }
+  const t = e.target.closest("[data-aba],[data-todas],[data-fin],[data-dash]");
+  if (!t) return;
+  if (t.dataset.aba) aba = t.dataset.aba;
+  if (t.dataset.todas) f[{torun:"telasTorun",sv:"telasSv",crm:"telasCrm"}[t.dataset.todas]] = {torun:TODAS,sv:SV,crm:CRM}[t.dataset.todas].slice();
+  if (t.dataset.fin) f.telasTorun = GAVETAS[2][1].slice();
+  if (t.dataset.dash) f.telasTorun = ["Dashboard"];
+  desenha();
+});
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.sw) { f[t.dataset.sw] = t.checked; desenha(); return; }
+  if (t.dataset.sel) { f[t.dataset.sel] = t.value; desenha(); return; }
+  if (t.dataset.crm) { f.crm = t.dataset.crm; desenha(); return; }
+  if (t.dataset.sist) { const m = f.sist.includes(t.dataset.sist) ? f.sist.filter(s => s !== t.dataset.sist) : [...f.sist, t.dataset.sist]; if (m.length) f.sist = ["atacado","encomenda"].filter(s => m.includes(s)); desenha(); return; }
+  if (t.dataset.tela) {
+    const [campo, tudo] = { torun:["telasTorun",TODAS], sv:["telasSv",SV], crm:["telasCrm",CRM] }[t.dataset.tela];
+    const novo = tudo.filter(i => i === t.value ? t.checked : f[campo].includes(i));
+    if (!novo.length) { t.checked = true; return; }
+    f[campo] = novo; desenha();
+  }
+});
+document.addEventListener("input", e => { if (e.target.id === "nome") { f.nome = e.target.value; rodape(); } });
+desenha();
+</script>
+</body>
+</html>

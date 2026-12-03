@@ -60,7 +60,7 @@ const USR_PERFIS = [
 ];
 
 const usrState = { lista: [], pendentes: [], aviso: "", carregou: false, carregando: false };
-const usrUi = { acessoId: null, form: null, original: null, avancadoAberto: false, novoModo: "criar", novoPendente: null, novoPerfil: "exec-atacado", novoSalvando: false, salvando: false, senhaSalvando: false };
+const usrUi = { acessoId: null, form: null, original: null, avancadoAberto: false, aba: "geral", novoModo: "criar", novoPendente: null, novoPerfil: "exec-atacado", novoSalvando: false, salvando: false, senhaSalvando: false };
 
 /* ---------------- leitura de um acesso ---------------- */
 
@@ -133,14 +133,9 @@ function usrBlocoTelas(f, colunas, campo) {
   if (!colunas.has(campo)) return "";
   const { defs, nome } = USR_TELAS_EXTRA[campo];
   const marcadas = f[campo] === null ? defs.map(d => d.key) : f[campo];
-  return `<div class="usr-bloco-telas">
-    <div class="usr-atalhos"><span class="usr-rot">Telas liberadas no ${nome}</span>
-      <button type="button" class="btn small outline" data-usrtelasextra="${campo}">Todas</button></div>
-    <div class="usr-telas">
-      ${defs.map(d => `<label class="usr-tela ${marcadas.includes(d.key) ? "on" : ""}"><input type="checkbox" data-usrtelaextra="${campo}" data-usrtelakey="${d.key}" ${marcadas.includes(d.key) ? "checked" : ""}>${escapeHtml(d.label)}</label>`).join("")}
-    </div>
-    ${campo === "telas_crm" ? '<div class="muted usr-sub usr-sub-cima">As caixinhas só escondem telas. O papel acima continua decidindo o que a pessoa pode ver (ex.: o executivo só vê a própria carteira).</div>' : ""}
-  </div>`;
+  const topo = `<div class="usr-tela-topo"><span class="usr-conta">${usrTextoTelasExtra(campo, f[campo])}</span><button type="button" data-usrtelasextra="${campo}">Marcar todas</button></div>`;
+  const caixas = `<div class="usr-cols">${defs.map(d => `<label class="${marcadas.includes(d.key) ? "on" : ""}"><input type="checkbox" data-usrtelaextra="${campo}" data-usrtelakey="${d.key}" ${marcadas.includes(d.key) ? "checked" : ""}>${escapeHtml(d.label)}</label>`).join("")}</div>`;
+  return usrCfg("Telas liberadas", campo === "telas_crm" ? "Só escondem telas que o papel já permitiria (o executivo, por exemplo, só vê a própria carteira)." : "Marque só as que essa pessoa precisa.", topo + caixas);
 }
 
 function usrTextoTelasExtra(campo, lista) {
@@ -154,17 +149,9 @@ function usrCartaoTiposPneu(f, colunas) {
   const aviso = marcados.length === 0 ? "Nenhum tipo marcado: a pessoa entra no portal e não vê nenhum pneu. Marque pelo menos um tipo ou use “Todos”."
     : marcados.length === USR_TIPOS_PNEU.length ? "Todos os tipos liberados (sem restrição)."
     : `${marcados.length} de ${USR_TIPOS_PNEU.length} tipos liberados. Os outros não aparecem em lugar nenhum do portal.`;
-  return `<div class="card">
-    <div class="usr-topo-card">
-      <div><h2>Tipos de pneu no portal</h2><div class="muted usr-sub">Só os tipos marcados aparecem no catálogo, na busca de medida e no pedido deste representante. Pedidos já feitos continuam aparecendo.</div></div>
-      <div class="usr-atalhos"><button type="button" class="btn small outline" data-usrtipos="todos">Todos</button>
-        <button type="button" class="btn small outline" data-usrtipos="nenhum">Nenhum</button></div>
-    </div>
-    <div class="usr-telas">
-      ${USR_TIPOS_PNEU.map(t => `<label class="usr-tela ${marcados.includes(t.k) ? "on" : ""}" title="${escapeAttr(t.d)}"><input type="checkbox" data-usrtipo="${t.k}" ${marcados.includes(t.k) ? "checked" : ""}>${escapeHtml(t.n)}</label>`).join("")}
-    </div>
-    <div class="muted usr-sub usr-sub-cima">${escapeHtml(aviso)}</div>
-  </div>`;
+  return usrCfg("Tipos de pneu no portal", "Só os tipos marcados aparecem no catálogo, na busca de medida e no pedido deste representante. Pedidos já feitos continuam aparecendo.",
+    `<div class="usr-tela-topo"><span class="usr-conta">${escapeHtml(aviso)}</span><button type="button" data-usrtipos="todos">Todos</button><button type="button" data-usrtipos="nenhum">Nenhum</button></div>
+    <div class="usr-cols usr-cols-2">${USR_TIPOS_PNEU.map(t => `<label class="${marcados.includes(t.k) ? "on" : ""}" title="${escapeAttr(t.d)}"><input type="checkbox" data-usrtipo="${t.k}" ${marcados.includes(t.k) ? "checked" : ""}>${escapeHtml(t.n)}</label>`).join("")}</div>`);
 }
 
 function usrSelo(classe, texto) {
@@ -669,6 +656,7 @@ function usrAbrirAcesso(userId) {
   usrUi.tiposEscolhido = false; // o administrador ainda não mexeu nas categorias desta pessoa
   usrUi.form = { nome: row.nome || "", ...usrValoresDe(row) };
   usrUi.original = JSON.parse(JSON.stringify(usrUi.form));
+  usrUi.aba = "geral";
   usrUi.avancadoAberto = !!(row.is_admin || row.pode_autorizar_gerencia || row.pode_exportar_backup || row.pode_acessar_portal_representante);
   setView("usuario-acesso");
   document.querySelectorAll('.nav-item[data-view="administracao"]').forEach(b => b.classList.toggle("active", b.dataset.admsec === "usu" || b.dataset.admsec === undefined));
@@ -703,22 +691,110 @@ function usrSwitch(campo, rotulo, desc, desabilitado, nota) {
     <input class="usr-sw" type="checkbox" role="switch" data-usrsw="${campo}" aria-label="${escapeAttr(rotulo)}" ${on ? "checked" : ""} ${desabilitado ? "disabled" : ""}></div>`;
 }
 
-function usrLateralHtml() {
-  const f = usrUi.form;
+// "Acesso de uma pessoa": abas e linhas de configuração (título e explicação à esquerda, controle à direita)
+const USR_ABAS = [["geral", "Geral"], ["torun", "Torun (Varejo)"], ["sv", "Sem Venda"], ["crm", "Atacado e Encomenda"], ["avancado", "Avançado"]];
+// as mesmas gavetas do menu do Torun, para as telas aparecerem agrupadas como a pessoa vai ver
+const USR_GAVETAS_TORUN = [
+  ["Estoque", ["dashboard", "estoque", "previsto", "movimentacoes", "produtos", "catalogo"]],
+  ["Comercial", ["clientes", "fretes", "coleta", "entregas"]],
+  ["Financeiro", ["faturamento", "limitecredito", "contasreceber", "comissoes", "historicocredito", "fluxocaixa"]],
+  ["Gestão", ["relatorios", "historico"]]
+];
+
+function usrCfg(titulo, desc, conteudo, classe) {
+  return `<div class="usr-cfg ${classe || ""}"><div><h2>${titulo}</h2>${desc ? `<p>${desc}</p>` : ""}</div><div class="usr-cfg-ctl">${conteudo}</div></div>`;
+}
+
+// chave liga/desliga com o estado escrito ao lado
+function usrChave(campo, desabilitado, nota) {
+  const on = !!usrUi.form[campo];
+  return `<label class="usr-chave"><input class="usr-sw" type="checkbox" role="switch" data-usrsw="${campo}" ${on ? "checked" : ""} ${desabilitado ? "disabled" : ""}><span>${on ? "Ligado" : "Desligado"}</span></label>${nota ? ` <span class="muted usr-sub">${nota}</span>` : ""}`;
+}
+
+function usrAbaGeral(f, row) {
+  return usrCfg("Nome", "Como aparece no sistema.", `<input type="text" id="usrAcNome" maxlength="80" value="${escapeAttr(f.nome)}" autocomplete="off">`) +
+    usrCfg("Senha", `Ninguém consegue ver a senha atual. Se ${escapeHtml((row.nome || "").trim().split(" ")[0] || "a pessoa")} esqueceu, gere uma provisória nova. Vale na hora, sem precisar de “Salvar acesso”.`,
+      `<button type="button" class="btn small outline" data-usrsenha="1">Redefinir senha</button>`);
+}
+
+function usrAbaTorun(f, colunas) {
+  const marcadas = f.visible_views === null ? ADMIN_VIEW_DEFS.map(v => v.key) : f.visible_views;
+  const porChave = new Map(ADMIN_VIEW_DEFS.map(v => [v.key, v]));
+  const usadas = new Set();
+  const grupos = USR_GAVETAS_TORUN.map(([nome, chaves]) => [nome, chaves.filter(k => porChave.has(k))]);
+  grupos.forEach(([, ch]) => ch.forEach(k => usadas.add(k)));
+  const outras = ADMIN_VIEW_DEFS.map(v => v.key).filter(k => !usadas.has(k));
+  if (outras.length) grupos.push(["Outras", outras]);
+  const caixa = (k) => `<label class="${marcadas.includes(k) ? "on" : ""}"><input type="checkbox" data-usrtela="${k}" ${marcadas.includes(k) ? "checked" : ""}>${escapeHtml(porChave.get(k).label)}</label>`;
+  const telas = `<div class="usr-tela-topo"><span class="usr-conta">${usrTextoTelas(f.visible_views)}</span>
+      <button type="button" data-usrtelas="todas">Marcar todas</button><button type="button" data-usrtelas="dashboard">Só o Dashboard</button><button type="button" data-usrtelas="financeiro">Só o Financeiro</button></div>
+    ${grupos.map(([nome, ch]) => `<div class="usr-grupo"><h3>${nome}</h3><div class="usr-cols">${ch.map(caixa).join("")}</div></div>`).join("")}`;
+  return (colunas.has("pode_acessar_varejo")
+      ? usrCfg("Acesso ao Torun (Varejo)", f.pode_acessar_varejo ? "Ligado: a pessoa vê o Torun pelas telas marcadas abaixo." : "Desligado: o Varejo some da escolha de sistema e as telas ficam bloqueadas. A pessoa abre direto os outros sistemas dela.", usrChave("pode_acessar_varejo", false, ""))
+      : "") +
+    `<div class="${f.pode_acessar_varejo ? "" : "usr-desl"}">` +
+    usrCfg("Papel", "Editor ou somente leitura. Vale para todos os sistemas dela.",
+      `<div class="usr-seg" role="group" aria-label="Papel: Editor ou Somente leitura">${Object.entries(USR_PAPEL_VAREJO).map(([id, rot]) => `<button type="button" data-usrrole="${id}" class="${f.role === id ? "on" : ""}">${rot}</button>`).join("")}</div>`) +
+    usrCfg("Telas liberadas", "Organizadas como no menu. Marque só as que essa pessoa precisa.", telas) +
+    `</div>`;
+}
+
+function usrAbaSemVenda(f, row, colunas) {
+  return usrCfg("Acesso ao Sem Venda", "Estoque previsto, catálogo, reservas e armazenagem dos pneus comprados a mais.", usrChave("pode_acessar_sem_venda", false, row.is_admin ? "(administrador sempre acessa)" : "")) +
+    (f.pode_acessar_sem_venda && !row.is_admin ? usrBlocoTelas(f, colunas, "telas_sem_venda") : "");
+}
+
+function usrAbaCrm(f, row, colunas, crmExiste, chaveCrm, papelCrm) {
+  if (!crmExiste) return `<div class="usr-cfg"><div class="note">O CRM ainda não foi liberado no banco (rode sql/crm_nucleo.sql no Supabase).</div></div>`;
+  let html = usrCfg("Papel no CRM", "Define o que a pessoa enxerga nas carteiras de clientes.", `<div class="usr-perfis usr-perfis-4">
+      ${papelCrm("none", "Sem acesso", "Não vê o CRM.")}
+      ${papelCrm("executivo", "Executivo", "Só a própria carteira.")}
+      ${papelCrm("financeiro", "Financeiro", "Lê todas as carteiras.")}
+      ${papelCrm("gestao", "Gestão / Direção", "Lê tudo e redistribui.")}
+      ${colunas.has("crm_representante") ? papelCrm("representante", "Representante", "Só o painel dele: faturamento e comissão.") : ""}
+    </div>`);
+  if (chaveCrm === "representante") {
+    html += usrCfg("Qual representante?", "Entra só no painel do representante dele: não vê o Torun, o Sem Venda nem as carteiras do CRM. Cadastre o representante antes, em Clientes (tipo Representante).",
+      `<div class="field"><label for="usrAcRep">Representante cadastrado no CRM</label>
+        <select id="usrAcRep" data-usrreprep="1"><option value="">Escolha…</option>${(usrState.representantes || []).map(n => `<option value="${escapeAttr(n)}" ${n === f.crm_representante ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}${f.crm_representante && !(usrState.representantes || []).includes(f.crm_representante) ? `<option value="${escapeAttr(f.crm_representante)}" selected>${escapeHtml(f.crm_representante)}</option>` : ""}</select></div>
+        <div class="usr-perfis usr-espaco" role="group" aria-label="Sistema do representante">
+        ${Object.entries(USR_SISTEMA).map(([id, rot]) => `<button type="button" class="usr-perfil ${f.crm_sistemas.includes(id) ? "on" : ""}" role="radio" aria-checked="${f.crm_sistemas.includes(id)}" data-usrcrmsis="${id}"><b>${f.crm_sistemas.includes(id) ? "✓ " : ""}${rot}</b><span>Painel do representante no ${rot}.</span></button>`).join("")}</div>`);
+  }
+  if (f.crm_papel === "executivo") {
+    html += usrCfg("Sistemas do executivo", f.crm_sistemas.length === 2 ? "Vê só as próprias carteiras do Atacado e da Encomenda e troca entre os dois sistemas." : f.crm_sistemas.length === 1 ? "Vê só a própria carteira " + (f.crm_sistemas[0] === "atacado" ? "do Atacado." : "da Encomenda.") : "Marque pelo menos um sistema.",
+      `<div class="usr-perfis" role="group" aria-label="Sistemas do executivo">
+        ${Object.entries(USR_SISTEMA).map(([id, rot]) => `<button type="button" class="usr-perfil ${f.crm_sistemas.includes(id) ? "on" : ""}" role="checkbox" aria-checked="${f.crm_sistemas.includes(id)}" data-usrcrmsis="${id}"><b>${f.crm_sistemas.includes(id) ? "✓ " : ""}${rot}</b><span>${id === "atacado" ? "Kanban, Hoje e carteira própria do Atacado." : "Hoje e carteira própria da Encomenda."}</span></button>`).join("")}
+      </div>`);
+  }
+  if (f.crm_papel === "gestao" || (!f.crm_papel && row.is_admin)) {
+    html += colunas.has("crm_tem_carteira")
+      ? usrCfg("Carteira própria", f.crm_tem_carteira ? "Aparece como responsável ao adicionar cliente, abre em Hoje e registra ligações nos clientes dela." : "Desligado: só lê as carteiras e redistribui. Não tem clientes próprios.",
+          `<button type="button" class="usr-perfil ${f.crm_tem_carteira ? "on" : ""}" role="switch" aria-checked="${f.crm_tem_carteira}" data-usrcrmcart="1"><b>${f.crm_tem_carteira ? "✓ " : ""}Também tem carteira própria</b></button>`)
+      : usrCfg("Carteira própria", "", '<div class="muted usr-sub">Para dar carteira própria à gestão, rode sql/crm_gestao_carteira_propria.sql no Supabase.</div>');
+  }
+  if (!f.crm_papel && row.is_admin) html += `<div class="usr-cfg"><div class="muted usr-sub">Administrador sem papel marcado conta como Gestão no CRM.</div></div>`;
+  if (f.crm_papel && !row.is_admin) html += usrBlocoTelas(f, colunas, "telas_crm");
+  return html;
+}
+
+function usrAbaAvancado(f, row, colunas, eu) {
+  return usrCfg("Administrador", "Acessa a Administração e vê tudo, inclusive os acessos de todos os usuários.", usrChave("is_admin", !!eu, eu ? "(você não pode mudar o seu próprio acesso de administrador)" : "")) +
+    usrCfg("Autorização de Gerência", "Pode tirar pedidos da etapa Autorização de Gerência.", usrChave("pode_autorizar_gerencia", false, "")) +
+    usrCfg("Exportar backup", "Pode baixar o backup (JSON).", usrChave("pode_exportar_backup", false, "")) +
+    (colunas.has("pode_acessar_portal_representante") ? usrCfg("Portal do representante", "Abre o portal de pedidos com o mesmo login.", usrChave("pode_acessar_portal_representante", false, "")) : "") +
+    (colunas.has("pode_reservar_processos") && (f.role === "representante" || f.pode_acessar_portal_representante)
+      ? usrCfg("Pode reservar processos", "No Estoque Previsto do portal, reserva parte das quantidades dos processos vinculados a ele e gera proposta a partir da reserva.", usrChave("pode_reservar_processos", false, "")) : "") +
+    usrCartaoTiposPneu(f, colunas);
+}
+
+function usrStatusTexto() {
   const dif = usrDiferencas();
-  const primeiro = (f.nome || "").trim().split(" ")[0] || "a pessoa";
-  return `
-    <div class="card usr-previa">${usrResumoHtml(f, primeiro)}</div>
-    <div class="card ${dif.length ? "usr-mudancas" : ""}">
-      <h2>${dif.length ? `${dif.length} ${dif.length === 1 ? "mudança ainda não salva" : "mudanças ainda não salvas"}` : "Nada para salvar"}</h2>
-      ${dif.length ? `<div class="usr-dif">${dif.map(([r, de, para]) => `<div>${escapeHtml(r)}: <span class="muted">${escapeHtml(de)}</span> → <b>${escapeHtml(para)}</b></div>`).join("")}</div>`
-        : '<div class="muted usr-sub">Mexa em qualquer item ao lado; o que mudar aparece aqui.</div>'}
-    </div>`;
+  return dif.length ? `${dif.length} ${dif.length === 1 ? "alteração não salva" : "alterações não salvas"}: ${dif.map(d => d[0]).join(" · ")}` : "";
 }
 
 function usrAtualizarLateral() {
-  const lat = document.getElementById("usrAcLateral");
-  if (lat) lat.innerHTML = usrLateralHtml();
+  const st = document.getElementById("usrAcStatus");
+  if (st) st.textContent = usrStatusTexto();
   const salvar = document.getElementById("usrAcSalvar");
   if (salvar) salvar.disabled = usrDiferencas().length === 0;
 }
@@ -733,108 +809,29 @@ function usrRenderAcesso() {
   const f = usrUi.form;
   const colunas = usrColunas();
   const eu = currentUser && row.user_id === currentUser.id;
-  const marcadas = f.visible_views === null ? ADMIN_VIEW_DEFS.map(v => v.key) : f.visible_views;
   const crmExiste = colunas.has("crm_papel");
   const chaveCrm = f.crm_representante !== null && !f.crm_papel ? "representante" : (f.crm_papel || "none");
   const papelCrm = (id, titulo, desc) =>
     `<button type="button" class="usr-perfil ${chaveCrm === id ? "on" : ""}" data-usrcrm="${id}" aria-pressed="${chaveCrm === id}"><b>${titulo}</b><span>${desc}</span></button>`;
   if (f.crm_representante !== null && !usrState.representantes && !usrState.carregandoRep) usrCarregarRepresentantes();
+  if (!USR_ABAS.some(a => a[0] === usrUi.aba)) usrUi.aba = "geral";
+  const corpo = usrUi.aba === "torun" ? usrAbaTorun(f, colunas)
+    : usrUi.aba === "sv" ? usrAbaSemVenda(f, row, colunas)
+    : usrUi.aba === "crm" ? usrAbaCrm(f, row, colunas, crmExiste, chaveCrm, papelCrm)
+    : usrUi.aba === "avancado" ? usrAbaAvancado(f, row, colunas, eu)
+    : usrAbaGeral(f, row);
   raiz.innerHTML = `
+    <div class="usr-caminho"><button type="button" data-usrvoltar="1">Usuários e acessos</button> / ${escapeHtml(row.nome || "(sem nome)")}</div>
     <div class="page-head">
-      <div>
-        <button type="button" class="sv-link usr-voltar" data-usrvoltar="1">← Usuários e acessos</button>
-        <div class="usr-cabeca"><div class="usr-av usr-av-grande">${escapeHtml(usrIniciais(row.nome, row.email))}</div>
-          <div><h1>${escapeHtml(row.nome || "(sem nome)")}</h1><div class="mono muted usr-sub">${escapeHtml(row.email || "—")}${eu ? " · você" : ""}</div></div></div>
-      </div>
+      <div class="usr-cabeca"><div><h1>${escapeHtml(row.nome || "(sem nome)")}</h1><div class="mono muted usr-sub">${escapeHtml(row.email || "—")}${eu ? " · você" : ""}</div></div></div>
       <div class="page-head-actions">
         <button type="button" class="btn outline" data-usrdescartar="1">Descartar</button>
         <button type="button" class="btn primary" id="usrAcSalvar" data-usrsalvar="1" disabled>Salvar acesso</button>
       </div>
     </div>
-    <div class="usr-grade">
-      <div class="usr-coluna">
-        <div class="card"><div class="card-head"><h2>Dados</h2></div>
-          <div class="usr-dados">
-            <div class="field usr-campo-nome"><label for="usrAcNome">Nome</label><input type="text" id="usrAcNome" maxlength="80" value="${escapeAttr(f.nome)}" autocomplete="off"></div>
-            <div><span class="usr-rot">Senha</span>
-              <div class="usr-senha-bloco">
-                <button type="button" class="btn small outline" data-usrsenha="1">Redefinir senha</button>
-                <span class="muted usr-sub">Ninguém consegue ver a senha atual. Se ${escapeHtml((row.nome || "").trim().split(" ")[0] || "a pessoa")} esqueceu, gere uma provisória nova. Vale na hora, sem precisar de “Salvar acesso”.</span>
-              </div></div>
-          </div>
-        </div>
-
-        <div class="card ${f.pode_acessar_varejo ? "" : "usr-sem-varejo"}">
-          ${colunas.has("pode_acessar_varejo") ? usrSwitch("pode_acessar_varejo", "Acesso ao Torun (Varejo)", f.pode_acessar_varejo ? "Ligado: a pessoa vê o Torun (Varejo) pelas telas marcadas abaixo." : "Desligado: o cartão do Varejo some da escolha de sistema e as telas dele ficam bloqueadas. A pessoa abre direto os outros sistemas dela. O papel abaixo (Editor ou Somente leitura) continua valendo para todos os sistemas dela.", false, "") : ""}
-          <div class="usr-topo-card">
-            <div><h2>Torun (Varejo)</h2><div class="muted usr-sub">O painel de estoque, vendas e financeiro. Marque só as telas que essa pessoa precisa.</div></div>
-            <div class="usr-seg" role="group" aria-label="Papel: Editor ou Somente leitura">
-              ${Object.entries(USR_PAPEL_VAREJO).map(([id, rot]) => `<button type="button" data-usrrole="${id}" class="${f.role === id ? "on" : ""}">${rot}</button>`).join("")}
-            </div>
-          </div>
-          <div class="usr-atalhos"><span class="usr-rot">Telas liberadas</span>
-            <button type="button" class="btn small outline" data-usrtelas="todas">Todas</button>
-            <button type="button" class="btn small outline" data-usrtelas="dashboard">Só o Dashboard</button>
-            <button type="button" class="btn small outline" data-usrtelas="financeiro">Financeiro (6 telas)</button></div>
-          <div class="usr-telas">
-            ${ADMIN_VIEW_DEFS.map(v => `<label class="usr-tela ${marcadas.includes(v.key) ? "on" : ""}"><input type="checkbox" data-usrtela="${v.key}" ${marcadas.includes(v.key) ? "checked" : ""}>${escapeHtml(v.label)}</label>`).join("")}
-          </div>
-        </div>
-
-        ${usrCartaoTiposPneu(f, colunas)}
-
-        ${colunas.has("pode_reservar_processos") && (f.role === "representante" || f.pode_acessar_portal_representante)
-          ? `<div class="card usr-card-unico">${usrSwitch("pode_reservar_processos", "Pode reservar processos", "No Estoque Previsto do portal, reserva parte das quantidades dos processos vinculados a ele e gera proposta a partir da reserva.", false, "")}</div>` : ""}
-
-        <div class="card usr-card-unico">${usrSwitch("pode_acessar_sem_venda", "Sem Venda", "Estoque previsto, catálogo, reservas e armazenagem dos pneus comprados a mais.", false, row.is_admin ? "(administrador sempre acessa)" : "")}
-          ${f.pode_acessar_sem_venda && !row.is_admin ? usrBlocoTelas(f, colunas, "telas_sem_venda") : ""}</div>
-
-        <div class="card">
-          <div class="card-head"><h2>Atacado e Encomenda (CRM)</h2></div>
-          ${crmExiste ? `
-            <div class="muted usr-sub usr-sub-baixo">O papel define o que a pessoa enxerga nas carteiras de clientes.</div>
-            <div class="usr-perfis usr-perfis-4">
-              ${papelCrm("none", "Sem acesso", "Não vê o CRM.")}
-              ${papelCrm("executivo", "Executivo", "Só a própria carteira.")}
-              ${papelCrm("financeiro", "Financeiro", "Lê todas as carteiras.")}
-              ${papelCrm("gestao", "Gestão / Direção", "Lê tudo e redistribui.")}
-              ${colunas.has("crm_representante") ? papelCrm("representante", "Representante", "Só o painel dele: faturamento e comissão.") : ""}
-            </div>
-            ${chaveCrm === "representante" ? `<div class="usr-linha-seg"><span class="usr-rot">Qual representante é essa pessoa?</span>
-              <div class="field"><label for="usrAcRep">Representante cadastrado no CRM</label>
-                <select id="usrAcRep" data-usrreprep="1"><option value="">Escolha…</option>${(usrState.representantes || []).map(n => `<option value="${escapeAttr(n)}" ${n === f.crm_representante ? "selected" : ""}>${escapeHtml(n)}</option>`).join("")}${f.crm_representante && !(usrState.representantes || []).includes(f.crm_representante) ? `<option value="${escapeAttr(f.crm_representante)}" selected>${escapeHtml(f.crm_representante)}</option>` : ""}</select></div>
-              <div class="usr-perfis" role="group" aria-label="Sistema do representante">
-                ${Object.entries(USR_SISTEMA).map(([id, rot]) => `<button type="button" class="usr-perfil ${f.crm_sistemas.includes(id) ? "on" : ""}" role="radio" aria-checked="${f.crm_sistemas.includes(id)}" data-usrcrmsis="${id}"><b>${f.crm_sistemas.includes(id) ? "✓ " : ""}${rot}</b><span>Painel do representante no ${rot}.</span></button>`).join("")}
-              </div>
-              <div class="muted usr-sub usr-sub-cima">Entra só no painel do representante dele: não vê o Torun, o Sem Venda nem as carteiras do CRM. Cadastre o representante antes, em Clientes (tipo Representante).</div></div>` : ""}
-            ${f.crm_papel === "executivo" ? `<div class="usr-linha-seg"><span class="usr-rot">Executivo de quais sistemas? <span class="muted">(marque um ou os dois)</span></span>
-              <div class="usr-perfis" role="group" aria-label="Sistemas do executivo">
-                ${Object.entries(USR_SISTEMA).map(([id, rot]) => `<button type="button" class="usr-perfil ${f.crm_sistemas.includes(id) ? "on" : ""}" role="checkbox" aria-checked="${f.crm_sistemas.includes(id)}" data-usrcrmsis="${id}"><b>${f.crm_sistemas.includes(id) ? "✓ " : ""}${rot}</b><span>${id === "atacado" ? "Kanban, Hoje e carteira própria do Atacado." : "Hoje e carteira própria da Encomenda."}</span></button>`).join("")}
-              </div>
-              <div class="muted usr-sub usr-sub-cima">${f.crm_sistemas.length === 2 ? "Vê só as próprias carteiras do Atacado e da Encomenda e troca entre os dois sistemas." : f.crm_sistemas.length === 1 ? "Vê só a própria carteira " + (f.crm_sistemas[0] === "atacado" ? "do Atacado." : "da Encomenda.") : "Marque pelo menos um sistema."}</div></div>` : ""}
-            ${f.crm_papel && !row.is_admin ? usrBlocoTelas(f, colunas, "telas_crm") : ""}
-            ${f.crm_papel === "gestao" || (!f.crm_papel && row.is_admin) ? (colunas.has("crm_tem_carteira")
-              ? `<div class="usr-linha-seg"><button type="button" class="usr-perfil ${f.crm_tem_carteira ? "on" : ""}" role="switch" aria-checked="${f.crm_tem_carteira}" data-usrcrmcart="1"><b>${f.crm_tem_carteira ? "✓ " : ""}Também tem carteira própria</b><span>${f.crm_tem_carteira ? "Aparece como responsável ao adicionar cliente, abre em Hoje e registra ligações nos clientes dela." : "Desligado: só lê as carteiras e redistribui. Não tem clientes próprios."}</span></button></div>`
-              : '<div class="muted usr-sub usr-sub-cima">Para dar carteira própria à gestão, rode sql/crm_gestao_carteira_propria.sql no Supabase.</div>') : ""}
-            ${!f.crm_papel && row.is_admin ? '<div class="muted usr-sub usr-sub-cima">Administrador sem papel marcado conta como Gestão no CRM.</div>' : ""}`
-          : `<div class="note">O CRM ainda não foi liberado no banco (rode sql/crm_nucleo.sql no Supabase).</div>`}
-        </div>
-
-        <div class="card">
-          <div class="usr-topo-card">
-            <div><h2>Avançado</h2><div class="muted usr-sub">Administrador, Autorização de Gerência, backup e portal do representante.</div></div>
-            <button type="button" class="btn small outline" data-usravancado="1">${usrUi.avancadoAberto ? "Esconder ⌃" : "Mostrar ⌄"}</button>
-          </div>
-          ${usrUi.avancadoAberto ? `<div class="usr-avancado">
-            ${usrSwitch("is_admin", "Administrador", "Acessa Administração e vê tudo.", !!eu, eu ? "(você não pode mudar o seu próprio acesso de administrador)" : "")}
-            ${usrSwitch("pode_autorizar_gerencia", "Autorização de Gerência", "Pode tirar pedidos da etapa Autorização de Gerência.", false, "")}
-            ${usrSwitch("pode_exportar_backup", "Exportar backup", "Pode baixar o backup (JSON).", false, "")}
-            ${colunas.has("pode_acessar_portal_representante") ? usrSwitch("pode_acessar_portal_representante", "Portal do representante", "Abre o portal de pedidos com o mesmo login.", false, "") : ""}
-          </div>` : ""}
-        </div>
-      </div>
-      <div class="usr-coluna" id="usrAcLateral">${usrLateralHtml()}</div>
-    </div>`;
+    <div class="usr-abas" role="tablist">${USR_ABAS.map(([k, n]) => `<button type="button" role="tab" data-usraba="${k}" aria-selected="${usrUi.aba === k}">${n}</button>`).join("")}</div>
+    <div class="usr-painel" role="tabpanel">${corpo}</div>
+    <div class="usr-rodape"><span id="usrAcStatus">${escapeHtml(usrStatusTexto())}</span></div>`;
   usrAtualizarLateral();
 }
 
@@ -932,7 +929,7 @@ async function usrDescartar() {
 /* ---------------- eventos ---------------- */
 
 function usrCliqueAcesso(e) {
-  const t = e.target.closest("[data-usrvoltar],[data-usrdescartar],[data-usrsalvar],[data-usrrole],[data-usrtelas],[data-usrcrm],[data-usrcrmsis],[data-usrcrmcart],[data-usravancado],[data-usrsenha],[data-usrtipos],[data-usrtelasextra]");
+  const t = e.target.closest("[data-usrvoltar],[data-usrdescartar],[data-usrsalvar],[data-usrrole],[data-usrtelas],[data-usrcrm],[data-usrcrmsis],[data-usrcrmcart],[data-usravancado],[data-usrsenha],[data-usrtipos],[data-usrtelasextra],[data-usraba]");
   if (!t || !usrUi.form) { if (t && t.dataset.usrvoltar) setView("administracao"); return; }
   if (t.dataset.usrsenha) { usrAbrirSenha(); return; }
   if (t.dataset.usrvoltar) { usrDescartar(); return; }
@@ -949,9 +946,9 @@ function usrCliqueAcesso(e) {
     f.crm_sistema = f.crm_sistemas[0] || null;
   }
   else if (t.dataset.usrtipos) { usrUi.tiposEscolhido = true; usrUi.form.tipos_pneu_liberados = t.dataset.usrtipos === "todos" ? null : []; }
+  else if (t.dataset.usraba) usrUi.aba = t.dataset.usraba;
   else if (t.dataset.usrtelasextra) usrUi.form[t.dataset.usrtelasextra] = null;
   else if (t.dataset.usrcrmcart) usrUi.form.crm_tem_carteira = !usrUi.form.crm_tem_carteira;
-  else if (t.dataset.usravancado) usrUi.avancadoAberto = !usrUi.avancadoAberto;
   usrRenderAcesso();
 }
 
