@@ -1480,7 +1480,9 @@ const SV_CAMPOS_RES = ["cliente", "unidade", "vendedor", "representante", "forma
 const SV_UNIDADES = { ATACADO: "Atacado", ENCOMENDA: "Encomenda" };
 let svResUnidadeAtual = ""; // filtro da lista: "" = todas
 // as mesmas formas de pagamento do Varejo (check em sv_reservas.forma_pagamento)
-const SV_FORMAS_PAGAMENTO = ["PIX", "CARTÃO", "BOLETO PRÓPRIO", "BOLETO TRADEMASTER"];
+// BOLETO TRADEMASTER saiu das opções (reservas antigas mantêm o valor). Fica gravado "BOLETO PRÓPRIO" (o banco só aceita estes valores), mostrado como "BOLETO".
+const SV_FORMAS_PAGAMENTO = ["PIX", "CARTÃO", "BOLETO PRÓPRIO"];
+const svRotuloForma = f => (f === "BOLETO PRÓPRIO" ? "BOLETO" : f);
 // quem cuida do frete: o valor vai pro banco (check em sv_reservas), o texto aparece na tela
 const SV_TIPOS_TRANSPORTE = { NOSSO: "Frete nosso", CLIENTE: "Frete do cliente" };
 let svPickerAberto = null; // a linha de produto com a lista aberta
@@ -2121,7 +2123,7 @@ function svFormaCelula(r) {
 
 function svOpcoesForma(selecionada) {
   return `<option value="">Selecione…</option>` +
-    SV_FORMAS_PAGAMENTO.map(f => `<option value="${escapeAttr(f)}"${f === selecionada ? " selected" : ""}>${escapeHtml(f)}</option>`).join("");
+    (selecionada && !SV_FORMAS_PAGAMENTO.includes(selecionada) ? [...SV_FORMAS_PAGAMENTO, selecionada] : SV_FORMAS_PAGAMENTO).map(f => `<option value="${escapeAttr(f)}"${f === selecionada ? " selected" : ""}>${escapeHtml(svRotuloForma(f))}</option>`).join("");
 }
 
 // uma linha da divisão do pagamento (forma + valor), como no Varejo
@@ -2588,7 +2590,7 @@ function svAbrirEdicaoReserva(id) {
   opcoes($("svEditResVendedor"), [["", "Selecione…"], ...comAtual(svVendedores.map(v => [v.nome, rotuloVendedor(v.nome)]), o.vendedor, rotuloVendedor)], o.vendedor);
   const reps = nomesSemDuplicados([...(state.representantes || []), ...svRepresentantes.map(r => r.nome)].filter(Boolean), state.representantes || []);
   opcoes($("svEditResRepresentante"), [[SV_SEM_REPRESENTANTE, "Sem representante"], ...comAtual(reps.map(n => [n, rotuloVendedor(n)]), o.representante === SV_SEM_REPRESENTANTE ? "" : o.representante, rotuloVendedor)], o.representante);
-  opcoes($("svEditResForma"), [["", "Selecione…"], ...comAtual(SV_FORMAS_PAGAMENTO.map(f => [f, f]), o.forma)], o.forma);
+  opcoes($("svEditResForma"), [["", "Selecione…"], ...comAtual(SV_FORMAS_PAGAMENTO.map(f => [f, svRotuloForma(f)]), o.forma)], o.forma);
   opcoes($("svEditResTipo"), [["", "Selecione…"], ...Object.entries(SV_TIPOS_TRANSPORTE)], o.tipo);
   opcoes($("svEditResTransp"), [["", "Selecione…"], ...comAtual(svTransportadoras.map(t => [t.nome, t.nome]), o.transp)], o.transp);
   $("svEditResCliente").value = o.cliente;

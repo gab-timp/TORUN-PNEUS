@@ -5900,6 +5900,7 @@ function getVendasFiltradas() {
   }
   if (vendedor) rows = rows.filter(v => vendaTemRepresentante(v, vendedor));
   if (formaPagamento === "DIVIDIDO") rows = rows.filter(v => v.pagamentosDivididos && v.pagamentosDivididos.length > 0);
+  else if (formaPagamento === "BOLETO") rows = rows.filter(v => (v.formaPagamento || "").startsWith("BOLETO")); // inclui BOLETO PRÓPRIO e TRADEMASTER das vendas antigas
   else if (formaPagamento) rows = rows.filter(v => v.formaPagamento === formaPagamento);
   if (de) rows = rows.filter(v => v.data >= de);
   if (ate) rows = rows.filter(v => v.data <= ate);
@@ -9377,6 +9378,16 @@ function acumularPorFormaPagamento(porForma, v) {
   }
 }
 
+// Venda antiga gravada como BOLETO PRÓPRIO / BOLETO TRADEMASTER: essas formas não são mais escolhíveis nas vendas novas,
+// mas ao editar a venda antiga o select ganha a opção dela (sem isso ficava em branco e salvar apagava a forma).
+function garantirOpcaoFormaLegada(sel, forma) {
+  sel.querySelectorAll("option[data-legado]").forEach(o => o.remove());
+  if (!forma || Array.from(sel.options).some(o => o.value === forma)) return;
+  const o = document.createElement("option");
+  o.value = forma; o.textContent = forma; o.dataset.legado = "1";
+  sel.appendChild(o);
+}
+
 function createDivisaoRow(forma, valor) {
   const row = document.createElement("div");
   row.className = "item-row divisao-row";
@@ -9385,14 +9396,13 @@ function createDivisaoRow(forma, valor) {
       <option value="">Selecione...</option>
       <option value="PIX">PIX</option>
       <option value="CARTÃO">CARTÃO</option>
-      <option value="BOLETO PRÓPRIO">BOLETO PRÓPRIO</option>
-      <option value="BOLETO TRADEMASTER">BOLETO TRADEMASTER</option>
+      <option value="BOLETO">BOLETO</option>
       <option value="DINHEIRO">DINHEIRO</option>
     </select>
     <input type="number" class="divisao-valor" min="0" step="0.01" placeholder="Valor (R$)" required>
     <button type="button" class="btn small danger item-remove" title="Remover">✕</button>
   `;
-  if (forma) row.querySelector(".divisao-forma").value = forma;
+  if (forma) { garantirOpcaoFormaLegada(row.querySelector(".divisao-forma"), forma); row.querySelector(".divisao-forma").value = forma; }
   if (valor != null) row.querySelector(".divisao-valor").value = valor;
   row.querySelector(".item-remove").addEventListener("click", () => {
     row.remove();
@@ -9624,6 +9634,7 @@ function startEditVenda(vendaId) {
   document.getElementById("venCliente").value = v.cliente;
   document.getElementById("venQtd").value = v.quantidadePneus;
   document.getElementById("venValor").value = v.valorVenda;
+  garantirOpcaoFormaLegada(document.getElementById("venFormaPagamento"), v.formaPagamento);
   document.getElementById("venFormaPagamento").value = v.formaPagamento || "";
   preencherVendedorSelect(document.getElementById("venVendedor"), v.vendedor || "");
   carregarSubRepresentantes(subsDaVenda(v));

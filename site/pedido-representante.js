@@ -1557,7 +1557,8 @@ function getMinhasVendasFiltradas() {
   if (search) {
     rows = rows.filter(v => [v.cliente, v.numero_nf_venda, v.numero_pedido].join(" ").toLowerCase().includes(search));
   }
-  if (formaPagamento) rows = rows.filter(v => v.forma_pagamento === formaPagamento);
+  if (formaPagamento === "BOLETO") rows = rows.filter(v => (v.forma_pagamento || "").startsWith("BOLETO")); // inclui BOLETO PRÓPRIO e TRADEMASTER das vendas antigas
+  else if (formaPagamento) rows = rows.filter(v => v.forma_pagamento === formaPagamento);
   if (de) rows = rows.filter(v => v.data >= de);
   if (ate) rows = rows.filter(v => v.data <= ate);
   return rows;
