@@ -1910,9 +1910,12 @@ function renderRelatorioStatusListas() {
     const lista = card.querySelector(".report-status-lista");
     const jaTinhaItens = lista.children.length > 0;
     const anterior = jaTinhaItens ? new Set(relatorioStatusSelecionados(card)) : null;
-    lista.innerHTML = PREVISTO_STATUS.map(s => `
+    const sv = !!card.dataset.statusSv; // cartão do Sem Venda: usa as colunas do Sem Venda (com FATURADO) e vem sem o que já chegou
+    const statusDoCard = sv ? SV_PREVISTO_STATUS : PREVISTO_STATUS;
+    const foraDoPadrao = s => sv ? svStatusChegou(s) : PREVISTO_STATUS_FORA_DO_PADRAO.includes(s);
+    lista.innerHTML = statusDoCard.map(s => `
       <label class="dash-filter-item">
-        <input type="checkbox" data-status="${escapeAttr(s)}" ${(jaTinhaItens ? anterior.has(s) : !PREVISTO_STATUS_FORA_DO_PADRAO.includes(s)) ? "checked" : ""}>
+        <input type="checkbox" data-status="${escapeAttr(s)}" ${(jaTinhaItens ? anterior.has(s) : !foraDoPadrao(s)) ? "checked" : ""}>
         ${escapeHtml(statusLegivel(s))}
       </label>
     `).join("");
@@ -1921,8 +1924,8 @@ function renderRelatorioStatusListas() {
 }
 
 // texto do resumo do PDF: "Todos", "Todos, exceto Finalizado" ou a lista dos escolhidos
-function statusResumo(selecionados) {
-  const faltando = PREVISTO_STATUS.filter(s => !selecionados.includes(s));
+function statusResumo(selecionados, todos = PREVISTO_STATUS) {
+  const faltando = todos.filter(s => !selecionados.includes(s));
   if (faltando.length === 0) return "Todos";
   if (selecionados.length === 0) return "Nenhum status selecionado";
   if (faltando.length < selecionados.length) return "Todos, exceto " + faltando.map(statusLegivel).join(", ");
@@ -11681,7 +11684,7 @@ function initRelatorios() {
     const temMarcas = !!card.querySelector(".report-marca-lista");
     const temStatus = !!card.querySelector(".report-status-lista");
     // no cartão com filtro de marca (ou de status), o 2º filtro é a lista escolhida; nos outros, o select (ex: Estado)
-    const filtro2Valor = () => temMarcas ? relatorioMarcasSelecionadas(card) : temStatus ? relatorioStatusSelecionados(card) : (filtro2Input ? filtro2Input.value : null);
+    const filtro2Valor = () => temMarcas ? relatorioMarcasSelecionadas(card) : (temStatus && !statusNoFiltro3) ? relatorioStatusSelecionados(card) : (filtro2Input ? filtro2Input.value : null);
     // "Relatório de Preço" precisa de uma região escolhida pra saber qual preço
     // mostrar -- sem isso o relatório sairia vazio, então barra antes de gerar.
     const validoPraGerar = () => {
@@ -11689,7 +11692,9 @@ function initRelatorios() {
       if (temStatus && relatorioStatusSelecionados(card).length === 0) { toast("Escolha ao menos um status."); return false; }      return true;
     };
     // o 3º filtro é um select na maioria dos cartões; no de crédito é uma caixa de seleção (true/false)
-    const filtro3Valor = () => filtro3Input ? (filtro3Input.type === "checkbox" ? filtro3Input.checked : filtro3Input.value) : null;
+    // cartão do Sem Venda: o filtro de status é a lista de caixas e entra como 3º filtro (o 2º é o armazém)
+    const statusNoFiltro3 = temStatus && !!card.dataset.statusSv;
+    const filtro3Valor = () => statusNoFiltro3 ? relatorioStatusSelecionados(card) : filtro3Input ? (filtro3Input.type === "checkbox" ? filtro3Input.checked : filtro3Input.value) : null;
     const atualizarOpcoes = () => {
       if (reportKey === "faturamento") { populateReportFatVendedor(); populateReportFatEstado(); } // pega vendedor/estado novo, se houve venda desde o init
       if (reportKey === "credito" || reportKey === "inativos") populateReportCreditoInativos();

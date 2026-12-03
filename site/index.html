@@ -1001,18 +1001,11 @@
           </div>
         </div>
 
-        <div class="card report-card" data-report="svPrevisto">
+        <div class="card report-card" data-report="svPrevisto" data-status-sv="1">
           <div class="card-head"><h2>Estoque previsto</h2></div>
           <div class="note">Processos por medida — status, armazém, chegada, quanto já está reservado ou vendido e quanto está livre, com o custo quando informado. O "livre" só vale para o que ainda vem; o que já chegou está no Estoque atual.</div>
           <div class="form-row report-daterange">
-            <div class="field">
-              <label>Mostrar</label>
-              <select class="report-filtro" id="svRelPrevMostrar">
-                <option value="falta">Só o que falta chegar</option>
-                <option value="chegou">Só o que já chegou</option>
-                <option value="tudo">Todos os processos</option>
-              </select>
-            </div>
+            <div class="field">              <label>Status do processo</label>              <div class="dash-filter-wrap report-status-wrap">                <button type="button" class="report-select-btn report-status-btn" aria-haspopup="listbox">Todos os status</button>                <div class="dash-filter-panel report-status-panel" style="display:none;">                  <div class="dash-filter-actions">                    <button type="button" class="report-status-todos">Selecionar todos</button>                    <button type="button" class="report-status-nenhum">Nenhum</button>                  </div>                  <div class="report-status-lista"></div>                </div>              </div>            </div>
             <div class="field">
               <label>Armazém</label>
               <select class="report-filtro2" id="svRelPrevArmazem"><option value="">Todos os armazéns</option></select>

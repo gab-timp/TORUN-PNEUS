@@ -77,15 +77,11 @@ const SV_REPORT_DEFS = {
     title: "Relatório de Estoque previsto (Sem Venda)",
     hasDateRange: true,
     noLogo: true,
-    // filtro = mostrar ("" ou "falta" = só o que falta chegar, "chegou", "tudo"); filtro2 = armazém; de/ate = chegada
-    build(de, ate, filtro, codigos, agrupar, filtro2) {
+    // filtro2 = armazém; filtro3 = lista de status escolhidos (sem lista = só o que falta chegar); de/ate = chegada
+    build(de, ate, filtro, codigos, agrupar, filtro2, filtro3) {
       const calc = svCalcularEstoque();
-      const modo = filtro || "falta";
-      const statusEscolhido = modo.startsWith("st:") ? modo.slice(3) : ""; // "st:PRESENCIADO" = só os processos nesse status
-      let procs = svState.previsoes.slice();
-      if (statusEscolhido) procs = procs.filter(p => p.status === statusEscolhido);
-      else if (modo === "falta") procs = procs.filter(p => !svStatusChegou(p.status));
-      else if (modo === "chegou") procs = procs.filter(p => svStatusChegou(p.status));
+      const statusEscolhidos = Array.isArray(filtro3) ? filtro3 : SV_PREVISTO_STATUS.filter(s => !svStatusChegou(s));
+      let procs = svState.previsoes.filter(p => statusEscolhidos.includes(p.status));
       if (filtro2) procs = procs.filter(p => filtro2 === SV_REL_SEM_ARMAZEM ? !p.armazem : p.armazem === filtro2);
       // com período de chegada escolhido, processo sem data de chegada fica de fora
       if (de || ate) procs = procs.filter(p => p.dataChegada && (!de || p.dataChegada >= de) && (!ate || p.dataChegada <= ate));
@@ -129,7 +125,7 @@ const SV_REPORT_DEFS = {
 
       const custos = procs.map(p => svCustoDoProcesso(p));
       const livreCaminho = rows.reduce((s, r) => s + (r.livre || 0), 0);
-      const modoTxt = statusEscolhido ? `Status: ${statusEscolhido.charAt(0) + statusEscolhido.slice(1).toLowerCase()}` : modo === "chegou" ? "Só o que já chegou" : modo === "tudo" ? "Todos os processos" : "Só o que falta chegar";
+      const modoTxt = "Status: " + statusResumo(statusEscolhidos, SV_PREVISTO_STATUS);
       const summaryLines = [
         { label: "Processos incluídos", value: fmt(procs.length) },
         { label: "Processos sem custo informado", value: fmt(custos.filter(c => !c.temCusto).length) },
@@ -240,23 +236,8 @@ function svRenderRelatorios() {
   svRelPreencherSelect("svRelEstArmazem", "Todos os armazéns", armazens);
   svRelPreencherSelect("svRelEstMarca", "Todas as marcas", marcas);
   svRelPreencherSelect("svRelPrevArmazem", "Todos os armazéns", armazens);
-  // "Mostrar" do Estoque previsto: as 3 opções fixas do HTML + um status específico (valor "st:STATUS")
-  const mostrar = document.getElementById("svRelPrevMostrar");
-  if (mostrar) {
-    const atual = mostrar.value;
-    mostrar.querySelectorAll("optgroup").forEach(g => g.remove());
-    const grupo = document.createElement("optgroup");
-    grupo.label = "Um status específico";
-    SV_PREVISTO_STATUS.forEach(s => {
-      const o = document.createElement("option");
-      o.value = "st:" + s;
-      o.textContent = s.charAt(0) + s.slice(1).toLowerCase();
-      grupo.appendChild(o);
-    });
-    mostrar.appendChild(grupo);
-    if ([...mostrar.options].some(o => o.value === atual)) mostrar.value = atual;
-  }
   svRelPreencherSelect("svRelResVendedor", "Todos os vendedores", vendedores);
   svRelPreencherSelect("svRelResRepresentante", "Todos os representantes", representantes);
   svRelPreencherSelect("svRelResArmazem", "Todos os armazéns", armazens);
+  renderRelatorioStatusListas(); // caixas de status do Estoque previsto (também montam na tela do Varejo)
 }
