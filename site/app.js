@@ -2851,6 +2851,30 @@ function initProdutoEdit() {
     if (e.target.id === "prodEditOverlay") fecharProdutoEditDrawer();
   });
 
+  // Auto-save da tabela de preço: ao sair da célula (change), grava na hora, sem precisar de "Salvar alterações".
+  // Uma gravação por vez (fila), pra duas células seguidas não se atropelarem. Célula inválida é ignorada, como no Salvar.
+  let filaPrecoAuto = Promise.resolve();
+  document.getElementById("prodEditPrecoEditor").addEventListener("change", (e) => {
+    if (!e.target.classList.contains("catalogo-preco-input")) return;
+    const codigoInput = document.getElementById("prodEditCodigo");
+    const codigo = codigoInput.dataset.original;
+    if (!codigo) return;
+    filaPrecoAuto = filaPrecoAuto.then(async () => {
+      const res = await salvarPrecosProduto(document.getElementById("prodEditPrecoEditor"), codigo);
+      if (!res.ok || !res.mexeu) return;
+      await registrarLog("produtos", codigo, "edicao", "Ação automática", `Preços atualizados (salvo automaticamente): ${codigo}`);
+      // produto que acaba de ganhar preço não pode mais trocar de código (FK sem cascade): trava o campo, como ao abrir um produto com preço
+      if (!codigoInput.disabled) {
+        codigoInput.value = codigo;
+        codigoInput.disabled = true;
+        const hint = document.getElementById("prodEditCodigoHint");
+        if (hint) { hint.textContent = "Não dá pra mudar o código de um produto que já tem preço cadastrado no Catálogo (evita quebrar a referência no banco)."; hint.style.display = ""; }
+      }
+      renderCatalogo();
+      toast("Preço salvo automaticamente.");
+    }).catch(err => console.error("Auto-save de preço falhou:", err));
+  });
+
   [1, 2].forEach(slot => {
     document.getElementById(`btnProdEditFoto${slot}`).addEventListener("click", () => {
       document.getElementById(`prodEditFotoInput${slot}`).click();
