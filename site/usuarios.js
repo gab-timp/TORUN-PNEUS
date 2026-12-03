@@ -204,7 +204,7 @@ const ADM_SECOES = {
   cfg: { titulo: "Configurações do site", sub: "Ajustes gerais do sistema." },
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." }
 };
-const admUi = { secao: "usu" };
+const admUi = { secao: "usu", svTab: "vend", seg: "" };
 
 function admAplicarSecao() {
   const sec = ADM_SECOES[admUi.secao] ? admUi.secao : "usu";
@@ -214,6 +214,13 @@ function admAplicarSecao() {
   if (t) t.textContent = ADM_SECOES[sec].titulo;
   if (sub) sub.textContent = ADM_SECOES[sec].sub;
   if (c) c.textContent = "Administração / " + ADM_SECOES[sec].titulo;
+  // Sem Venda: um cadastro por vez, escolhido nas abas
+  if (sec === "sv") {
+    document.querySelectorAll("#view-administracao [data-svtab]").forEach(el => {
+      if (el.tagName === "BUTTON") el.classList.toggle("on", el.dataset.svtab === admUi.svTab);
+      else el.style.display = el.dataset.svtab === admUi.svTab ? "" : "none";
+    });
+  }
   if (sec === "rep") admRenderMatriz();
 }
 
@@ -340,6 +347,9 @@ function usrFiltrar() {
     if (sistema === "semvenda" && !a.semvenda) return false;
     if (sistema === "atacado" && !a.atacado) return false;
     if (sistema === "encomenda" && !a.encomenda) return false;
+    if (admUi.seg === "rep" && !usrEhRepresentante(u)) return false;
+    if (admUi.seg === "int" && usrEhRepresentante(u)) return false;
+    if (admUi.seg === "sem" && (v.pode_acessar_varejo !== false || a.semvenda || a.encomenda || a.atacado || usrEhRepresentante(u))) return false;
     if (papel === "admin" && !u.is_admin) return false;
     if (["executivo", "financeiro", "gestao"].includes(papel) && v.crm_papel !== papel && !(papel === "gestao" && !v.crm_papel && v.is_admin)) return false;
     return true;
@@ -916,6 +926,19 @@ function initUsuariosAdmin() {
     const b = e.target.closest("[data-admsec]");
     if (b) admUi.secao = b.dataset.admsec;
   }, true);
+  document.getElementById("usrSeg").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-usrseg]");
+    if (!b) return;
+    admUi.seg = b.dataset.usrseg;
+    document.querySelectorAll("#usrSeg button").forEach(x => x.classList.toggle("on", x === b));
+    usrRenderLista();
+  });
+  document.getElementById("admSvAbas").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-svtab]");
+    if (!b) return;
+    admUi.svTab = b.dataset.svtab;
+    admAplicarSecao();
+  });
   const matriz = document.getElementById("admRepCard");
   matriz.addEventListener("change", admMudancaMatriz);
   matriz.addEventListener("click", admCliqueEmMassa);
