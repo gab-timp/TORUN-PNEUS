@@ -611,6 +611,7 @@ async function loadState() {
   if (configRes.error) console.error("Erro ao carregar configurações do site (usando padrões):", configRes.error);
   configuracoesSite = configRes.data || null;
   ESTOQUE_BAIXO_LIMITE = (configuracoesSite && configuracoesSite.estoque_baixo_limite) || 20;
+  if (configuracoesSite && Number.isInteger(configuracoesSite.sv_estoque_baixo_limite)) SV_ESTOQUE_BAIXO_LIMITE = configuracoesSite.sv_estoque_baixo_limite;
   const labels = ["produtos", "preços do catálogo", "movimentos", "fretes", "clientes", "vendas", "previsões", "entregas", "romaneios", "eventos de rastreio", "representantes", "papel do usuário", "preferências do usuário", "pré-cadastros de clientes", "notificações"];
   let falhaCritica = false;
   let falhaPerfil = null;
@@ -12592,6 +12593,7 @@ const ADMIN_VIEW_DEFS = [
 function renderAdministracao() {
   if (configuracoesSite) {
     document.getElementById("configEstoqueBaixoLimite").value = configuracoesSite.estoque_baixo_limite;
+    document.getElementById("configSvEstoqueBaixoLimite").value = Number.isInteger(configuracoesSite.sv_estoque_baixo_limite) ? configuracoesSite.sv_estoque_baixo_limite : SV_ESTOQUE_BAIXO_LIMITE;
     document.getElementById("configPropostaValidadeDias").value = configuracoesSite.proposta_validade_dias;
   }
   usrAoAbrirAdministracao();
@@ -12600,11 +12602,18 @@ function renderAdministracao() {
 async function salvarConfiguracoesSite() {
   const limite = parseInt(document.getElementById("configEstoqueBaixoLimite").value, 10);
   const validade = parseInt(document.getElementById("configPropostaValidadeDias").value, 10);
-  if (!(limite >= 0) || !(validade >= 1)) { toast("Valores inválidos."); return; }
-  const { error } = await sb.from("configuracoes_site").update({ estoque_baixo_limite: limite, proposta_validade_dias: validade }).eq("id", true);
+  const svLimite = parseInt(document.getElementById("configSvEstoqueBaixoLimite").value, 10);
+  if (!(limite >= 0) || !(validade >= 1) || !(svLimite >= 0)) { toast("Valores inválidos."); return; }
+  const campos = { estoque_baixo_limite: limite, proposta_validade_dias: validade };
+  // o limite do Sem Venda só grava se o banco já tem a coluna (sql/configuracoes_site_sv_limite.sql)
+  const temColunaSv = configuracoesSite && Number.isInteger(configuracoesSite.sv_estoque_baixo_limite);
+  if (temColunaSv) campos.sv_estoque_baixo_limite = svLimite;
+  else if (svLimite !== SV_ESTOQUE_BAIXO_LIMITE) { toast("O banco ainda não guarda o limite do Sem Venda (rode sql/configuracoes_site_sv_limite.sql no Supabase)."); return; }
+  const { error } = await sb.from("configuracoes_site").update(campos).eq("id", true);
   if (error) { toast("Erro ao salvar configurações: " + error.message); return; }
-  configuracoesSite = { ...configuracoesSite, estoque_baixo_limite: limite, proposta_validade_dias: validade };
+  configuracoesSite = { ...configuracoesSite, ...campos };
   ESTOQUE_BAIXO_LIMITE = limite;
+  if (temColunaSv) SV_ESTOQUE_BAIXO_LIMITE = svLimite;
   atualizarAlertaEstoqueBaixo();
   toast("Configurações do site atualizadas.");
 }

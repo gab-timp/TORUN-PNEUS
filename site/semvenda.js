@@ -3374,15 +3374,16 @@ function svRenderArmazenagem() {
 
 /* ---------- Controle de Estoque (saldo por produto, com alerta de estoque baixo) ---------- */
 
-// Mesma tela do Estoque do Varejo. Estoque baixo = menos de 300 un. por produto (soma dos armazéns).
-// Esgotado: 0 ou menos. Atenção: de 300 a 399 (perto de ficar baixo). Normal: 400 ou mais.
-const SV_ESTOQUE_BAIXO_LIMITE = 300;
-const SV_ESTOQUE_ATENCAO_ATE = 400;
+// Mesma tela do Estoque do Varejo, com limite PRÓPRIO. Estoque baixo = menos que o limite (padrão 300 un.) por produto
+// (soma dos armazéns); o limite é ajustado em Administração > Configurações do site (configuracoes_site.sv_estoque_baixo_limite).
+// Esgotado: 0 ou menos. Atenção: do limite até limite + 99 (perto de ficar baixo). Normal: limite + 100 ou mais.
+let SV_ESTOQUE_BAIXO_LIMITE = 300;
+const SV_ESTOQUE_ATENCAO_MARGEM = 100;
 
 function svStatusEstoque(saldo) {
   if (saldo <= 0) return "esgotado";
   if (saldo < SV_ESTOQUE_BAIXO_LIMITE) return "baixo";
-  if (saldo < SV_ESTOQUE_ATENCAO_ATE) return "atencao";
+  if (saldo < SV_ESTOQUE_BAIXO_LIMITE + SV_ESTOQUE_ATENCAO_MARGEM) return "atencao";
   return "normal";
 }
 
