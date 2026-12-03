@@ -1058,6 +1058,11 @@ function applyViewRestrictions() {
     // administrador vê todas as telas, mesmo que a própria lista de telas visíveis tenha ficado restrita
     b.style.display = (currentUserIsAdmin || !currentUserVisibleViews || currentUserVisibleViews.includes(b.dataset.view)) ? "" : "none";
   });
+  // a "gaveta" (grupo do menu) sem nenhuma tela liberada some junto, com o título
+  document.querySelectorAll("#navVarejo .nav-group").forEach(g => {
+    const itens = Array.from(g.querySelectorAll(".nav-item"));
+    g.classList.toggle("tela-oculta", itens.length > 0 && itens.every(x => x.style.display === "none"));
+  });
 }
 
 function primeiraViewPermitida() {
