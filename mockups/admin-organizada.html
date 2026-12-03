@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administração organizada</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap">
+<style>
+/* Mockup: tela de Administração em seções (menu lateral) em vez de uma pilha de cartões; aba Representantes com a matriz de categorias de pneu. Só modo claro. Clique nas seções e nos interruptores. */
+:root{--ink:#161616;--soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--line:#E2E0D8;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint:#FFF4EC;--good:#15803D;--good-pale:#DFF3E6;--danger:#B91C1C;--danger-pale:#FDE6E6;--blue:#1D4ED8;--blue-pale:#E3ECFD;--shadow:0 1px 2px rgba(0,0,0,.05),0 10px 24px -14px rgba(0,0,0,.16)}
+html{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px;padding:24px 16px 60px}
+.wrap{max-width:1120px;margin:0 auto}
+h1{margin:0;font-size:22px;letter-spacing:-.01em}.sub{color:var(--soft);margin-top:4px}
+.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}.nav{flex-direction:row;overflow-x:auto}}
+.nav{display:flex;flex-direction:column;gap:4px;position:sticky;top:12px}
+.nav button{all:unset;cursor:pointer;display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:10px;font-weight:600;font-size:13px;color:var(--soft);white-space:nowrap}
+.nav button:hover{background:var(--surface)}.nav button:focus-visible{outline:2px solid var(--orange)}
+.nav button.on{background:var(--surface);color:var(--ink);box-shadow:var(--shadow);border:1px solid var(--line)}
+.nav .n{margin-left:auto;font-size:11px;background:var(--orange-pale);color:var(--orange-deep);border-radius:99px;padding:1px 7px;font-weight:700}
+.nav .grp{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);font-weight:700;padding:12px 12px 4px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:18px}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px}
+.head h2{margin:0;font-size:17px}.head p{margin:3px 0 0;color:var(--soft);font-size:13px}
+.btn{border:1px solid var(--line);background:var(--surface);font:inherit;font-weight:700;font-size:12px;border-radius:9px;padding:8px 13px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--orange)}.btn.prim{background:var(--orange);border-color:var(--orange);color:#000;font-weight:800}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:620px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:11px 13px;background:var(--paper)}
+.kpi b{display:block;font-size:22px}.kpi span{font-size:12px;color:var(--soft)}
+.kpi.alerta{background:var(--danger-pale);border-color:#F3C2C2}.kpi.alerta b{color:var(--danger)}
+.filtros{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.filtros input,.filtros select{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
+.filtros input{flex:1;min-width:180px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;cursor:pointer;color:var(--soft)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--soft);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:hover td{background:#FCFBF8}
+.pes{display:flex;gap:10px;align-items:center}.av{width:34px;height:34px;border-radius:50%;background:var(--orange);color:#000;font-weight:800;display:grid;place-items:center;font-size:12px;flex:none}
+.pes b{display:block}.mono{font-family:'Space Mono',monospace;font-size:11.5px;color:var(--soft)}
+.selo{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.selo.adm{background:var(--ink);color:#fff}.selo.ed{background:var(--blue-pale);color:var(--blue)}.selo.rep{background:var(--orange-pale);color:var(--orange-deep)}.selo.ok{background:var(--good-pale);color:var(--good)}.selo.ex{background:#EDE7FB;color:#5B34C4}
+.dash{color:#B8B5AA}
+/* matriz de categorias */
+.cat{display:grid;grid-template-columns:minmax(200px,1.4fr) repeat(4,minmax(78px,1fr)) minmax(80px,.7fr);align-items:center;gap:0;border-bottom:1px solid var(--line);padding:10px 4px}
+.cat.h{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--soft);font-weight:700;padding-bottom:8px;position:sticky;top:0}
+.cat>div{padding:0 6px}.cat .c{text-align:center}
+.sw{appearance:none;width:38px;height:22px;border-radius:99px;background:#CFCCC2;position:relative;cursor:pointer;transition:.15s;margin:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}
+.sw:checked{background:var(--orange)}.sw:checked::after{left:19px}.sw:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.zero{color:var(--danger);font-weight:700;font-size:12px}
+.res{font-size:12px;color:var(--soft)}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--soft)}
+.note{margin-top:12px;padding:10px 12px;border-radius:9px;background:var(--paper);border:1px solid var(--line);font-size:12.5px;line-height:1.45}
+.sec{display:none}.sec.on{display:block}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:620px){.form{grid-template-columns:minmax(0,1fr)}}
+.form label{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+.form input{width:100%;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink)}
+.lista{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;margin-top:12px}
+.lista div{display:flex;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}.lista div:last-child{border:0}
+.tag{font-size:10.5px;font-weight:700;background:var(--tint);color:var(--orange-deep);border-radius:6px;padding:2px 7px;margin-left:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Administração</h1>
+  <div class="sub">Mockup: a tela deixa de ser uma pilha de cartões e vira seções no menu lateral. Clique nas seções e nos interruptores.</div>
+  <div class="layout">
+    <nav class="nav" aria-label="Seções da administração">
+      <div class="grp">Pessoas</div>
+      <button class="on" data-s="usu">Usuários e acessos <span class="n">9</span></button>
+      <button data-s="rep">Representantes <span class="n">5</span></button>
+      <div class="grp">Site</div>
+      <button data-s="cfg">Configurações do site</button>
+      <div class="grp">Sem Venda</div>
+      <button data-s="sv">Cadastros do Sem Venda</button>
+    </nav>
+
+    <main>
+      <!-- USUÁRIOS -->
+      <section class="sec on card" id="usu">
+        <div class="head"><div><h2>Usuários e acessos</h2><p>Quem entra em cada sistema e com qual papel.</p></div><button class="btn prim">+ Novo usuário</button></div>
+        <div class="kpis">
+          <div class="kpi"><b>9</b><span>Usuários</span></div>
+          <div class="kpi"><b>5</b><span>Representantes</span></div>
+          <div class="kpi"><b>3</b><span>Executivos / gestão</span></div>
+          <div class="kpi alerta"><b>1</b><span>Login sem acesso a nada</span></div>
+        </div>
+        <div class="filtros"><input placeholder="Buscar nome ou e-mail…" aria-label="Buscar"><select aria-label="Sistema"><option>Todos os sistemas</option></select><select aria-label="Papel"><option>Todos os papéis</option></select></div>
+        <div class="chips"><span class="chip on">Todos</span><span class="chip">Administradores</span><span class="chip">Representantes</span><span class="chip">Executivos</span><span class="chip">Sem acesso</span></div>
+        <div class="tw"><table>
+          <thead><tr><th>Pessoa</th><th>Varejo</th><th>Sem Venda</th><th>Encomenda</th><th>Atacado</th><th>Pneus liberados</th><th></th></tr></thead>
+          <tbody>
+            <tr><td><div class="pes"><div class="av">AD</div><div><b>Administrador</b><span class="mono">admin@empresa.com</span></div></div></td><td><span class="selo adm">Administrador</span></td><td><span class="selo ok">Liberado</span></td><td><span class="selo ex">Gestão</span></td><td><span class="selo ex">Gestão</span></td><td><span class="dash">—</span></td><td><button class="btn">Editar</button></td></tr>
+            <tr><td><div class="pes"><div class="av">CA</div><div><b>Carlos</b><span class="mono">carlos@exemplo.com</span></div></div></td><td><span class="selo rep">Representante</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td><td><span class="selo ok">Passeio</span> <span class="selo ok">Cargas/TBR</span></td><td><button class="btn">Editar</button></td></tr>
+            <tr><td><div class="pes"><div class="av">MA</div><div><b>Marcos</b><span class="mono">marcos@exemplo.com</span></div></div></td><td><span class="selo rep">Representante</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td><td><span class="selo ok">Agrícola/Florestal</span></td><td><button class="btn">Editar</button></td></tr>
+            <tr><td><div class="pes"><div class="av">JU</div><div><b>Juliana</b><span class="mono">juliana@exemplo.com</span></div></div></td><td><span class="selo ed">Editor</span></td><td><span class="selo ok">Liberado</span></td><td><span class="selo ex">Executivo</span></td><td><span class="dash">—</span></td><td><span class="dash">—</span></td><td><button class="btn">Editar</button></td></tr>
+          </tbody></table></div>
+        <div class="legenda"><span>Pneus liberados aparece só para quem usa o portal do representante.</span></div>
+      </section>
+
+      <!-- REPRESENTANTES -->
+      <section class="sec card" id="rep">
+        <div class="head"><div><h2>Representantes</h2><p>Defina de uma vez quais categorias de pneu cada representante enxerga no portal (catálogo, estoque, pedido). Pedidos já feitos continuam aparecendo.</p></div><button class="btn">Liberar tudo para todos</button></div>
+        <div class="tw"><div style="min-width:720px">
+          <div class="cat h"><div>Representante</div><div class="c">Passeio</div><div class="c">Cargas/TBR</div><div class="c">Agrícola/ Florestal</div><div class="c">Outro</div><div>Resumo</div></div>
+          <div class="cat" data-r><div class="pes"><div class="av">CA</div><div><b>Carlos</b><span class="mono">carlos@exemplo.com</span></div></div><div class="c"><input class="sw" type="checkbox" aria-label="Carlos Passeio" checked></div><div class="c"><input class="sw" type="checkbox" aria-label="Carlos Cargas" checked></div><div class="c"><input class="sw" type="checkbox" aria-label="Carlos Agrícola"></div><div class="c"><input class="sw" type="checkbox" aria-label="Carlos Outro"></div><div class="res"></div></div>
+          <div class="cat" data-r><div class="pes"><div class="av">MA</div><div><b>Marcos</b><span class="mono">marcos@exemplo.com</span></div></div><div class="c"><input class="sw" type="checkbox" aria-label="Marcos Passeio"></div><div class="c"><input class="sw" type="checkbox" aria-label="Marcos Cargas"></div><div class="c"><input class="sw" type="checkbox" aria-label="Marcos Agrícola" checked></div><div class="c"><input class="sw" type="checkbox" aria-label="Marcos Outro"></div><div class="res"></div></div>
+          <div class="cat" data-r><div class="pes"><div class="av">RO</div><div><b>Roberta</b><span class="mono">roberta@exemplo.com</span></div></div><div class="c"><input class="sw" type="checkbox" aria-label="Roberta Passeio" checked></div><div class="c"><input class="sw" type="checkbox" aria-label="Roberta Cargas" checked></div><div class="c"><input class="sw" type="checkbox" aria-label="Roberta Agrícola" checked></div><div class="c"><input class="sw" type="checkbox" aria-label="Roberta Outro" checked></div><div class="res"></div></div>
+          <div class="cat" data-r><div class="pes"><div class="av">NO</div><div><b>Novo representante</b><span class="mono">novo@exemplo.com</span></div></div><div class="c"><input class="sw" type="checkbox" aria-label="Novo Passeio"></div><div class="c"><input class="sw" type="checkbox" aria-label="Novo Cargas"></div><div class="c"><input class="sw" type="checkbox" aria-label="Novo Agrícola"></div><div class="c"><input class="sw" type="checkbox" aria-label="Novo Outro"></div><div class="res"></div></div>
+        </div></div>
+        <div class="note">Representante sem nenhuma categoria marcada entra no portal e não vê nenhum pneu (aparece em vermelho na lista). Os interruptores salvam ao clicar.</div>
+      </section>
+
+      <!-- CONFIG -->
+      <section class="sec card" id="cfg">
+        <div class="head"><div><h2>Configurações do site</h2><p>Ajustes gerais do sistema.</p></div></div>
+        <div class="form"><div><label>Nome da empresa</label><input value="TimpTrade"></div><div><label>E-mail de contato</label><input value="contato@exemplo.com"></div></div>
+        <div style="margin-top:14px"><button class="btn prim">Salvar configurações</button></div>
+      </section>
+
+      <!-- SEM VENDA -->
+      <section class="sec card" id="sv">
+        <div class="head"><div><h2>Cadastros do Sem Venda</h2><p>Listas usadas nas reservas e vendas.</p></div></div>
+        <div class="chips"><span class="chip on">Vendedores internos</span><span class="chip">Representantes</span><span class="chip">Transportadoras</span></div>
+        <div class="form"><div><label>Novo vendedor</label><input placeholder="Nome"></div><div style="align-self:end"><button class="btn prim">Adicionar</button></div></div>
+        <div class="lista"><div><span>Fernanda <span class="tag">Sem Venda</span></span><button class="btn">Remover</button></div><div><span>Paulo <span class="tag">Sem Venda</span></span><button class="btn">Remover</button></div></div>
+      </section>
+    </main>
+  </div>
+</div>
+<script>
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===b.dataset.s));
+}));
+function resumo(row){
+  const n=row.querySelectorAll('.sw:checked').length, el=row.querySelector('.res');
+  el.innerHTML = n===0?'<span class="zero">Não vê nenhum pneu</span>':(n===4?'Todas as categorias':n+' de 4 categorias');
+}
+document.querySelectorAll('[data-r]').forEach(r=>{resumo(r);r.addEventListener('change',()=>resumo(r))});
+</script>
+</body>
+</html>

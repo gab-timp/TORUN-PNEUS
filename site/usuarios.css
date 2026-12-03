@@ -157,3 +157,31 @@
   .usr-senha-linha{flex-wrap:wrap;}
   .usr-modal-rodape .form-actions,.usr-modal-rodape .form-actions .btn{width:100%;}
 }
+
+/* ---- Administração como sistema (menu lateral por seção, resumo e matriz de categorias) ---- */
+.adm-crumb{font-size:12px;color:var(--ink-soft);margin-bottom:4px;}
+.adm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px;}
+.adm-stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:13px 16px;}
+.adm-stat span{display:block;font-size:12px;color:var(--ink-soft);}
+.adm-stat b{font-size:24px;letter-spacing:-.02em;font-weight:700;}
+.adm-stat.al{border-color:var(--danger);background:var(--danger-pale);}
+.adm-stat.al b{color:var(--danger);}
+.adm-atalhos{display:flex;gap:8px;}
+.usr-tag{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--paper-2);color:var(--ink);margin:0 4px 4px 0;white-space:nowrap;}
+.usr-tag.ruim{background:var(--danger-pale);color:var(--danger);}
+.adm-matriz-wrap{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px;}
+.adm-matriz{min-width:820px;}
+.adm-m{display:grid;grid-template-columns:minmax(230px,1.6fr) repeat(4,minmax(108px,1fr)) minmax(150px,1fr);align-items:center;border-bottom:1px solid var(--line);}
+.adm-m:last-child{border-bottom:0;}
+.adm-m>div{padding:11px 14px;}
+.adm-m.h>div{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;background:var(--paper);padding:10px 14px;}
+.adm-m .c{text-align:center;}
+.adm-m.z{background:var(--danger-pale);}
+.adm-sit{font-size:12.5px;color:var(--ink-soft);}
+.adm-sit.z{color:var(--danger);font-weight:700;}
+.adm-sw{appearance:none;-webkit-appearance:none;width:36px;height:20px;border-radius:99px;background:var(--line-strong);position:relative;cursor:pointer;margin:0;transition:.15s;vertical-align:middle;border:0;}
+.adm-sw::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:.15s;}
+.adm-sw:checked{background:var(--orange);}
+.adm-sw:checked::after{left:18px;}
+.adm-sw:focus-visible{outline:2px solid var(--orange);outline-offset:2px;}
+@media(max-width:700px){.adm-stats{grid-template-columns:repeat(2,minmax(0,1fr));}}

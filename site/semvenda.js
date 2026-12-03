@@ -34,6 +34,7 @@ function sistemasDisponiveis() {
   if (temAcessoSemVenda()) lista.push("semvenda");
   const crm = crmSistemasVisiveis();
   ["encomenda", "atacado"].forEach(s => { if (crm.includes(s)) lista.push(s); });
+  if (currentUserIsAdmin) lista.push("admin"); // Administração: sistema próprio, só do administrador
   if (!lista.length) lista.push("varejo"); // sem nenhum sistema liberado: não deixa a pessoa numa tela vazia
   return lista;
 }
@@ -53,16 +54,20 @@ function esquecerSistema() {
 function aplicarSistema(sistema) {
   const semVenda = sistema === "semvenda";
   const crm = SISTEMAS_CRM.includes(sistema);
+  const admin = sistema === "admin";
   lembrarSistema(sistema);
   document.body.classList.toggle("sistema-semvenda", semVenda);
   document.body.classList.toggle("sistema-crm", crm);
-  document.getElementById("navVarejo").style.display = semVenda || crm ? "none" : "";
+  document.body.classList.toggle("sistema-admin", admin);
+  document.getElementById("navVarejo").style.display = semVenda || crm || admin ? "none" : "";
+  document.getElementById("navAdmin").style.display = admin ? "" : "none";
   document.getElementById("navSemVenda").style.display = semVenda ? "" : "none";
   document.getElementById("navCrm").style.display = crm ? "" : "none";
-  document.getElementById("brandSub").textContent = semVenda ? "Sem Venda" : crm ? CRM_SISTEMAS[sistema] : "Controle de Estoque";
+  document.getElementById("brandSub").textContent = semVenda ? "Sem Venda" : crm ? CRM_SISTEMAS[sistema] : admin ? "Administração" : "Controle de Estoque";
   document.getElementById("btnTrocarSistema").style.display = sistemasDisponiveis().length > 1 ? "" : "none";
-  document.title = semVenda ? "TORUN PNEUS · Sem Venda" : crm ? `TORUN PNEUS · ${CRM_SISTEMAS[sistema]}` : "TORUN PNEUS · Painel de Controle";
+  document.title = admin ? "TORUN PNEUS · Administração" : semVenda ? "TORUN PNEUS · Sem Venda" : crm ? `TORUN PNEUS · ${CRM_SISTEMAS[sistema]}` : "TORUN PNEUS · Painel de Controle";
   if (crm) crmEntrarNoSistema(sistema);
+  if (admin) { admAbrirSecao("usu"); return; }
   setView(semVenda ? "sv-dashboard" : crm ? crmViewInicial() : primeiraViewPermitida());
 }
 

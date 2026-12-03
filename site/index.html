@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="styles.css?v=200">
 <link rel="stylesheet" href="semvenda.css?v=48">
 <link rel="stylesheet" href="crm.css?v=49">
-<link rel="stylesheet" href="usuarios.css?v=6">
+<link rel="stylesheet" href="usuarios.css?v=8">
 <link rel="stylesheet" href="seletores-dash.css?v=2">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
@@ -104,6 +104,14 @@
       </span>
       <span class="sistema-card-nome">ATACADO</span>
       <span class="sistema-card-desc">CRM e follow-up dos executivos de atacado: clientes, ligações e kanban da carteira.</span>
+      <span class="sistema-card-entrar">Entrar →</span>
+    </button>
+    <button type="button" class="sistema-card" data-sistema="admin">
+      <span class="sistema-card-icone">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M15.3 4.7l-1.6 1.6M6.3 13.7l-1.6 1.6"/></svg>
+      </span>
+      <span class="sistema-card-nome">ADMINISTRAÇÃO</span>
+      <span class="sistema-card-desc">Usuários e acessos, categorias de pneu de cada representante, configurações do site e cadastros do Sem Venda.</span>
       <span class="sistema-card-entrar">Entrar →</span>
     </button>
   </div>
@@ -316,9 +324,6 @@
         <button class="nav-item" data-view="historico" data-label="Histórico">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-history"/></svg> Histórico
         </button>
-        <button class="nav-item admin-only" data-view="administracao" data-label="Administração">
-          <svg class="ic" viewBox="0 0 20 20"><use href="#i-settings"/></svg> Administração
-        </button>
       </div>
     </nav>
 
@@ -359,13 +364,6 @@
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Relatórios
         </button>
       </div>
-      <!-- mesma tela Administração do menu do Torun (só admin): é nela que o admin cadastra os vendedores internos da Reserva -->
-      <div class="nav-group admin-only" data-group="sv-gestao">
-        <button type="button" class="nav-label">Gestão <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
-        <button class="nav-item admin-only" data-view="administracao" data-label="Administração">
-          <svg class="ic" viewBox="0 0 20 20"><use href="#i-settings"/></svg> Administração
-        </button>
-      </div>
     </nav>
 
     <!-- Atacado e Encomenda: sistemas próprios (CRM), os mesmos itens nos dois; quem entra é decidido pelo papel no cadastro de usuários -->
@@ -382,7 +380,6 @@
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-truck"/></svg> Fornecedores
         </button>
       </div>
-      <!-- mesma tela Administração do Torun (só admin): é nela que o admin marca o papel de cada pessoa no CRM -->
       <!-- Acompanhamento: ligações e desempenho do time, só para a gestão. O grupo aparece pelo crmAplicarMenuGestao() -->
       <div class="nav-group" id="crmGrupoAcompanhamento" data-group="crm-acompanhamento" style="display:none;">
         <button type="button" class="nav-label">Acompanhamento <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
@@ -419,8 +416,27 @@
         <button class="nav-item" id="crmNavMetas" data-view="crm-metas" data-label="Metas e comissões" style="display:none;">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-target"/></svg> Metas e comissões
         </button>
-        <button class="nav-item admin-only" data-view="administracao" data-label="Administração">
-          <svg class="ic" viewBox="0 0 20 20"><use href="#i-settings"/></svg> Administração
+      </div>
+    </nav>
+
+    <!-- Administração: sistema próprio (só admin), cada item abre uma seção da mesma tela -->
+    <nav class="nav" id="navAdmin" style="display:none;">
+      <div class="nav-group" data-group="adm-pessoas">
+        <button type="button" class="nav-label">Pessoas <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
+        <button class="nav-item" data-view="administracao" data-admsec="usu" data-label="Usuários e acessos">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-users"/></svg> Usuários e acessos
+        </button>
+        <button class="nav-item" data-view="administracao" data-admsec="rep" data-label="Representantes e pneus">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-truck"/></svg> Representantes e pneus
+        </button>
+      </div>
+      <div class="nav-group" data-group="adm-sistema">
+        <button type="button" class="nav-label">Sistema <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
+        <button class="nav-item" data-view="administracao" data-admsec="cfg" data-label="Configurações do site">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-settings"/></svg> Configurações do site
+        </button>
+        <button class="nav-item" data-view="administracao" data-admsec="sv" data-label="Cadastros do Sem Venda">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-warehouse"/></svg> Cadastros do Sem Venda
         </button>
       </div>
     </nav>
@@ -3432,12 +3448,14 @@
     <section id="view-administracao" class="view">
       <div class="page-head">
         <div>
-          <h1>Administração</h1>
-          <div class="sub">Usuários e acessos, configurações do site — visível só pra administradores.</div>
+          <div class="adm-crumb" id="admCrumb">Administração</div>
+          <h1 id="admTitulo">Administração</h1>
+          <div class="sub" id="admSub">Usuários e acessos, configurações do site — visível só pra administradores.</div>
         </div>
       </div>
 
-      <div class="card usr-view" id="usrCard">
+      <div class="adm-stats" id="admStats" data-admsec="usu"></div>
+      <div class="card usr-view" id="usrCard" data-admsec="usu">
         <div class="card-head"><h2>Usuários e acessos</h2><button type="button" class="btn primary" id="usrBtnNovo">+ Novo usuário</button></div>
         <div class="note">Veja de relance quem entra em cada sistema e com qual papel. Clique em “Editar acesso” para mudar o acesso de uma pessoa.</div>
         <div id="usrPendentes"></div>
@@ -3450,7 +3468,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Pessoa</th><th>Torun (Varejo)</th><th>Sem Venda</th><th>Encomenda</th><th>Atacado</th><th></th></tr></thead>
+            <thead><tr><th>Pessoa</th><th>Torun (Varejo)</th><th>Sem Venda</th><th>Encomenda</th><th>Atacado</th><th>Pneus no portal</th><th></th></tr></thead>
             <tbody id="usrTbody"></tbody>
           </table>
         </div>
@@ -3463,7 +3481,15 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card usr-view" id="admRepCard" data-admsec="rep" style="display:none;">
+        <div class="card-head"><h2>Categorias de pneu por representante</h2>
+          <div class="adm-atalhos"><button type="button" class="btn small outline" data-admrepall="todos">Liberar tudo</button><button type="button" class="btn small outline" data-admrepall="nenhum">Bloquear tudo</button></div></div>
+        <div class="note">Marque o que cada representante enxerga no portal: catálogo, estoque e pedido. Pedidos já feitos continuam aparecendo. Salva ao clicar.</div>
+        <div class="adm-matriz-wrap"><div class="adm-matriz" id="admMatriz"></div></div>
+        <div class="empty-state" id="admMatrizVazio" style="display:none;">Nenhum representante cadastrado ainda.</div>
+      </div>
+
+      <div class="card" data-admsec="cfg" style="display:none;">
         <div class="card-head"><h2>Configurações do site</h2></div>
         <div class="form-row">
           <div class="field">
@@ -3480,7 +3506,7 @@
         </div>
       </div>
 
-      <div class="card" id="svVendedoresCard">
+      <div class="card" id="svVendedoresCard" data-admsec="sv" style="display:none;">
         <div class="card-head"><h2>Vendedores internos</h2><span class="sv-tag-sistema">Sem Venda</span></div>
         <div class="note">É a lista que aparece em "Vendedor interno" na Reserva do Sem Venda. Tirar um nome daqui não muda as reservas que já foram feitas com ele.</div>
         <form id="svFormVendedor" class="form-row sv-vend-form">
@@ -3502,7 +3528,7 @@
         <div class="empty-state" id="svVendEmpty" style="display:none;">Nenhum vendedor cadastrado ainda.</div>
       </div>
 
-      <div class="card" id="svRepresentantesCard">
+      <div class="card" id="svRepresentantesCard" data-admsec="sv" style="display:none;">
         <div class="card-head"><h2>Representantes do Sem Venda</h2><span class="sv-tag-sistema">Sem Venda</span></div>
         <div class="note">Representantes que não têm login. Eles aparecem em "Representante" na Reserva do Sem Venda, junto com os que já têm login de representante. Tirar um nome daqui não muda as reservas que já foram feitas com ele.</div>
         <form id="svFormRepresentante" class="form-row sv-vend-form">
@@ -3524,7 +3550,7 @@
         <div class="empty-state" id="svRepEmpty" style="display:none;">Nenhum representante cadastrado ainda.</div>
       </div>
 
-      <div class="card" id="svTransportadorasCard">
+      <div class="card" id="svTransportadorasCard" data-admsec="sv" style="display:none;">
         <div class="card-head"><h2>Transportadoras</h2><span class="sv-tag-sistema">Sem Venda</span></div>
         <div class="note">É a lista que aparece em "Transportadora" na Reserva e na janela de Confirmar venda. Tirar uma transportadora daqui não muda as reservas que já foram feitas com ela.</div>
         <form id="svFormTransportadora" class="form-row sv-vend-form">
@@ -5272,7 +5298,7 @@
 
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=78"></script>
+<script src="semvenda.js?v=79"></script>
 <script src="semvenda-relatorios.js?v=1"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="crm.js?v=50"></script>
@@ -5287,7 +5313,7 @@
 <script src="crm-metas-mes.js?v=6"></script>
 <script src="crm-relatorio.js?v=3"></script>
 <script src="crm-editar.js?v=3"></script>
-<script src="usuarios.js?v=9"></script>
-<script src="app.js?v=322"></script>
+<script src="usuarios.js?v=10"></script>
+<script src="app.js?v=323"></script>
 </body>
 </html>

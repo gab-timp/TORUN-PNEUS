@@ -193,6 +193,114 @@ async function usrCarregar() {
 // chamado pelo setView() quando a tela Administração abre
 function usrAoAbrirAdministracao() {
   if (document.getElementById("usrTbody")) usrCarregar();
+  admAplicarSecao();
+}
+
+/* ---------------- Administração como sistema: seções, resumo e categorias por representante ---------------- */
+
+const ADM_SECOES = {
+  usu: { titulo: "Usuários e acessos", sub: "Quem entra em cada sistema e com qual papel. Edite uma pessoa para mudar o que ela vê." },
+  rep: { titulo: "Representantes e pneus", sub: "Escolha quais categorias de pneu cada representante enxerga no portal: catálogo, estoque e pedido." },
+  cfg: { titulo: "Configurações do site", sub: "Ajustes gerais do sistema." },
+  sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." }
+};
+const admUi = { secao: "usu" };
+
+function admAplicarSecao() {
+  const sec = ADM_SECOES[admUi.secao] ? admUi.secao : "usu";
+  document.querySelectorAll("#view-administracao [data-admsec]").forEach(el => { el.style.display = el.dataset.admsec === sec ? "" : "none"; });
+  document.querySelectorAll("#navAdmin [data-admsec]").forEach(b => b.classList.toggle("active", b.dataset.admsec === sec));
+  const t = document.getElementById("admTitulo"), sub = document.getElementById("admSub"), c = document.getElementById("admCrumb");
+  if (t) t.textContent = ADM_SECOES[sec].titulo;
+  if (sub) sub.textContent = ADM_SECOES[sec].sub;
+  if (c) c.textContent = "Administração / " + ADM_SECOES[sec].titulo;
+  if (sec === "rep") admRenderMatriz();
+}
+
+// abre uma seção da Administração (usado ao entrar no sistema e pelo menu)
+function admAbrirSecao(sec) {
+  admUi.secao = sec;
+  setView("administracao");
+}
+
+function usrEhRepresentante(u) {
+  return u.role === "representante" || u.pode_acessar_portal_representante === true;
+}
+
+function admRenderResumo() {
+  const box = document.getElementById("admStats");
+  if (!box) return;
+  const l = usrState.lista;
+  const reps = l.filter(usrEhRepresentante).length;
+  const inter = l.filter(u => ["executivo", "gestao", "financeiro"].includes(u.crm_papel)).length;
+  const sem = usrState.pendentes.length;
+  const cel = (n, rot, alerta) => `<div class="adm-stat${alerta && n ? " al" : ""}"><span>${rot}</span><b>${n}</b></div>`;
+  box.innerHTML = cel(l.length, "Usuários") + cel(reps, "Representantes") + cel(inter, "Executivos e gestão") + cel(sem, "Login sem acesso a nada", true);
+}
+
+function admTagsPneus(u) {
+  if (!usrEhRepresentante(u) || !usrColunas().has("tipos_pneu_liberados")) return '<span class="muted">—</span>';
+  const t = usrValoresDe(u).tipos_pneu_liberados;
+  if (t === null) return '<span class="usr-tag">Todas</span>';
+  if (!t.length) return '<span class="usr-tag ruim">Nenhuma liberada</span>';
+  return t.map(k => `<span class="usr-tag">${escapeHtml((USR_TIPOS_PNEU.find(x => x.k === k) || { n: k }).n)}</span>`).join("");
+}
+
+function admRenderMatriz() {
+  const box = document.getElementById("admMatriz");
+  if (!box) return;
+  const reps = usrState.lista.filter(usrEhRepresentante).sort((a, b) => (a.nome || a.email || "").localeCompare(b.nome || b.email || "", "pt-BR"));
+  const vazio = document.getElementById("admMatrizVazio");
+  const temColuna = usrColunas().has("tipos_pneu_liberados");
+  if (vazio) { vazio.style.display = reps.length ? "none" : "block"; vazio.textContent = usrState.carregou ? "Nenhum representante cadastrado ainda." : "Carregando…"; }
+  if (!temColuna && reps.length) { box.innerHTML = '<div class="note usr-aviso">O banco ainda não tem a coluna das categorias (rode sql/rep_tipos_pneu.sql no Supabase).</div>'; return; }
+  const cab = `<div class="adm-m h"><div>Representante</div>${USR_TIPOS_PNEU.map(t => `<div class="c">${escapeHtml(t.n)}</div>`).join("")}<div>Situação</div></div>`;
+  box.innerHTML = cab + reps.map(u => {
+    const t = usrValoresDe(u).tipos_pneu_liberados;
+    const marcados = t === null ? USR_TIPOS_PNEU.map(x => x.k) : t;
+    const n = marcados.length;
+    const sit = n === 0 ? "Não vê nenhum pneu" : n === USR_TIPOS_PNEU.length ? "Todas as categorias" : `${n} de ${USR_TIPOS_PNEU.length} categorias`;
+    return `<div class="adm-m${n === 0 ? " z" : ""}">
+      <div class="usr-pessoa"><div class="usr-av">${escapeHtml(usrIniciais(u.nome, u.email))}</div><div><b>${escapeHtml(u.nome || "(sem nome)")}</b><div class="muted usr-sub mono">${escapeHtml(u.email || "—")}</div></div></div>
+      ${USR_TIPOS_PNEU.map(x => `<div class="c"><input class="adm-sw" type="checkbox" data-admrep="${escapeAttr(u.user_id)}" data-admtipo="${x.k}" aria-label="${escapeAttr((u.nome || u.email) + " — " + x.n)}" ${marcados.includes(x.k) ? "checked" : ""}></div>`).join("")}
+      <div class="adm-sit${n === 0 ? " z" : ""}">${sit}</div></div>`;
+  }).join("");
+}
+
+async function admSalvarTipos(userId, novos) {
+  const row = usrState.lista.find(u => u.user_id === userId);
+  if (!row) return;
+  const { data, error } = await sb.from("user_roles").update({ tipos_pneu_liberados: novos }).eq("user_id", userId).select();
+  if (error || !data || !data.length) { toast(error ? "Erro ao salvar: " + error.message : "Não foi possível salvar (sem permissão)."); return false; }
+  Object.assign(row, data[0]);
+  return true;
+}
+
+async function admMudancaMatriz(e) {
+  const c = e.target.closest("[data-admrep]");
+  if (!c) return;
+  const row = usrState.lista.find(u => u.user_id === c.dataset.admrep);
+  if (!row) return;
+  const t = usrValoresDe(row).tipos_pneu_liberados;
+  const atuais = t === null ? USR_TIPOS_PNEU.map(x => x.k) : t;
+  const novos = USR_TIPOS_PNEU.map(x => x.k).filter(k => k === c.dataset.admtipo ? c.checked : atuais.includes(k));
+  await admSalvarTipos(row.user_id, novos.length === USR_TIPOS_PNEU.length ? null : novos);
+  admRenderMatriz();
+  usrRenderLista();
+}
+
+async function admCliqueEmMassa(e) {
+  const b = e.target.closest("[data-admrepall]");
+  if (!b) return;
+  const reps = usrState.lista.filter(usrEhRepresentante);
+  if (!reps.length) return;
+  const nenhum = b.dataset.admrepall === "nenhum";
+  const ok = await confirmModal(nenhum ? "Bloquear todas as categorias?" : "Liberar todas as categorias?",
+    nenhum ? `Os ${reps.length} representantes deixam de ver qualquer pneu no portal até você liberar de novo.` : `Os ${reps.length} representantes passam a ver todas as categorias de pneu.`);
+  if (!ok) return;
+  for (const u of reps) { if (!(await admSalvarTipos(u.user_id, nenhum ? [] : null))) break; }
+  admRenderMatriz();
+  usrRenderLista();
 }
 
 /* ---------------- lista (matriz) ---------------- */
@@ -216,6 +324,7 @@ function usrLinhaPessoa(u) {
       <td>${a.semvenda ? usrSelo("ok", "Liberado") : '<span class="muted">—</span>'}</td>
       <td>${crmExiste ? usrSeloCrm(a.encomenda, v.crm_tem_carteira) : '<span class="muted">—</span>'}</td>
       <td>${crmExiste ? usrSeloCrm(a.atacado, v.crm_tem_carteira) : '<span class="muted">—</span>'}</td>
+      <td>${admTagsPneus(u)}</td>
       <td class="usr-acoes"><button type="button" class="btn small outline" data-usracesso="${escapeAttr(u.user_id)}">Editar acesso</button></td>
     </tr>`;
 }
@@ -256,6 +365,8 @@ function usrRenderPendentes() {
 
 function usrRenderLista() {
   usrRenderPendentes();
+  admRenderResumo();
+  if (admUi.secao === "rep") admRenderMatriz();
   const linhas = usrFiltrar();
   document.getElementById("usrTbody").innerHTML = linhas.map(usrLinhaPessoa).join("");
   const vazio = document.getElementById("usrVazio");
@@ -499,7 +610,7 @@ function usrAbrirAcesso(userId) {
   usrUi.original = JSON.parse(JSON.stringify(usrUi.form));
   usrUi.avancadoAberto = !!(row.is_admin || row.pode_autorizar_gerencia || row.pode_exportar_backup || row.pode_acessar_portal_representante);
   setView("usuario-acesso");
-  document.querySelectorAll('.nav-item[data-view="administracao"]').forEach(b => b.classList.add("active"));
+  document.querySelectorAll('.nav-item[data-view="administracao"]').forEach(b => b.classList.toggle("active", b.dataset.admsec === "usu" || b.dataset.admsec === undefined));
 }
 
 // diferenças entre o que está na tela e o que está salvo, já com texto para a pessoa ler
@@ -800,6 +911,14 @@ function initUsuariosAdmin() {
   if (!document.getElementById("usrTbody")) return;
   ["usrBusca", "usrFiltroSistema", "usrFiltroPapel"].forEach(id => document.getElementById(id).addEventListener("input", usrRenderLista));
   document.getElementById("usrBtnNovo").addEventListener("click", () => usrAbrirNovo(null));
+  // menu da Administração: guarda a seção antes do clique geral dos itens abrir a tela
+  document.getElementById("navAdmin").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-admsec]");
+    if (b) admUi.secao = b.dataset.admsec;
+  }, true);
+  const matriz = document.getElementById("admRepCard");
+  matriz.addEventListener("change", admMudancaMatriz);
+  matriz.addEventListener("click", admCliqueEmMassa);
   document.getElementById("usrCard").addEventListener("click", (e) => {
     const b = e.target.closest("[data-usracesso],[data-usrliberar]");
     if (!b) return;
