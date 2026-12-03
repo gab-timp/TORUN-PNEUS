@@ -1900,6 +1900,13 @@ function atualizarBotaoStatusRelatorio(card) {
   const total = checkboxes.length;
   const marcados = Array.from(checkboxes).filter(cb => cb.checked).length;
   const btn = card.querySelector(".report-status-btn");
+  let cont = card.querySelector(".report-status-count");
+  if (!cont) {
+    cont = document.createElement("span");
+    cont.className = "report-status-count";
+    card.querySelector(".report-status-panel .dash-filter-actions").prepend(cont);
+  }
+  cont.innerHTML = `${marcados} de ${total} <small>marcados</small>`;
   if (total === 0 || marcados === total) btn.textContent = "Todos os status";
   else if (marcados === 0) btn.textContent = "Nenhum status selecionado";
   else btn.textContent = `${marcados} status selecionado${marcados > 1 ? "s" : ""}`;
@@ -1913,10 +1920,16 @@ function renderRelatorioStatusListas() {
     const sv = !!card.dataset.statusSv; // cartão do Sem Venda: usa as colunas do Sem Venda (com FATURADO) e vem sem o que já chegou
     const statusDoCard = sv ? SV_PREVISTO_STATUS : PREVISTO_STATUS;
     const foraDoPadrao = s => sv ? svStatusChegou(s) : PREVISTO_STATUS_FORA_DO_PADRAO.includes(s);
-    lista.innerHTML = statusDoCard.map(s => `
+    // bolinha na cor da coluna do kanban; os que já chegaram vêm separados no fim, com a etiqueta "já chegou"
+    const cor = s => (sv ? svCorPrevisto(s) : PREVISTO_COR[s]) || { accent: "#999" };
+    const jaChegou = s => sv ? svStatusChegou(s) : s === "FINALIZADO";
+    lista.innerHTML = statusDoCard.map((s, i) => `
+      ${jaChegou(s) && (i === 0 || !jaChegou(statusDoCard[i - 1])) ? '<div class="report-status-sep"></div>' : ""}
       <label class="dash-filter-item">
         <input type="checkbox" data-status="${escapeAttr(s)}" ${(jaTinhaItens ? anterior.has(s) : !foraDoPadrao(s)) ? "checked" : ""}>
+        <span class="report-status-dot" style="background:${cor(s).accent}"></span>
         ${escapeHtml(statusLegivel(s))}
+        ${jaChegou(s) ? '<span class="report-status-tag">já chegou</span>' : ""}
       </label>
     `).join("");
     atualizarBotaoStatusRelatorio(card);
