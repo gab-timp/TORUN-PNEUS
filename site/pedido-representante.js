@@ -4004,3 +4004,9 @@ async function abrirAnexoEntregaRep(path) {
   if (error) { toast("Erro ao abrir arquivo: " + error.message); return; }
   window.open(data.signedUrl, "_blank");
 }
+
+// Pop-up só fecha pelos botões (X / Cancelar / Fechar): clicar na área escura fora dele não faz nada.
+// Captura no document, antes dos "click" que cada overlay tinha pra se fechar, então vale pra todos (inclusive os criados depois).
+document.addEventListener("click", (e) => {
+  if (e.target.classList && e.target.classList.contains("modal-overlay")) e.stopImmediatePropagation();
+}, true);
