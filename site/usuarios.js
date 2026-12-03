@@ -612,10 +612,21 @@ async function usrSalvarSenha() {
   }
 }
 
+// Quem passa a ser representante (papel Representante ou caixa do portal) começa SEM nenhuma categoria de pneu liberada;
+// o administrador marca as categorias no cartão logo abaixo ou em Representantes e pneus. Quem já era representante não muda.
+function usrAoVirarRepresentante() {
+  const f = usrUi.form, o = usrUi.original;
+  if (!f || !o || usrUi.tiposEscolhido || !usrColunas().has("tipos_pneu_liberados")) return;
+  const eraRep = o.role === "representante" || o.pode_acessar_portal_representante === true;
+  const ehRep = f.role === "representante" || f.pode_acessar_portal_representante === true;
+  if (ehRep && !eraRep && f.tipos_pneu_liberados === null && o.tipos_pneu_liberados === null) f.tipos_pneu_liberados = [];
+}
+
 function usrAbrirAcesso(userId) {
   const row = usrState.lista.find(u => u.user_id === userId);
   if (!row) return;
   usrUi.acessoId = userId;
+  usrUi.tiposEscolhido = false; // o administrador ainda não mexeu nas categorias desta pessoa
   usrUi.form = { nome: row.nome || "", ...usrValoresDe(row) };
   usrUi.original = JSON.parse(JSON.stringify(usrUi.form));
   usrUi.avancadoAberto = !!(row.is_admin || row.pode_autorizar_gerencia || row.pode_exportar_backup || row.pode_acessar_portal_representante);
@@ -883,7 +894,7 @@ function usrCliqueAcesso(e) {
   if (t.dataset.usrvoltar) { usrDescartar(); return; }
   if (t.dataset.usrdescartar) { usrDescartar(); return; }
   if (t.dataset.usrsalvar) { usrSalvarAcesso(); return; }
-  if (t.dataset.usrrole) usrUi.form.role = t.dataset.usrrole;
+  if (t.dataset.usrrole) { usrUi.form.role = t.dataset.usrrole; usrAoVirarRepresentante(); }
   else if (t.dataset.usrtelas) usrAplicarTelas(t.dataset.usrtelas);
   else if (t.dataset.usrcrm) usrEscolherCrm(t.dataset.usrcrm);
   else if (t.dataset.usrcrmsis) {
@@ -893,7 +904,7 @@ function usrCliqueAcesso(e) {
     f.crm_sistemas = Object.keys(USR_SISTEMA).filter(k => marcados.includes(k));
     f.crm_sistema = f.crm_sistemas[0] || null;
   }
-  else if (t.dataset.usrtipos) usrUi.form.tipos_pneu_liberados = t.dataset.usrtipos === "todos" ? null : [];
+  else if (t.dataset.usrtipos) { usrUi.tiposEscolhido = true; usrUi.form.tipos_pneu_liberados = t.dataset.usrtipos === "todos" ? null : []; }
   else if (t.dataset.usrcrmcart) usrUi.form.crm_tem_carteira = !usrUi.form.crm_tem_carteira;
   else if (t.dataset.usravancado) usrUi.avancadoAberto = !usrUi.avancadoAberto;
   usrRenderAcesso();
@@ -905,6 +916,7 @@ function usrMudancaAcesso(e) {
   const sw = e.target.closest("[data-usrsw]");
   const tipo = e.target.closest("[data-usrtipo]");
   if (tipo) {
+    usrUi.tiposEscolhido = true;
     const f = usrUi.form;
     const atuais = f.tipos_pneu_liberados === null ? USR_TIPOS_PNEU.map(t => t.k) : f.tipos_pneu_liberados;
     const novos = USR_TIPOS_PNEU.map(t => t.k).filter(k => k === tipo.dataset.usrtipo ? tipo.checked : atuais.includes(k));
@@ -914,7 +926,7 @@ function usrMudancaAcesso(e) {
   }
   if (e.target.matches && e.target.matches("[data-usrreprep]")) { usrUi.form.crm_representante = e.target.value; usrRenderAcesso(); return; }
   if (tela) { usrAlternarTela(tela.dataset.usrtela, tela.checked); usrRenderAcesso(); }
-  else if (sw) { usrUi.form[sw.dataset.usrsw] = sw.checked; usrRenderAcesso(); }
+  else if (sw) { usrUi.form[sw.dataset.usrsw] = sw.checked; usrAoVirarRepresentante(); usrRenderAcesso(); }
 }
 
 function initUsuariosAdmin() {
