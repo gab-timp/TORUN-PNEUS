@@ -9365,6 +9365,7 @@ function createDivisaoRow(forma, valor) {
       <option value="CARTÃO">CARTÃO</option>
       <option value="BOLETO PRÓPRIO">BOLETO PRÓPRIO</option>
       <option value="BOLETO TRADEMASTER">BOLETO TRADEMASTER</option>
+      <option value="DINHEIRO">DINHEIRO</option>
     </select>
     <input type="number" class="divisao-valor" min="0" step="0.01" placeholder="Valor (R$)" required>
     <button type="button" class="btn small danger item-remove" title="Remover">✕</button>
