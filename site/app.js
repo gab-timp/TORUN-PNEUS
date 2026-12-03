@@ -192,7 +192,7 @@ function valorBaseParcelas() {
   const valorTotal = parseFloat(document.getElementById("venValor").value) || 0;
   if (!document.getElementById("venDividirPagamento").checked) return valorTotal;
   const linhasParcelaveis = Array.from(document.querySelectorAll("#venDivisaoLista .divisao-row"))
-    .filter(row => row.querySelector(".divisao-forma").value !== "PIX");
+    .filter(row => row.querySelector(".divisao-forma").value !== "PIX" && row.querySelector(".divisao-forma").value !== "DINHEIRO");
   if (!linhasParcelaveis.length) return valorTotal;
   return linhasParcelaveis.reduce((a, row) => a + (parseFloat(row.querySelector(".divisao-valor").value) || 0), 0);
 }
@@ -8426,7 +8426,7 @@ function recebidosDaVenda(v) {
     // hora, então conta como recebido na data da venda.
     if (Array.isArray(v.pagamentosDivididos)) {
       v.pagamentosDivididos.forEach(p => {
-        if (p.forma_pagamento === "PIX") itens.push({ valor: p.valor || 0, data: v.data || null });
+        if (p.forma_pagamento === "PIX" || p.forma_pagamento === "DINHEIRO") itens.push({ valor: p.valor || 0, data: v.data || null });
       });
     }
     return itens;
@@ -9616,7 +9616,7 @@ function startEditVenda(vendaId) {
   }
 
   const isTrademaster = v.formaPagamento === "BOLETO TRADEMASTER";
-  const temParcelas = v.formaPagamento !== "" && v.formaPagamento !== "PIX";
+  const temParcelas = v.formaPagamento !== "" && v.formaPagamento !== "PIX" && v.formaPagamento !== "DINHEIRO";
   document.getElementById("rowParcelas").style.display = temParcelas ? "" : "none";
   document.getElementById("rowTrademaster").style.display = isTrademaster ? "" : "none";
   document.getElementById("venValorRecebido").required = isTrademaster;
@@ -10387,7 +10387,7 @@ function initForms() {
   document.getElementById("venFormaPagamento").addEventListener("change", (e) => {
     const forma = e.target.value;
     const isTrademaster = forma === "BOLETO TRADEMASTER";
-    const temParcelas = forma !== "" && forma !== "PIX";
+    const temParcelas = forma !== "" && forma !== "PIX" && forma !== "DINHEIRO";
 
     document.getElementById("rowParcelas").style.display = temParcelas ? "" : "none";
     if (!temParcelas) document.getElementById("venParcelas").value = "";
@@ -10402,7 +10402,7 @@ function initForms() {
     // pagamento sem ficar "pago" de sobra; mexer no status à mão solta a marca.
     const statusSel = document.getElementById("venStatusPagamento");
     const dataPagInp = document.getElementById("venDataPagamento");
-    if (forma === "PIX") {
+    if (forma === "PIX" || forma === "DINHEIRO") {
       statusSel.value = "pago";
       statusSel.dataset.autoPix = "1";
       if (!dataPagInp.value) dataPagInp.value = document.getElementById("venData").value || todayISO();
@@ -10499,7 +10499,7 @@ function initForms() {
 
     const formaPagamento = document.getElementById("venFormaPagamento").value;
     const isTrademaster = formaPagamento === "BOLETO TRADEMASTER";
-    const temParcelas = formaPagamento !== "" && formaPagamento !== "PIX";
+    const temParcelas = formaPagamento !== "" && formaPagamento !== "PIX" && formaPagamento !== "DINHEIRO";
     const valorRecebidoRaw = document.getElementById("venValorRecebido").value;
     if (isTrademaster && !valorRecebidoRaw) { toast("Informe o valor recebido para Boleto Trademaster."); return; }
     const parcelasRaw = document.getElementById("venParcelas").value.trim();
