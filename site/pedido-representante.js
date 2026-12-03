@@ -1153,6 +1153,16 @@ function getPrecoProdutoRep(codigo, regiao, tipoCliente, condicao) {
   return p ? Number(p.preco) : null;
 }
 
+// Agrícola/Florestal só vende para Consumo e Revenda: esconde os demais tipos do filtro.
+function restringirTiposPorCategoria(idCategoria, idTipo) {
+  const sel = document.getElementById(idTipo);
+  if (!sel) return;
+  const agro = document.getElementById(idCategoria).value === "AGRICOLA_FLORESTAL";
+  Array.from(sel.options).forEach(o => { o.hidden = agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS; });
+  const atual = sel.options[sel.selectedIndex];
+  if (atual && atual.hidden) sel.value = "CONSUMO";
+}
+
 function populateRepCatalogoFiltros() {
   const selCategoria = document.getElementById("repCatFiltroCategoria");
   const atual = selCategoria.value;
@@ -1225,6 +1235,7 @@ function catalogoProdutosVisiveisRep(search, categoria) {
 
 function renderRepCatalogo() {
   populateRepCatalogoFiltros();
+  restringirTiposPorCategoria("repCatFiltroCategoria", "repCatTipoClienteView");
 
   const search = (document.getElementById("repCatSearch").value || "").trim().toLowerCase();
   const categoria = document.getElementById("repCatFiltroCategoria").value;

@@ -2885,6 +2885,16 @@ function populateCatalogoCondicao() {
   }
 }
 
+// Agrícola/Florestal só vende para Consumo e Revenda: esconde os demais tipos do filtro.
+function restringirTiposPorCategoria(idCategoria, idTipo) {
+  const sel = document.getElementById(idTipo);
+  if (!sel) return;
+  const agro = document.getElementById(idCategoria).value === "AGRICOLA_FLORESTAL";
+  Array.from(sel.options).forEach(o => { o.hidden = agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS; });
+  const atual = sel.options[sel.selectedIndex];
+  if (atual && atual.hidden) sel.value = "CONSUMO";
+}
+
 function populateCatalogoTipoCliente() {
   const opcoesHtml = TIPO_CLIENTE_OPCOES.map(t => `<option value="${escapeAttr(t)}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
   // "Todos os tipos" só existe no filtro da lista (mostra todos os pneus, sem valores); o
@@ -3083,6 +3093,7 @@ function renderCatalogo() {
   populateCatalogoFiltroCategoria();
   populateCatalogoCondicao();
   populateCatalogoTipoCliente();
+  restringirTiposPorCategoria("catFiltroCategoria", "catTipoCliente");
 
   const search = (document.getElementById("catSearch").value || "").trim().toLowerCase();
   const categoria = document.getElementById("catFiltroCategoria").value;
