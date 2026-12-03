@@ -44,7 +44,7 @@ const UF_LIST = [
 ];
 
 const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
-const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X", "5X", "6X"];
+const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
 const CATALOGO_TODOS_TIPOS = "TODOS"; // valor do filtro "Tipo de cliente" que lista todos os pneus
 const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA"];
 const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda", FROTA: "Frota/TTD", CONSUMO: "Consumo" };
