@@ -1071,7 +1071,7 @@ function primeiraViewPermitida() {
 // qualquer tela por cima.
 function viewPermitida(view) {
   // "Acesso de uma pessoa" (Administração > Usuários): só administrador, mesmo sem a tela estar na lista de telas visíveis
-  if (view === "usuario-acesso") return !!currentUserIsAdmin;
+  if (view === "usuario-acesso" || view === "administracao") return !!currentUserIsAdmin;
   // administrador abre qualquer tela (Varejo, Sem Venda, Atacado e Encomenda)
   if (currentUserIsAdmin) return true;
   // Atacado e Encomenda (telas "crm-") têm papel próprio (Administração > Usuários), fora da lista de telas visíveis
