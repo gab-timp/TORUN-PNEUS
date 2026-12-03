@@ -204,3 +204,4 @@
 .adm-dica{margin-top:12px;padding:11px 14px;border:1px solid var(--line);border-radius:10px;background:var(--paper);font-size:12.5px;color:var(--ink-soft);line-height:1.45;}
 .adm-sw:checked{background:var(--orange);}
 .adm-sw:checked::after{background:#fff;}
+.nav-item.tela-oculta,.nav-group.tela-oculta{display:none !important;}

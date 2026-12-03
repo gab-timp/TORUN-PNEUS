@@ -68,7 +68,8 @@ function aplicarSistema(sistema) {
   document.title = admin ? "TORUN PNEUS · Administração" : semVenda ? "TORUN PNEUS · Sem Venda" : crm ? `TORUN PNEUS · ${CRM_SISTEMAS[sistema]}` : "TORUN PNEUS · Painel de Controle";
   if (crm) crmEntrarNoSistema(sistema);
   if (admin) { admAbrirSecao("usu"); return; }
-  setView(semVenda ? "sv-dashboard" : crm ? crmViewInicial() : primeiraViewPermitida());
+  if (semVenda && typeof aplicarTelasSvCrmNoMenu === "function") aplicarTelasSvCrmNoMenu();
+  setView(semVenda ? primeiraTelaSvCrm("sv-dashboard", "navSemVenda") : crm ? crmViewInicial() : primeiraViewPermitida());
 }
 
 function mostrarEscolhaSistema() {

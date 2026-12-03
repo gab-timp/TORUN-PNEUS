@@ -31,6 +31,8 @@ let crmTemCarteira = false; // gestão com carteira própria (user_roles.crm_tem
 let crmPodeVarejo = true; // user_roles.pode_acessar_varejo (sql/acesso_varejo_chave.sql); sem a coluna ou sem o perfil, vale ligado
 let crmPodePortal = false; // user_roles.pode_acessar_portal_representante (sql/acesso_portal_representante.sql): login do escritório que também abre o portal de pedidos
 let crmRepresentante = null; // login de representante: nome do cadastro tipo representante (user_roles.crm_representante); sem papel no CRM
+let telasSvLiberadas = null;  // user_roles.telas_sem_venda (sql/acesso_telas_sem_venda_crm.sql): telas do Sem Venda liberadas; nulo = todas
+let telasCrmLiberadas = null; // user_roles.telas_crm: idem para Atacado e Encomenda (só esconde telas que o papel já permitiria)
 let crmSistemas = [];   // ['atacado', 'encomenda'] (só do executivo: pode ter um ou os dois)
 
 const crmState = { carteira: [], contatos: [], ligacoes: [], historico: [], perfis: new Map(), filiais: [], pneus: [], perfilIndisponivel: false, clientes: new Map(), clientesIndisponivel: false, prospectsDisponivel: false, representantesDisponivel: false, fat: new Map(), fatDisponivel: false };
@@ -48,6 +50,8 @@ function crmDefinirPerfil(r) {
   crmRepresentante = (r && r.crm_representante) || null;
   crmPodeVarejo = !(r && r.pode_acessar_varejo === false);
   crmPodePortal = !!(r && r.pode_acessar_portal_representante === true);
+  telasSvLiberadas = r && Array.isArray(r.telas_sem_venda) ? r.telas_sem_venda : null;
+  telasCrmLiberadas = r && Array.isArray(r.telas_crm) ? r.telas_crm : null;
   // a lista nova (user_roles.crm_sistemas); sem ela vale o sistema único de antes
   const lista = r && Array.isArray(r.crm_sistemas) ? r.crm_sistemas : (r && r.crm_sistema ? [r.crm_sistema] : []);
   crmSistemas = Object.keys(CRM_SISTEMAS).filter(k => lista.includes(k));
@@ -59,6 +63,27 @@ function crmPapelEfetivo() {
 }
 // o Torun (Varejo) é de todos, menos de quem tem a chave desligada em Administração > Usuários (administrador sempre tem)
 function temAcessoVarejo() { return currentUserIsAdmin || crmPodeVarejo; }
+// tela do Sem Venda / do CRM liberada na lista da pessoa (Administração > Usuários). Administrador vê tudo; telas fora das listas
+// (ex.: painel do representante) não são controladas por aqui.
+function telaSvCrmLiberada(view) {
+  if (currentUserIsAdmin) return true;
+  const lista = String(view).startsWith("sv-") ? telasSvLiberadas : String(view).startsWith("crm-") && view !== "crm-meu-painel" ? telasCrmLiberadas : null;
+  return !lista || lista.includes(view);
+}
+// esconde do menu as telas fora da lista (e o grupo que ficou sem nenhuma)
+function aplicarTelasSvCrmNoMenu() {
+  document.querySelectorAll("#navSemVenda .nav-item, #navCrm .nav-item").forEach(b => b.classList.toggle("tela-oculta", !telaSvCrmLiberada(b.dataset.view)));
+  document.querySelectorAll("#navSemVenda .nav-group, #navCrm .nav-group").forEach(g => {
+    const itens = g.querySelectorAll(".nav-item");
+    g.classList.toggle("tela-oculta", itens.length > 0 && Array.from(itens).every(b => b.classList.contains("tela-oculta")));
+  });
+}
+// primeira tela da lista, na ordem do menu, quando a tela de entrada não está liberada
+function primeiraTelaSvCrm(preferida, navId) {
+  if (telaSvCrmLiberada(preferida)) return preferida;
+  const b = Array.from(document.querySelectorAll("#" + navId + " .nav-item")).find(x => telaSvCrmLiberada(x.dataset.view));
+  return b ? b.dataset.view : preferida;
+}
 function temAcessoCrm() { return currentUserIsAdmin || !!crmPapelEfetivo(); }
 function crmEhExecutivo() { return crmPapelEfetivo() === "executivo"; }
 function crmPodeEscrever() { return currentUserRole !== "viewer"; }
@@ -94,6 +119,7 @@ function crmTemKanban() { return true; }
 // chamado pelo aplicarSistema do semvenda.js ao entrar em Atacado ou Encomenda: o sistema aberto vale pra todas as telas
 function crmEntrarNoSistema(sistema) {
   crmAplicarMenuGestao();
+  aplicarTelasSvCrmNoMenu();
   crmUi.sistema = sistema;
   crmUi.fichaId = null;
   ["crmCliBusca", "crmCliTipo", "crmCliSituacao", "crmCliExecutivo", "crmCliRepresentante"].forEach(id => {
@@ -129,7 +155,7 @@ function crmAplicarMenuGestao() {
 // quem tem carteira própria começa em Hoje; gestão e financeiro, na lista de clientes
 function crmViewInicial() {
   if (crmRepresentante && !currentUserIsAdmin) return "crm-meu-painel";
-  return crmTemCarteiraPropria() ? "crm-hoje" : "crm-clientes";
+  return primeiraTelaSvCrm(crmTemCarteiraPropria() ? "crm-hoje" : "crm-clientes", "navCrm");
 }
 
 /* ---------------- dados ---------------- */

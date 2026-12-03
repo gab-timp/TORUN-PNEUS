@@ -20,7 +20,22 @@ const USR_TIPOS_PNEU = [
   { k: "OUTRO", n: "Outro", d: "Moto, OTR, remold e sem classificação" }
 ];
 
+// telas do Sem Venda e do CRM que a pessoa pode abrir (user_roles.telas_sem_venda / telas_crm, sql/acesso_telas_sem_venda_crm.sql). Lista nula = todas.
+const USR_TELAS_SV = [
+  { key: "sv-dashboard", label: "Dashboard" }, { key: "sv-estoque", label: "Estoque" }, { key: "sv-previsto", label: "Estoque Previsto" },
+  { key: "sv-produtos", label: "Produtos" }, { key: "sv-catalogo", label: "Catálogo" }, { key: "sv-clientes", label: "Clientes" },
+  { key: "sv-reserva", label: "Reserva" }, { key: "sv-relatoriopreco", label: "Propostas" }, { key: "sv-armazenagem", label: "Armazenagem" },
+  { key: "sv-relatorios", label: "Relatórios" }
+];
+const USR_TELAS_CRM = [
+  { key: "crm-hoje", label: "Hoje" }, { key: "crm-clientes", label: "Clientes" }, { key: "crm-fornecedores", label: "Fornecedores" },
+  { key: "crm-ligacoes", label: "Ligações" }, { key: "crm-desempenho", label: "Ligações e desempenho" }, { key: "crm-dashboard", label: "Dashboard" },
+  { key: "crm-faturamento", label: "Faturamento" }, { key: "crm-relatorio", label: "Relatório de comissão" }, { key: "crm-metas", label: "Metas e comissões" }
+];
+const USR_TELAS_EXTRA = { telas_sem_venda: { defs: USR_TELAS_SV, nome: "Sem Venda" }, telas_crm: { defs: USR_TELAS_CRM, nome: "CRM" } };
+
 const USR_BASE = {
+  telas_sem_venda: null, telas_crm: null,
   tipos_pneu_liberados: null,
   role: "editor", is_admin: false, pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_acessar_sem_venda: false,
   pode_acessar_portal_representante: false, pode_reservar_processos: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
@@ -66,6 +81,11 @@ function usrValoresDe(row) {
   // carteira própria só existe para a gestão (administrador sem papel conta como gestão)
   v.crm_tem_carteira = (v.crm_papel === "gestao" || (!v.crm_papel && v.is_admin)) && row.crm_tem_carteira === true;
   v.visible_views = Array.isArray(row.visible_views) ? row.visible_views.slice() : null;
+  Object.keys(USR_TELAS_EXTRA).forEach(campo => {
+    const defs = USR_TELAS_EXTRA[campo].defs;
+    const marcadas = Array.isArray(row[campo]) ? defs.map(d => d.key).filter(k => row[campo].includes(k)) : null;
+    v[campo] = marcadas && marcadas.length < defs.length ? marcadas : null;
+  });
   // lista nula (ou com todos os tipos) = sem restrição
   const tipos = Array.isArray(row.tipos_pneu_liberados) ? USR_TIPOS_PNEU.map(t => t.k).filter(k => row.tipos_pneu_liberados.includes(k)) : null;
   v.tipos_pneu_liberados = tipos && tipos.length < USR_TIPOS_PNEU.length ? tipos : null;
@@ -108,6 +128,26 @@ function usrTextoTipos(lista) {
 }
 
 // cartão "Tipos de pneu liberados" (só para quem usa o portal do representante e se o banco já tem a coluna)
+// caixinhas de telas do Sem Venda / do CRM (mesmo desenho das telas do Torun)
+function usrBlocoTelas(f, colunas, campo) {
+  if (!colunas.has(campo)) return "";
+  const { defs, nome } = USR_TELAS_EXTRA[campo];
+  const marcadas = f[campo] === null ? defs.map(d => d.key) : f[campo];
+  return `<div class="usr-bloco-telas">
+    <div class="usr-atalhos"><span class="usr-rot">Telas liberadas no ${nome}</span>
+      <button type="button" class="btn small outline" data-usrtelasextra="${campo}">Todas</button></div>
+    <div class="usr-telas">
+      ${defs.map(d => `<label class="usr-tela ${marcadas.includes(d.key) ? "on" : ""}"><input type="checkbox" data-usrtelaextra="${campo}" data-usrtelakey="${d.key}" ${marcadas.includes(d.key) ? "checked" : ""}>${escapeHtml(d.label)}</label>`).join("")}
+    </div>
+    ${campo === "telas_crm" ? '<div class="muted usr-sub usr-sub-cima">As caixinhas só escondem telas. O papel acima continua decidindo o que a pessoa pode ver (ex.: o executivo só vê a própria carteira).</div>' : ""}
+  </div>`;
+}
+
+function usrTextoTelasExtra(campo, lista) {
+  if (lista === null || lista === undefined) return "todas as telas";
+  return `${lista.length} de ${USR_TELAS_EXTRA[campo].defs.length} telas`;
+}
+
 function usrCartaoTiposPneu(f, colunas) {
   if (!colunas.has("tipos_pneu_liberados") || !(f.role === "representante" || f.pode_acessar_portal_representante)) return "";
   const marcados = f.tipos_pneu_liberados === null ? USR_TIPOS_PNEU.map(t => t.k) : f.tipos_pneu_liberados;
@@ -645,6 +685,7 @@ function usrDiferencas() {
   if (f.role !== o.role) itens.push(["Papel no Torun", USR_PAPEL_VAREJO[o.role], USR_PAPEL_VAREJO[f.role]]);
   if (!igual(f.visible_views, o.visible_views)) itens.push(["Telas do Torun", usrTextoTelas(o.visible_views), usrTextoTelas(f.visible_views)]);
   if (f.pode_acessar_sem_venda !== o.pode_acessar_sem_venda) itens.push(["Sem Venda", o.pode_acessar_sem_venda ? "liberado" : "sem acesso", f.pode_acessar_sem_venda ? "liberado" : "sem acesso"]);
+  Object.keys(USR_TELAS_EXTRA).forEach(campo => { if (!igual(f[campo], o[campo])) itens.push([`Telas do ${USR_TELAS_EXTRA[campo].nome}`, usrTextoTelasExtra(campo, o[campo]), usrTextoTelasExtra(campo, f[campo])]); });
   if (f.crm_papel !== o.crm_papel || f.crm_representante !== o.crm_representante || !igual(f.crm_sistemas, o.crm_sistemas)) itens.push(["Papel no CRM", usrTextoCrm(o.crm_papel, o.crm_sistemas, o.crm_representante), usrTextoCrm(f.crm_papel, f.crm_sistemas, f.crm_representante)]);
   if (f.crm_tem_carteira !== o.crm_tem_carteira) itens.push(["Carteira própria da gestão", o.crm_tem_carteira ? "sim" : "não", f.crm_tem_carteira ? "sim" : "não"]);
   if (f.is_admin !== o.is_admin) itens.push(["Administrador", sim(o.is_admin), sim(f.is_admin)]);
@@ -745,7 +786,8 @@ function usrRenderAcesso() {
         ${colunas.has("pode_reservar_processos") && (f.role === "representante" || f.pode_acessar_portal_representante)
           ? `<div class="card usr-card-unico">${usrSwitch("pode_reservar_processos", "Pode reservar processos", "No Estoque Previsto do portal, reserva parte das quantidades dos processos vinculados a ele e gera proposta a partir da reserva.", false, "")}</div>` : ""}
 
-        <div class="card usr-card-unico">${usrSwitch("pode_acessar_sem_venda", "Sem Venda", "Estoque previsto, catálogo, reservas e armazenagem dos pneus comprados a mais.", false, row.is_admin ? "(administrador sempre acessa)" : "")}</div>
+        <div class="card usr-card-unico">${usrSwitch("pode_acessar_sem_venda", "Sem Venda", "Estoque previsto, catálogo, reservas e armazenagem dos pneus comprados a mais.", false, row.is_admin ? "(administrador sempre acessa)" : "")}
+          ${f.pode_acessar_sem_venda && !row.is_admin ? usrBlocoTelas(f, colunas, "telas_sem_venda") : ""}</div>
 
         <div class="card">
           <div class="card-head"><h2>Atacado e Encomenda (CRM)</h2></div>
@@ -770,6 +812,7 @@ function usrRenderAcesso() {
                 ${Object.entries(USR_SISTEMA).map(([id, rot]) => `<button type="button" class="usr-perfil ${f.crm_sistemas.includes(id) ? "on" : ""}" role="checkbox" aria-checked="${f.crm_sistemas.includes(id)}" data-usrcrmsis="${id}"><b>${f.crm_sistemas.includes(id) ? "✓ " : ""}${rot}</b><span>${id === "atacado" ? "Kanban, Hoje e carteira própria do Atacado." : "Hoje e carteira própria da Encomenda."}</span></button>`).join("")}
               </div>
               <div class="muted usr-sub usr-sub-cima">${f.crm_sistemas.length === 2 ? "Vê só as próprias carteiras do Atacado e da Encomenda e troca entre os dois sistemas." : f.crm_sistemas.length === 1 ? "Vê só a própria carteira " + (f.crm_sistemas[0] === "atacado" ? "do Atacado." : "da Encomenda.") : "Marque pelo menos um sistema."}</div></div>` : ""}
+            ${f.crm_papel && !row.is_admin ? usrBlocoTelas(f, colunas, "telas_crm") : ""}
             ${f.crm_papel === "gestao" || (!f.crm_papel && row.is_admin) ? (colunas.has("crm_tem_carteira")
               ? `<div class="usr-linha-seg"><button type="button" class="usr-perfil ${f.crm_tem_carteira ? "on" : ""}" role="switch" aria-checked="${f.crm_tem_carteira}" data-usrcrmcart="1"><b>${f.crm_tem_carteira ? "✓ " : ""}Também tem carteira própria</b><span>${f.crm_tem_carteira ? "Aparece como responsável ao adicionar cliente, abre em Hoje e registra ligações nos clientes dela." : "Desligado: só lê as carteiras e redistribui. Não tem clientes próprios."}</span></button></div>`
               : '<div class="muted usr-sub usr-sub-cima">Para dar carteira própria à gestão, rode sql/crm_gestao_carteira_propria.sql no Supabase.</div>') : ""}
@@ -846,6 +889,7 @@ async function usrSalvarAcesso() {
   if (f.nome.trim() !== o.nome.trim()) payload.nome = f.nome.trim();
   ["role", "visible_views", "pode_acessar_sem_venda", "is_admin", "pode_autorizar_gerencia", "pode_exportar_backup"].forEach(k => { if (mudou(k)) payload[k] = f[k]; });
   if (colunas.has("pode_acessar_portal_representante") && mudou("pode_acessar_portal_representante")) payload.pode_acessar_portal_representante = f.pode_acessar_portal_representante;
+  Object.keys(USR_TELAS_EXTRA).forEach(campo => { if (colunas.has(campo) && mudou(campo)) payload[campo] = f[campo]; });
   if (colunas.has("tipos_pneu_liberados") && mudou("tipos_pneu_liberados")) payload.tipos_pneu_liberados = f.tipos_pneu_liberados;
   if (colunas.has("pode_reservar_processos") && mudou("pode_reservar_processos")) payload.pode_reservar_processos = f.pode_reservar_processos;
   if (colunas.has("crm_tem_carteira") && mudou("crm_tem_carteira")) payload.crm_tem_carteira = f.crm_tem_carteira;
@@ -888,7 +932,7 @@ async function usrDescartar() {
 /* ---------------- eventos ---------------- */
 
 function usrCliqueAcesso(e) {
-  const t = e.target.closest("[data-usrvoltar],[data-usrdescartar],[data-usrsalvar],[data-usrrole],[data-usrtelas],[data-usrcrm],[data-usrcrmsis],[data-usrcrmcart],[data-usravancado],[data-usrsenha],[data-usrtipos]");
+  const t = e.target.closest("[data-usrvoltar],[data-usrdescartar],[data-usrsalvar],[data-usrrole],[data-usrtelas],[data-usrcrm],[data-usrcrmsis],[data-usrcrmcart],[data-usravancado],[data-usrsenha],[data-usrtipos],[data-usrtelasextra]");
   if (!t || !usrUi.form) { if (t && t.dataset.usrvoltar) setView("administracao"); return; }
   if (t.dataset.usrsenha) { usrAbrirSenha(); return; }
   if (t.dataset.usrvoltar) { usrDescartar(); return; }
@@ -905,6 +949,7 @@ function usrCliqueAcesso(e) {
     f.crm_sistema = f.crm_sistemas[0] || null;
   }
   else if (t.dataset.usrtipos) { usrUi.tiposEscolhido = true; usrUi.form.tipos_pneu_liberados = t.dataset.usrtipos === "todos" ? null : []; }
+  else if (t.dataset.usrtelasextra) usrUi.form[t.dataset.usrtelasextra] = null;
   else if (t.dataset.usrcrmcart) usrUi.form.crm_tem_carteira = !usrUi.form.crm_tem_carteira;
   else if (t.dataset.usravancado) usrUi.avancadoAberto = !usrUi.avancadoAberto;
   usrRenderAcesso();
@@ -915,6 +960,16 @@ function usrMudancaAcesso(e) {
   const tela = e.target.closest("[data-usrtela]");
   const sw = e.target.closest("[data-usrsw]");
   const tipo = e.target.closest("[data-usrtipo]");
+  const extra = e.target.closest("[data-usrtelaextra]");
+  if (extra) {
+    const campo = extra.dataset.usrtelaextra, defs = USR_TELAS_EXTRA[campo].defs, f = usrUi.form;
+    const atuais = f[campo] === null ? defs.map(d => d.key) : f[campo];
+    const novas = defs.map(d => d.key).filter(k => k === extra.dataset.usrtelakey ? extra.checked : atuais.includes(k));
+    if (!novas.length) toast("Deixe pelo menos uma tela liberada.");
+    else f[campo] = novas.length === defs.length ? null : novas;
+    usrRenderAcesso();
+    return;
+  }
   if (tipo) {
     usrUi.tiposEscolhido = true;
     const f = usrUi.form;

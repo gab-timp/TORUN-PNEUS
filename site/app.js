@@ -1076,6 +1076,7 @@ function viewPermitida(view) {
   // administrador abre qualquer tela (Varejo, Sem Venda, Atacado e Encomenda)
   if (currentUserIsAdmin) return true;
   // Atacado e Encomenda (telas "crm-") têm papel próprio (Administração > Usuários), fora da lista de telas visíveis
+  if (typeof telaSvCrmLiberada === "function" && !telaSvCrmLiberada(view)) return false;
   if (view === "crm-meu-painel") return typeof crmPodeVerPainelRep === "function" ? crmPodeVerPainelRep() : false;
   if (view === "crm-relatorio") return typeof crmPodeVerFaturamento === "function" ? crmPodeVerFaturamento() : false;
   if (view === "crm-faturamento") return typeof crmPodeVerFaturamento === "function" ? crmPodeVerFaturamento() : false;
