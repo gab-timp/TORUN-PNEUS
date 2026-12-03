@@ -81,8 +81,10 @@ const SV_REPORT_DEFS = {
     build(de, ate, filtro, codigos, agrupar, filtro2) {
       const calc = svCalcularEstoque();
       const modo = filtro || "falta";
+      const statusEscolhido = modo.startsWith("st:") ? modo.slice(3) : ""; // "st:PRESENCIADO" = só os processos nesse status
       let procs = svState.previsoes.slice();
-      if (modo === "falta") procs = procs.filter(p => !svStatusChegou(p.status));
+      if (statusEscolhido) procs = procs.filter(p => p.status === statusEscolhido);
+      else if (modo === "falta") procs = procs.filter(p => !svStatusChegou(p.status));
       else if (modo === "chegou") procs = procs.filter(p => svStatusChegou(p.status));
       if (filtro2) procs = procs.filter(p => filtro2 === SV_REL_SEM_ARMAZEM ? !p.armazem : p.armazem === filtro2);
       // com período de chegada escolhido, processo sem data de chegada fica de fora
@@ -127,7 +129,7 @@ const SV_REPORT_DEFS = {
 
       const custos = procs.map(p => svCustoDoProcesso(p));
       const livreCaminho = rows.reduce((s, r) => s + (r.livre || 0), 0);
-      const modoTxt = modo === "chegou" ? "Só o que já chegou" : modo === "tudo" ? "Todos os processos" : "Só o que falta chegar";
+      const modoTxt = statusEscolhido ? `Status: ${statusEscolhido.charAt(0) + statusEscolhido.slice(1).toLowerCase()}` : modo === "chegou" ? "Só o que já chegou" : modo === "tudo" ? "Todos os processos" : "Só o que falta chegar";
       const summaryLines = [
         { label: "Processos incluídos", value: fmt(procs.length) },
         { label: "Processos sem custo informado", value: fmt(custos.filter(c => !c.temCusto).length) },
@@ -238,6 +240,22 @@ function svRenderRelatorios() {
   svRelPreencherSelect("svRelEstArmazem", "Todos os armazéns", armazens);
   svRelPreencherSelect("svRelEstMarca", "Todas as marcas", marcas);
   svRelPreencherSelect("svRelPrevArmazem", "Todos os armazéns", armazens);
+  // "Mostrar" do Estoque previsto: as 3 opções fixas do HTML + um status específico (valor "st:STATUS")
+  const mostrar = document.getElementById("svRelPrevMostrar");
+  if (mostrar) {
+    const atual = mostrar.value;
+    mostrar.querySelectorAll("optgroup").forEach(g => g.remove());
+    const grupo = document.createElement("optgroup");
+    grupo.label = "Um status específico";
+    SV_PREVISTO_STATUS.forEach(s => {
+      const o = document.createElement("option");
+      o.value = "st:" + s;
+      o.textContent = s.charAt(0) + s.slice(1).toLowerCase();
+      grupo.appendChild(o);
+    });
+    mostrar.appendChild(grupo);
+    if ([...mostrar.options].some(o => o.value === atual)) mostrar.value = atual;
+  }
   svRelPreencherSelect("svRelResVendedor", "Todos os vendedores", vendedores);
   svRelPreencherSelect("svRelResRepresentante", "Todos os representantes", representantes);
   svRelPreencherSelect("svRelResArmazem", "Todos os armazéns", armazens);
