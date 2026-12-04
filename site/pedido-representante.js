@@ -46,9 +46,15 @@ const UF_LIST = [
 const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
 const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
 const CATALOGO_TODOS_TIPOS = "TODOS"; // valor do filtro "Tipo de cliente" que lista todos os pneus
-const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA"];
-const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda/TTD/Consumo contribuinte", CONSUMO: "Consumo" };
-const UF_PARA_REGIAO = { SC: "SC", RS: "RS", PR: "PR", MG: "MG", MT: "MT" };
+const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA", "INDUSTRIA"];
+const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda/TTD/Consumo contribuinte", CONSUMO: "Consumo", INDUSTRIA: "Indústria" };
+// Regiões da tabela Indústria (só pneu Cargas/TBR); as demais tabelas usam CATALOGO_REGIOES.
+const CATALOGO_REGIOES_INDUSTRIA = ["SC", "RS", "PR", "SP", "MG"];
+// união das regiões, para os seletores de região que não dependem de um tipo (filtros, pedido, relatório)
+const CATALOGO_REGIOES_FILTRO = ["SC", "RS", "PR", "SP", "MG", "MT"];
+function regioesDoTipo(tipo) { return tipo === "INDUSTRIA" ? CATALOGO_REGIOES_INDUSTRIA : CATALOGO_REGIOES; }
+
+const UF_PARA_REGIAO = { SC: "SC", RS: "RS", PR: "PR", SP: "SP", MG: "MG", MT: "MT" };
 const CATEGORIA_LABEL = { PASSEIO: "Passeio", CARGAS_TBR: "Cargas/TBR", AGRICOLA_FLORESTAL: "Agrícola/Florestal", OUTRO: "Outro" };
 const MES_ABREV = {
   "01": "Jan", "02": "Fev", "03": "Mar", "04": "Abr", "05": "Mai", "06": "Jun",
@@ -716,7 +722,7 @@ async function afterLogin() {
 
   document.getElementById("repDataPedido").textContent = formatDateBR(todayISO());
   document.getElementById("preCadEstado").innerHTML = UF_LIST.map(uf => `<option value="${uf}">${uf}</option>`).join("");
-  document.getElementById("repCatalogoRegiao").innerHTML = `<option value="">Selecione…</option>` + CATALOGO_REGIOES.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+  document.getElementById("repCatalogoRegiao").innerHTML = `<option value="">Selecione…</option>` + CATALOGO_REGIOES_FILTRO.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
   document.getElementById("repCatalogoCondicao").innerHTML = `<option value="">Selecione…</option>` + CATALOGO_CONDICOES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   const tipoClienteOpcoesHtml = `<option value="">Selecione…</option>` + TIPO_CLIENTE_OPCOES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
   document.getElementById("repCatalogoTipoCliente").innerHTML = tipoClienteOpcoesHtml;
@@ -1160,6 +1166,18 @@ function categoriaTemConsumo(categoria) {
   return normalizarCategoria(bruta) === "PASSEIO";
 }
 
+// Indústria só existe para Cargas/TBR.
+function categoriaTemIndustria(categoria) {
+  return normalizarCategoria((categoria || "").trim()) === "CARGASTBR";
+}
+
+// Consumo = só Passeio (e sem categoria); Indústria = só Cargas/TBR; os demais tipos valem para todas.
+function tipoValeParaCategoria(tipo, categoria) {
+  if (tipo === "CONSUMO") return categoriaTemConsumo(categoria);
+  if (tipo === "INDUSTRIA") return categoriaTemIndustria(categoria);
+  return true;
+}
+
 // Agrícola/Florestal só vende para Consumo e Revenda; Consumo só existe para Passeio. Esconde do filtro
 // os tipos que não valem para a categoria escolhida.
 function restringirTiposPorCategoria(idCategoria, idTipo) {
@@ -1168,9 +1186,10 @@ function restringirTiposPorCategoria(idCategoria, idTipo) {
   const cat = document.getElementById(idCategoria).value;
   const agro = cat === "AGRICOLA_FLORESTAL";
   const semConsumo = !!cat && !categoriaTemConsumo(cat);
+  const semIndustria = !!cat && !categoriaTemIndustria(cat);
   Array.from(sel.options).forEach(o => {
     o.hidden = (agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS)
-      || (semConsumo && o.value === "CONSUMO");
+      || (semConsumo && o.value === "CONSUMO") || (semIndustria && o.value === "INDUSTRIA");
   });
   const atual = sel.options[sel.selectedIndex];
   if (atual && atual.hidden) {
@@ -1198,7 +1217,7 @@ function populateRepCatalogoFiltros() {
   }
   const selRegiao = document.getElementById("repCatRegiao");
   if (selRegiao.options.length <= 1) {
-    selRegiao.innerHTML = `<option value="">Todas as regiões</option>` + CATALOGO_REGIOES.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+    selRegiao.innerHTML = `<option value="">Todas as regiões</option>` + CATALOGO_REGIOES_FILTRO.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
   }
 
   const opcoesHtml = TIPO_CLIENTE_OPCOES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
@@ -1222,13 +1241,14 @@ function buildPrecoMatrixHtmlRep(codigo, tipoCliente) {
   if (precos.length === 0) {
     return `<div class="muted" style="padding:8px 0;">Nenhum preço cadastrado para este produto (${escapeHtml(TIPO_CLIENTE_LABEL[tipoCliente] || tipoCliente)}) ainda.</div>`;
   }
+  const regs = regioesDoTipo(tipoCliente);
   const linhas = CATALOGO_CONDICOES.map(cond => {
-    const cells = CATALOGO_REGIOES.map(r => precos.find(x => x.regiao === r && x.condicao_pagamento === cond));
+    const cells = regs.map(r => precos.find(x => x.regiao === r && x.condicao_pagamento === cond));
     if (cells.every(c => !c)) return "";
     return `<tr><td class="mono">${escapeHtml(cond)}</td>${cells.map(c => `<td class="num mono">${c ? formatMoney(Number(c.preco)) : "—"}</td>`).join("")}</tr>`;
   }).join("");
   return `<div class="table-wrap"><table class="catalogo-preco-table">
-    <thead><tr><th>Parcelamento</th>${CATALOGO_REGIOES.map(r => `<th>${escapeHtml(r)}</th>`).join("")}</tr></thead>
+    <thead><tr><th>Parcelamento</th>${regs.map(r => `<th>${escapeHtml(r)}</th>`).join("")}</tr></thead>
     <tbody>${linhas}</tbody>
   </table></div>`;
 }
@@ -1264,8 +1284,8 @@ function renderRepCatalogo() {
   const tipoFiltro = todosTipos ? "" : tipoCliente;
 
   let rows = catalogoProdutosVisiveisRep(search, categoria);
-  // Consumo só existe para Passeio: nessa visão os demais pneus nem entram na lista
-  if (tipoFiltro === "CONSUMO") rows = rows.filter(p => categoriaTemConsumo(p.categoria));
+  // Tipos restritos por categoria (Consumo = Passeio, Indústria = Cargas/TBR): os demais pneus nem entram na lista
+  if (tipoFiltro) rows = rows.filter(p => tipoValeParaCategoria(tipoFiltro, p.categoria));
 
   // Pneu com preço só aparece se tiver preço que bata com TODOS os filtros de preço ativos
   // (tipo de cliente sempre, condição/região quando escolhidas); pneu sem preço NENHUM
@@ -1326,7 +1346,7 @@ function renderRepCatalogo() {
     const statusSaldo = statusEstoque(saldoProduto);
 
     const semPrecoNenhum = !codigosComPreco.has(p.codigo);
-    const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.filter(t => t !== "CONSUMO" || categoriaTemConsumo(p.categoria)).map(t => {
+    const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.filter(t => tipoValeParaCategoria(t, p.categoria)).map(t => {
       const tem = getPrecosDoProdutoRep(p.codigo, t).some(x =>
         (!condicao || x.condicao_pagamento === condicao) && (!regiao || x.regiao === regiao));
       return `<span class="cat-tipo-chip${tem ? " tem" : ""}">${tem ? "✓ " : "— "}${escapeHtml(TIPO_CLIENTE_LABEL[t])}</span>`;
@@ -1335,7 +1355,7 @@ function renderRepCatalogo() {
       .some(x => x.condicao_pagamento === condicaoAtual && (!regiao || x.regiao === regiao));
     // Card compacto: só as regiões COM preço pra essa condição (linha "—" escondida); com
     // região filtrada, mostra só ela. A tabela "Ver todos os prazos" mostra tudo, com "—".
-    const precoPorRegiao = temPrecoNestaCondicao ? CATALOGO_REGIOES
+    const precoPorRegiao = temPrecoNestaCondicao ? regioesDoTipo(tipoCliente)
       .filter(r => !regiao || r === regiao)
       .map(r => ({ r, preco: getPrecoProdutoRep(p.codigo, r, tipoCliente, condicaoAtual) }))
       .filter(x => x.preco !== null)
@@ -1463,9 +1483,8 @@ function openRepCatalogoModal(codigo) {
 
   populateRepCatalogoFiltros();
   const selTipoModal = document.getElementById("repCatalogoModalTipoCliente");
-  const temConsumo = categoriaTemConsumo(p.categoria);
-  Array.from(selTipoModal.options).forEach(o => { o.hidden = o.value === "CONSUMO" && !temConsumo; });
-  if (!temConsumo && selTipoModal.value === "CONSUMO") selTipoModal.value = "FROTA";
+  Array.from(selTipoModal.options).forEach(o => { o.hidden = !tipoValeParaCategoria(o.value, p.categoria); });
+  if (selTipoModal.options[selTipoModal.selectedIndex] && selTipoModal.options[selTipoModal.selectedIndex].hidden) selTipoModal.value = "FROTA";
   renderRepCatalogoModalPrecos(codigo);
 
   document.getElementById("repCatalogoModalOverlay").classList.add("show");
@@ -2096,7 +2115,7 @@ function initRepRelatorioPreco() {
   document.getElementById("repRelPrecoCondicao").innerHTML = `<option value="">Selecione…</option>` +
     CATALOGO_CONDICOES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   document.getElementById("repRelPrecoRegiao").innerHTML = `<option value="">Selecione…</option>` +
-    CATALOGO_REGIOES.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+    CATALOGO_REGIOES_FILTRO.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
   document.getElementById("btnRepRelatorioPreco").addEventListener("click", gerarRelatorioPrecoRep);
 }
 

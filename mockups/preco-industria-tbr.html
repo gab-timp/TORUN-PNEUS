@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabela Indústria TBR</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1c2230;--mut:#6b7385;--line:#dfe3ea;--acc:#e8590c;--accbg:#fff1e8;--ok:#2b8a3e;--new:#1971c2;--newbg:#e7f1fb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--card:#1c2029;--ink:#e8eaf0;--mut:#98a0b3;--line:#2b3140;--acc:#ff8a4c;--accbg:#2c2018;--ok:#6fcf86;--new:#74b3f0;--newbg:#16283a}}
+:root[data-theme="dark"]{--bg:#14171d;--card:#1c2029;--ink:#e8eaf0;--mut:#98a0b3;--line:#2b3140;--acc:#ff8a4c;--accbg:#2c2018;--ok:#6fcf86;--new:#74b3f0;--newbg:#16283a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,sans-serif;padding:20px 16px 48px}
+.wrap{max-width:860px;margin:0 auto}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+h2{font-size:14px;margin:0 0 4px}
+.cap{color:var(--mut);font-size:12.5px;margin:0 0 12px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tab{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--mut);background:var(--bg)}
+.tab.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}
+.tab.new{border-style:dashed;border-color:var(--new);color:var(--new);background:var(--newbg)}
+.tab.new.on{font-weight:700}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:right;font-size:12.5px}
+th:first-child,td:first-child{text-align:left;font-family:ui-monospace,Consolas,monospace}
+th{background:var(--bg);color:var(--mut);font-weight:600}
+th.novo{color:var(--new);background:var(--newbg)}
+td.in{color:var(--mut)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;background:var(--newbg);color:var(--new);margin-left:6px}
+ul{margin:8px 0 0;padding-left:18px}
+li{margin:3px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.cmp{border:1px solid var(--line);border-radius:10px;padding:10px}
+.cmp b{display:block;margin-bottom:4px;font-size:12.5px}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:2px 3px 2px 0;font-size:12px}
+.chip.x{text-decoration:line-through;color:var(--mut);opacity:.6}
+.chip.n{border-color:var(--new);color:var(--new);background:var(--newbg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Tabela de preço Indústria (pneu TBR)</h1>
+  <p class="sub">Mockup para aprovação. Nada foi alterado no sistema ainda.</p>
+
+  <div class="card">
+    <h2>1. Editor de preços — produto da categoria Cargas/TBR</h2>
+    <p class="cap">Aba nova ao lado das outras. Consumo continua escondida (pedido anterior). As regiões da Indústria são só estas 5.</p>
+    <div class="tabs">
+      <span class="tab">Frota/Revenda/TTD/Consumo contribuinte</span>
+      <span class="tab">Revenda c/ ST</span>
+      <span class="tab new on">Indústria</span>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Condição</th><th>SC</th><th>RS</th><th>PR</th><th class="novo">SP</th><th>MG</th></tr></thead>
+      <tbody>
+        <tr><td>A VISTA</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td></tr>
+        <tr><td>30 DIAS</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td></tr>
+        <tr><td>2X</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td></tr>
+        <tr><td>3X</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td></tr>
+        <tr><td>4X</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td><td class="in">—</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>2. Quem vê o quê</h2>
+    <div class="grid">
+      <div class="cmp"><b>Passeio</b>
+        <span class="chip">Consumo</span><span class="chip">Frota/Revenda/TTD/Consumo contribuinte</span><span class="chip">Revenda c/ ST</span><span class="chip x">Indústria</span>
+        <div class="cap" style="margin:6px 0 0">Regiões: SC, RS, PR, MG, MT</div></div>
+      <div class="cmp"><b>Cargas/TBR</b>
+        <span class="chip x">Consumo</span><span class="chip">Frota/Revenda/TTD/Consumo contribuinte</span><span class="chip">Revenda c/ ST</span><span class="chip n">Indústria</span>
+        <div class="cap" style="margin:6px 0 0">Regiões: Frota/Revenda SC, RS, PR, MG, MT · Indústria SC, RS, PR, <b>SP</b>, MG</div></div>
+      <div class="cmp"><b>Agrícola/Florestal e Outro</b>
+        <span class="chip x">Consumo</span><span class="chip">Frota…</span><span class="chip">Revenda c/ ST</span><span class="chip x">Indústria</span>
+        <div class="cap" style="margin:6px 0 0">Indústria só existe para TBR</div></div>
+      <div class="cmp"><b>Sem categoria</b>
+        <span class="chip">Consumo</span><span class="chip">Frota…</span><span class="chip">Revenda c/ ST</span><span class="chip x">Indústria</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>3. Indústria como tipo de cliente completo <span class="tag">novo</span></h2>
+    <ul>
+      <li><b>Cadastro de cliente</b> (e cliente pendente): "Indústria" entra na lista de Tipo de cliente.</li>
+      <li><b>Catálogo</b> (sistema e portal do representante): filtro de tipo ganha "Indústria"; ao escolhê-la, só aparecem pneus TBR e a região lista SC, RS, PR, SP, MG.</li>
+      <li><b>Pedido do representante e Entregas</b>: "Indústria" aparece como tipo da tabela de preço; a região oferecida depende do tipo escolhido (Indústria = 5 regiões acima).</li>
+      <li><b>Relatórios</b> que filtram por tipo de cliente ganham "Indústria".</li>
+      <li><b>Banco</b>: um SQL libera o valor INDUSTRIA nas tabelas de clientes, preços e entregas, antes do deploy.</li>
+      <li>Os preços da Indústria começam vazios; você preenche por produto no editor.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>
