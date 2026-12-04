@@ -2772,6 +2772,7 @@ function abrirProdutoEditDrawer(codigo) {
   const precoEditor = document.getElementById("prodEditPrecoEditor");
   precoEditor.innerHTML = buildPrecoEditorHtml(getPrecosDoProduto(codigo));
   wirePrecoEditor(precoEditor);
+  aplicarCategoriaPrecoEditor(precoEditor, p.categoria);
 
   document.getElementById("prodEditOverlay").classList.add("show");
 }
@@ -2852,6 +2853,9 @@ function initProdutoEdit() {
   // Auto-save da tabela de preço: ao sair da célula (change), grava na hora, sem precisar de "Salvar alterações".
   // Uma gravação por vez (fila), pra duas células seguidas não se atropelarem. Célula inválida é ignorada, como no Salvar.
   let filaPrecoAuto = Promise.resolve();
+  document.getElementById("prodEditCategoria").addEventListener("change", () => {
+    aplicarCategoriaPrecoEditor(document.getElementById("prodEditPrecoEditor"), document.getElementById("prodEditCategoria").value);
+  });
   document.getElementById("prodEditPrecoEditor").addEventListener("change", (e) => {
     if (!e.target.classList.contains("catalogo-preco-input")) return;
     const codigoInput = document.getElementById("prodEditCodigo");
@@ -2930,14 +2934,30 @@ function populateCatalogoCondicao() {
   }
 }
 
-// Agrícola/Florestal só vende para Consumo e Revenda: esconde os demais tipos do filtro.
+// Tabela de preço "Consumo" só existe para pneu de passeio (e produto ainda sem categoria).
+function categoriaTemConsumo(categoria) {
+  const bruta = (categoria || "").trim();
+  if (!bruta) return true;
+  return normalizarCategoria(bruta) === "PASSEIO";
+}
+
+// Agrícola/Florestal só vende para Consumo e Revenda; Consumo só existe para Passeio. Esconde do filtro
+// os tipos que não valem para a categoria escolhida.
 function restringirTiposPorCategoria(idCategoria, idTipo) {
   const sel = document.getElementById(idTipo);
   if (!sel) return;
-  const agro = document.getElementById(idCategoria).value === "AGRICOLA_FLORESTAL";
-  Array.from(sel.options).forEach(o => { o.hidden = agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS; });
+  const cat = document.getElementById(idCategoria).value;
+  const agro = cat === "AGRICOLA_FLORESTAL";
+  const semConsumo = !!cat && !categoriaTemConsumo(cat);
+  Array.from(sel.options).forEach(o => {
+    o.hidden = (agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS)
+      || (semConsumo && o.value === "CONSUMO");
+  });
   const atual = sel.options[sel.selectedIndex];
-  if (atual && atual.hidden) sel.value = "CONSUMO";
+  if (atual && atual.hidden) {
+    const livre = Array.from(sel.options).find(o => !o.hidden && o.value !== CATALOGO_TODOS_TIPOS);
+    sel.value = livre ? livre.value : "CONSUMO";
+  }
 }
 
 function populateCatalogoTipoCliente() {
@@ -2998,6 +3018,19 @@ function buildPrecoEditorHtml(precosExistentes) {
   return `<div class="preco-editor-tabs">${tabs}</div>${grades}`;
 }
 
+// Esconde a aba Consumo no editor quando a categoria do produto não é Passeio (os preços de Consumo já
+// gravados ficam intactos no banco; só não aparecem nem são lidos/removidos ao salvar).
+function aplicarCategoriaPrecoEditor(container, categoria) {
+  const tem = categoriaTemConsumo(categoria);
+  const tab = container.querySelector('.preco-editor-tab[data-tipo="CONSUMO"]');
+  if (!tab) return;
+  tab.style.display = tem ? "" : "none";
+  if (!tem && tab.classList.contains("ativo")) {
+    const outra = Array.from(container.querySelectorAll(".preco-editor-tab")).find(t => t.style.display !== "none");
+    if (outra) outra.click();
+  }
+}
+
 function wirePrecoEditor(container) {
   container.querySelectorAll(".preco-editor-tab").forEach(tab => {
     tab.addEventListener("click", () => {
@@ -3024,6 +3057,8 @@ function coletarPrecosEditor(container, codigo) {
   TIPO_CLIENTE_OPCOES.forEach(tipo => {
     const grade = container.querySelector(`.preco-editor-grade[data-tipo="${tipo}"]`);
     if (!grade) return;
+    const abaTipo = container.querySelector(`.preco-editor-tab[data-tipo="${tipo}"]`);
+    if (abaTipo && abaTipo.style.display === "none") return; // aba escondida pela categoria: não mexe nesses preços
     const existentes = getPrecosDoProduto(codigo, tipo);
     grade.querySelectorAll(".catalogo-preco-input").forEach(inp => {
       const regiao = inp.dataset.regiao, condicao = inp.dataset.condicao;
@@ -3153,6 +3188,8 @@ function renderCatalogo() {
 
   const soComEstoque = currentUserRole === "representante";
   let rows = catalogoProdutosVisiveis(search, categoria);
+  // Consumo só existe para Passeio: nessa visão os demais pneus nem entram na lista
+  if (tipoFiltro === "CONSUMO") rows = rows.filter(p => categoriaTemConsumo(p.categoria));
 
   // Pneu com preço só aparece se tiver preço que bata com TODOS os filtros de preço
   // ativos: tipo de cliente (sempre) + condição de pagamento e/ou região (quando
@@ -3224,7 +3261,7 @@ function renderCatalogo() {
     const semPrecoNenhum = !codigosComPreco.has(p.codigo);
     // modo "Todos os tipos": um chip por tipo de cliente, marcado quando o pneu tem preço daquele
     // tipo (respeitando os filtros de condição/região, se ligados) -- igual à regra da lista.
-    const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.map(t => {
+    const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.filter(t => t !== "CONSUMO" || categoriaTemConsumo(p.categoria)).map(t => {
       const tem = getPrecosDoProduto(p.codigo, t).some(x =>
         (!condicao || x.condicaoPagamento === condicao) && (!regiao || x.regiao === regiao));
       return `<span class="cat-tipo-chip${tem ? " tem" : ""}">${tem ? "✓ " : "— "}${escapeHtml(TIPO_CLIENTE_LABEL[t])}</span>`;
@@ -3762,6 +3799,10 @@ function openCatalogoModal(codigo) {
   document.getElementById("catalogoModalSituacaoPill").style.display = p.situacao === "DESCONTINUADO" ? "inline-flex" : "none";
 
   populateCatalogoTipoCliente();
+  const selTipoModal = document.getElementById("catalogoModalTipoCliente");
+  const temConsumo = categoriaTemConsumo(p.categoria);
+  Array.from(selTipoModal.options).forEach(o => { o.hidden = o.value === "CONSUMO" && !temConsumo; });
+  if (!temConsumo && selTipoModal.value === "CONSUMO") selTipoModal.value = "FROTA";
   renderCatalogoModalPrecos(codigo);
 
   document.getElementById("catalogoModalOverlay").classList.add("show");
@@ -10275,6 +10316,10 @@ function initForms() {
   const prodPrecoEditor = document.getElementById("prodPrecoEditor");
   prodPrecoEditor.innerHTML = buildPrecoEditorHtml([]);
   wirePrecoEditor(prodPrecoEditor);
+  aplicarCategoriaPrecoEditor(prodPrecoEditor, document.getElementById("prodCategoria").value);
+  document.getElementById("prodCategoria").addEventListener("change", () => {
+    aplicarCategoriaPrecoEditor(prodPrecoEditor, document.getElementById("prodCategoria").value);
+  });
   document.getElementById("btnProdFoto1").addEventListener("click", () => document.getElementById("prodFotoInput1").click());
   document.getElementById("btnProdFoto2").addEventListener("click", () => document.getElementById("prodFotoInput2").click());
   document.getElementById("prodFotoInput1").addEventListener("change", (e) => stageFotoProdutoNovo(1, e.target.files[0]));
@@ -10335,6 +10380,7 @@ function initForms() {
     const prodPrecoEditor = document.getElementById("prodPrecoEditor");
     prodPrecoEditor.innerHTML = buildPrecoEditorHtml([]);
     wirePrecoEditor(prodPrecoEditor);
+    aplicarCategoriaPrecoEditor(prodPrecoEditor, document.getElementById("prodCategoria").value);
     btn.disabled = false;
     btn.textContent = labelOriginal;
     renderProdutos();

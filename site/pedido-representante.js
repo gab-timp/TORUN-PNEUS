@@ -1153,14 +1153,30 @@ function getPrecoProdutoRep(codigo, regiao, tipoCliente, condicao) {
   return p ? Number(p.preco) : null;
 }
 
-// Agrícola/Florestal só vende para Consumo e Revenda: esconde os demais tipos do filtro.
+// Tabela de preço "Consumo" só existe para pneu de passeio (e produto ainda sem categoria).
+function categoriaTemConsumo(categoria) {
+  const bruta = (categoria || "").trim();
+  if (!bruta) return true;
+  return normalizarCategoria(bruta) === "PASSEIO";
+}
+
+// Agrícola/Florestal só vende para Consumo e Revenda; Consumo só existe para Passeio. Esconde do filtro
+// os tipos que não valem para a categoria escolhida.
 function restringirTiposPorCategoria(idCategoria, idTipo) {
   const sel = document.getElementById(idTipo);
   if (!sel) return;
-  const agro = document.getElementById(idCategoria).value === "AGRICOLA_FLORESTAL";
-  Array.from(sel.options).forEach(o => { o.hidden = agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS; });
+  const cat = document.getElementById(idCategoria).value;
+  const agro = cat === "AGRICOLA_FLORESTAL";
+  const semConsumo = !!cat && !categoriaTemConsumo(cat);
+  Array.from(sel.options).forEach(o => {
+    o.hidden = (agro && o.value !== "CONSUMO" && o.value !== "REVENDA" && o.value !== CATALOGO_TODOS_TIPOS)
+      || (semConsumo && o.value === "CONSUMO");
+  });
   const atual = sel.options[sel.selectedIndex];
-  if (atual && atual.hidden) sel.value = "CONSUMO";
+  if (atual && atual.hidden) {
+    const livre = Array.from(sel.options).find(o => !o.hidden && o.value !== CATALOGO_TODOS_TIPOS);
+    sel.value = livre ? livre.value : "CONSUMO";
+  }
 }
 
 function populateRepCatalogoFiltros() {
@@ -1248,6 +1264,8 @@ function renderRepCatalogo() {
   const tipoFiltro = todosTipos ? "" : tipoCliente;
 
   let rows = catalogoProdutosVisiveisRep(search, categoria);
+  // Consumo só existe para Passeio: nessa visão os demais pneus nem entram na lista
+  if (tipoFiltro === "CONSUMO") rows = rows.filter(p => categoriaTemConsumo(p.categoria));
 
   // Pneu com preço só aparece se tiver preço que bata com TODOS os filtros de preço ativos
   // (tipo de cliente sempre, condição/região quando escolhidas); pneu sem preço NENHUM
@@ -1308,7 +1326,7 @@ function renderRepCatalogo() {
     const statusSaldo = statusEstoque(saldoProduto);
 
     const semPrecoNenhum = !codigosComPreco.has(p.codigo);
-    const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.map(t => {
+    const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.filter(t => t !== "CONSUMO" || categoriaTemConsumo(p.categoria)).map(t => {
       const tem = getPrecosDoProdutoRep(p.codigo, t).some(x =>
         (!condicao || x.condicao_pagamento === condicao) && (!regiao || x.regiao === regiao));
       return `<span class="cat-tipo-chip${tem ? " tem" : ""}">${tem ? "✓ " : "— "}${escapeHtml(TIPO_CLIENTE_LABEL[t])}</span>`;
@@ -1444,6 +1462,10 @@ function openRepCatalogoModal(codigo) {
     : `<div class="muted">Nenhuma especificação técnica cadastrada ainda.</div>`;
 
   populateRepCatalogoFiltros();
+  const selTipoModal = document.getElementById("repCatalogoModalTipoCliente");
+  const temConsumo = categoriaTemConsumo(p.categoria);
+  Array.from(selTipoModal.options).forEach(o => { o.hidden = o.value === "CONSUMO" && !temConsumo; });
+  if (!temConsumo && selTipoModal.value === "CONSUMO") selTipoModal.value = "FROTA";
   renderRepCatalogoModalPrecos(codigo);
 
   document.getElementById("repCatalogoModalOverlay").classList.add("show");
