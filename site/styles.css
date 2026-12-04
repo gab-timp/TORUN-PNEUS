@@ -2699,6 +2699,7 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 .kanban-card-itens-list li:last-child{border-bottom:none;}
 .kanban-card-itens-list .medida-txt{color:var(--ink-soft); flex:1; min-width:0;}
 .kanban-card-itens-list .num{font-weight:700;}
+.kanban-card-itens-list .sv-prev-marca{color:var(--ink-soft); font-size:10px; padding:0 5px; border:1px solid var(--line); border-radius:4px;}
 .kanban-item-valores{flex-basis:100%; font-size:10px; color:var(--ink-soft); font-family:'Space Mono',monospace;}
 .kanban-item-valores b{color:var(--ink);}
 .kanban-card-total{

@@ -903,6 +903,7 @@ function svRenderPrevistos() {
           <li>
             <span class="mono">${escapeHtml(m.codigo)}</span>
             <span class="medida-txt">${escapeHtml(prod ? prod.medida : "(produto removido)")}</span>
+            ${prod && prod.marca ? `<span class="sv-prev-marca" title="Marca">${escapeHtml(prod.marca)}</span>` : ""}
             ${q}
             ${!inteiro && !m.noArmazem && (pctRes > 0 || pctVen > 0) ? `<span class="sv-prev-barra" title="Reservado e vendido deste processo"><i class="res" style="width:${pctRes}%"></i><i class="ven" style="width:${pctVen}%"></i></span>` : ""}
           </li>`;
@@ -1026,7 +1027,7 @@ function svAbrirPrevistoDetalhe(id) {
   const somaM = (campo) => livreMedidas.reduce((s, m) => s + m[campo], 0);
   document.getElementById("svPrevDetalheMedidas").innerHTML = p.itens.length ? `
     <table class="prev-detalhe-tabela">
-      <thead><tr><th style="width:11%;">Código</th><th>Medida</th><th class="num">Total</th><th class="num">Reserv.</th><th class="num">Vend.</th><th class="num">Livre${chegouP ? "*" : ""}</th><th class="num" style="width:14%;">Custo unit.</th><th class="num" style="width:15%;">Subtotal</th></tr></thead>
+      <thead><tr><th style="width:11%;">Código</th><th>Medida</th><th>Marca</th><th class="num">Total</th><th class="num">Reserv.</th><th class="num">Vend.</th><th class="num">Livre${chegouP ? "*" : ""}</th><th class="num" style="width:14%;">Custo unit.</th><th class="num" style="width:15%;">Subtotal</th></tr></thead>
       <tbody>
         ${p.itens.map(it => {
           const prod = svGetProduto(it.codigo);
@@ -1040,8 +1041,8 @@ function svAbrirPrevistoDetalhe(id) {
           const celulas = temUnit
             ? `<td class="num mono">${escapeHtml(formatMoney(it.custoUnitario))}</td><td class="num mono">${escapeHtml(formatMoney((Number(it.quantidade) || 0) * Number(it.custoUnitario)))}</td>`
             : `<td class="num">${custoProc.antigo ? "—" : '<span class="muted">Custo não informado</span>'}</td><td class="num">—</td>`;
-          return `<tr><td class="mono">${escapeHtml(it.codigo)}</td><td class="medida-txt">${escapeHtml(prod ? prod.medida : "(produto removido)")}</td><td class="num mono">${fmt(it.quantidade)}</td>${colsLivre}${celulas}</tr>`; }).join("")}
-        <tr class="total"><td colspan="2">Total do processo</td><td class="num mono">${fmt(total)}</td><td class="num mono">${fmt(somaM("reservado"))}</td><td class="num mono">${fmt(somaM("vendido"))}</td>${chegouP ? `<td class="num">—</td>` : `<td class="num mono">${fmt(somaM("livre"))}</td>`}<td></td><td class="num mono">${custoProc.temCusto ? escapeHtml(formatMoney(custoProc.total)) : "—"}</td></tr>
+          return `<tr><td class="mono">${escapeHtml(it.codigo)}</td><td class="medida-txt">${escapeHtml(prod ? prod.medida : "(produto removido)")}</td><td>${prod && prod.marca ? escapeHtml(prod.marca) : '<span class="muted">—</span>'}</td><td class="num mono">${fmt(it.quantidade)}</td>${colsLivre}${celulas}</tr>`; }).join("")}
+        <tr class="total"><td colspan="3">Total do processo</td><td class="num mono">${fmt(total)}</td><td class="num mono">${fmt(somaM("reservado"))}</td><td class="num mono">${fmt(somaM("vendido"))}</td>${chegouP ? `<td class="num">—</td>` : `<td class="num mono">${fmt(somaM("livre"))}</td>`}<td></td><td class="num mono">${custoProc.temCusto ? escapeHtml(formatMoney(custoProc.total)) : "—"}</td></tr>
       </tbody>
     </table>
     <div class="prev-detalhe-obs">${chegouP
@@ -3507,6 +3508,7 @@ function svRenderEstoque() {
       <tr>
         <td class="mono">${escapeHtml(r.codigo)}</td>
         <td>${escapeHtml(r.medida)}</td>
+        <td>${r.marca ? escapeHtml(r.marca) : '<span class="muted">—</span>'}</td>
         <td class="muted">${r.armazens.length ? escapeHtml(r.armazens.join(", ")) : "—"}</td>
         <td class="num">${fmt(r.chegou)}</td>
         <td class="num">${fmt(r.saidas)}</td>
