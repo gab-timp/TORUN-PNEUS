@@ -4892,6 +4892,23 @@ function avisosEstoquePedido(e, saldoDe) {
   return res;
 }
 
+// Valores de um item de pedido (card do Kanban e pedido aberto): unitário da tabela, desconto, valor sugerido
+// (o que o representante negociou) e, no pedido aberto, o total do item. Itens sem valor não mostram nada.
+function valoresItemEntregaHtml(it, comTotal) {
+  if (it.valorUnitario == null) return "";
+  const qtd = Number(it.quantidade) || 0;
+  const sug = it.valorSugerido > 0 ? it.valorSugerido : (qtd > 0 ? (it.valorTotal || 0) / qtd : null);
+  const desc = Number(it.desconto) || 0;
+  const descTxt = (desc < 0 ? "+" : desc > 0 ? "−" : "") + Math.abs(desc).toFixed(2).replace(".", ",") + "%";
+  const campos = [
+    ["Unitário", formatMoney(it.valorUnitario)],
+    ["Desconto", `<span class="kc-desc">${descTxt}</span>`],
+    ["Sugerido", sug != null ? formatMoney(sug) : "—"]
+  ];
+  if (comTotal) campos.push(["Total", formatMoney(it.valorTotal || 0)]);
+  return `<div class="kc-vals kc-vals-${campos.length}">${campos.map(([l, v]) => `<div><small>${l}</small><span>${v}</span></div>`).join("")}</div>`;
+}
+
 function cardEntregaHtml(e, etapa, saldoDe) {
   const itens = e.itens || [];
   const temValores = itens.some(it => it.valorUnitario != null);
@@ -4902,8 +4919,6 @@ function cardEntregaHtml(e, etapa, saldoDe) {
 
   const itensHtml = itens.map(it => {
     const prod = getProduto(it.codigo);
-    const qtd = Number(it.quantidade) || 0;
-    const unit = it.valorUnitario != null && qtd > 0 ? (it.valorTotal || 0) / qtd : null;
     const av = avisos[it.codigo];
     return `
       <li class="kc-item">
@@ -4912,9 +4927,9 @@ function cardEntregaHtml(e, etapa, saldoDe) {
           <div class="kc-medida">${escapeHtml(prod ? prod.medida : "(produto removido)")}</div>
           <div class="kc-item-sub">
             <span>${escapeHtml(it.codigo)}</span>
-            ${unit != null ? `<span>${formatMoney(unit)}/un${it.desconto ? ` <span class="kc-desc">−${it.desconto}%</span>` : ""}</span>` : ""}
           </div>
-          ${it.valorUnitario != null ? `<b class="kc-valor">${formatMoney(it.valorTotal)}</b>` : ""}
+          ${valoresItemEntregaHtml(it, false)}
+          ${it.valorUnitario != null ? `<b class="kc-valor">Total ${formatMoney(it.valorTotal)}</b>` : ""}
           ${av ? (av.nivel === "falta"
             ? `<div class="kc-aviso zera">▲ Estoque insuficiente · faltam ${fmt(av.falta)} un.</div>`
             : av.nivel === "zera"
@@ -5133,7 +5148,7 @@ function openPedidoModal(id) {
       if (it.valorUnitario != null) {
         const valores = document.createElement("div");
         valores.className = "ped-item-valores";
-        valores.textContent = `${formatMoney(it.valorUnitario)}${it.desconto ? ` (-${it.desconto}%)` : ""} = ${formatMoney(it.valorTotal)}`;
+        valores.innerHTML = valoresItemEntregaHtml(it, true);
         row.appendChild(valores);
       }
     });
@@ -5554,6 +5569,7 @@ function initEntregas() {
         const [itemOriginal] = itensOriginaisDisponiveis.splice(idxOriginal, 1);
         if (itemOriginal.valorUnitario != null) item.valorUnitario = itemOriginal.valorUnitario;
         if (itemOriginal.desconto != null) item.desconto = itemOriginal.desconto;
+        if (itemOriginal.valorSugerido != null) item.valorSugerido = itemOriginal.valorSugerido;
         if (itemOriginal.valorTotal != null) item.valorTotal = itemOriginal.valorTotal;
         // mudou a quantidade: o total acompanha, com a mesma conta do portal do representante
         if (item.valorUnitario != null && item.quantidade !== itemOriginal.quantidade) {

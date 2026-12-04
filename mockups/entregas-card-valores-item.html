@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card Entregas: valores do item</title>
+<style>
+:root{--paper:#f5f1ea;--surface:#fff;--ink:#1c1b19;--soft:#6f6a60;--line:#e4ded2;--good:#2b8a3e;--orange:#e8590c;--orangepale:#fff1e8;--rep:#9B51E0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#23211d;--surface:#1b1a17;--ink:#f0ece4;--soft:#a39d90;--line:#37342d;--good:#6fcf86;--orange:#ff8a4c;--orangepale:#2c2018}}
+:root[data-theme="dark"]{--paper:#23211d;--surface:#1b1a17;--ink:#f0ece4;--soft:#a39d90;--line:#37342d;--good:#6fcf86;--orange:#ff8a4c;--orangepale:#2c2018}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.4 system-ui,sans-serif;padding:20px 16px 40px}
+.wrap{max-width:760px;margin:0 auto}
+h1{font-size:19px;margin:0 0 4px}.sub{color:var(--soft);margin:0 0 18px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);margin:0 0 8px}
+.kc{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--rep);border-radius:10px;padding:10px 12px}
+.num{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:12px;color:var(--soft)}
+.cli{font-size:13.5px;font-weight:800;margin-top:3px}
+ul{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:auto 1fr;column-gap:8px;padding:7px 0}
+.q{font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:11.5px;background:var(--ink);color:var(--surface);border-radius:6px;padding:2px 6px;min-width:42px;text-align:center;height:fit-content}
+.med{font-size:12px;font-weight:700}
+.sub2{display:flex;flex-wrap:wrap;gap:2px 8px;font-family:ui-monospace,Consolas,monospace;font-size:9.5px;color:var(--soft);margin-top:2px}
+.good{color:var(--good);font-weight:700}
+.val{display:block;font-family:ui-monospace,Consolas,monospace;font-size:12px;text-align:right;margin-top:4px}
+.grid4{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 8px;margin-top:5px}
+.grid4 small{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);font-weight:700}
+.grid4 span{font-family:ui-monospace,Consolas,monospace;font-size:11px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Card de Entregas: valores de cada item</h1>
+  <p class="sub">Mockup para aprovação. Nada foi alterado no sistema ainda. Pedido do representante: 10 un., unitário R$ 1.566,00, sugerido R$ 1.500,00.</p>
+  <div class="cols">
+    <div>
+      <h2>Hoje</h2>
+      <div class="kc">
+        <div class="num">Pedido 1234</div><div class="cli">AUTO CENTER EXEMPLO</div>
+        <ul><li><span class="q">10×</span><div>
+          <div class="med">295/80R22.5</div>
+          <div class="sub2"><span>ROADT000003</span><span>R$ 1.500,00/un <span class="good">−4,21%</span></span></div>
+          <b class="val">R$ 15.000,00</b></div></li></ul>
+      </div>
+    </div>
+    <div>
+      <h2>Proposta</h2>
+      <div class="kc">
+        <div class="num">Pedido 1234</div><div class="cli">AUTO CENTER EXEMPLO</div>
+        <ul><li><span class="q">10×</span><div>
+          <div class="med">295/80R22.5</div>
+          <div class="sub2"><span>ROADT000003</span></div>
+          <div class="grid4">
+            <div><small>Unitário</small><span>R$ 1.566,00</span></div>
+            <div><small>Desconto</small><span class="good">−4,21%</span></div>
+            <div><small>Sugerido</small><span>R$ 1.500,00</span></div>
+          </div>
+          <b class="val">Total R$ 15.000,00</b></div></li></ul>
+      </div>
+    </div>
+  </div>
+
+  <h1 style="margin-top:28px">Com o card aberto (Editar pedido)</h1>
+  <p class="sub">A linha de valores do item, abaixo de produto e quantidade.</p>
+  <div class="cols">
+    <div>
+      <h2>Hoje</h2>
+      <div class="kc" style="border-left-color:var(--line)">
+        <div class="med">295/80R22.5 · ROADT000003 · 10</div>
+        <div class="sub2" style="font-size:12px;margin-top:6px"><span>R$ 1.566,00 (-4.21%) = R$ 15.000,00</span></div>
+        <div class="val" style="font-size:13px;margin-top:10px">Total do pedido: R$ 15.000,00</div>
+      </div>
+    </div>
+    <div>
+      <h2>Proposta</h2>
+      <div class="kc" style="border-left-color:var(--line)">
+        <div class="med">295/80R22.5 · ROADT000003 · 10</div>
+        <div class="grid4" style="grid-template-columns:repeat(4,1fr)">
+          <div><small>Unitário</small><span>R$ 1.566,00</span></div>
+          <div><small>Desconto</small><span class="good">−4,21%</span></div>
+          <div><small>Sugerido</small><span>R$ 1.500,00</span></div>
+          <div><small>Total</small><span>R$ 15.000,00</span></div>
+        </div>
+        <div class="val" style="font-size:13px;margin-top:10px">Total do pedido: R$ 15.000,00</div>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
