@@ -2915,3 +2915,29 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 }
 :root[data-theme="dark"] .prev-dtc-caixa, :root[data-theme="dark"] .kanban-card-tag.dtc{background:#2B1B3F; color:#D9B8FF; border-color:#9B51E0;}
 :root[data-theme="dark"] .prev-dtc-caixa span{color:#D9B8FF;}
+
+/* ---- card do Estoque Previsto (Sem Venda): medida em cima, código e marca em chips, saldo à direita, barra e painel de totais ---- */
+.sv-pc-itens{list-style:none; margin:8px 0 0; padding:0; border-top:1px solid var(--line);}
+.sv-pc-item{padding:8px 0; border-bottom:1px solid var(--line);}
+.sv-pc-item:last-child{border-bottom:none;}
+.sv-pc-medida{font-size:12px; font-weight:700; line-height:1.3;}
+.sv-pc-lin{display:flex; align-items:center; gap:6px; margin-top:5px;}
+.sv-pc-cod{font-family:'Space Mono',monospace; font-size:9.5px; color:var(--ink-soft);}
+.sv-pc-marca{font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; border:1px solid var(--line-strong); border-radius:5px; padding:1px 6px; background:var(--paper-2);}
+.sv-pc-livre{margin-left:auto; text-align:right; line-height:1.05;}
+.sv-pc-livre b{font-family:'Space Mono',monospace; font-size:16px; color:var(--status-good);}
+.sv-pc-livre small{display:block; font-size:9.5px; color:var(--ink-soft); margin-top:2px;}
+.sv-pc-livre.zero b{color:var(--danger);}
+.sv-pc-livre.res b{font-family:'Inter',sans-serif; font-size:10.5px; font-weight:800; color:var(--orange-deep); letter-spacing:.04em;}
+.sv-pc-barra{height:4px; border-radius:2px; background:var(--line); display:flex; overflow:hidden; margin-top:6px;}
+.sv-pc-barra i{display:block; height:100%;}
+.sv-pc-barra .liv{background:var(--status-good-border);}
+.sv-pc-barra .res{background:var(--orange);}
+.sv-pc-barra .ven{background:#9B51E0;}
+.sv-pc-total{display:flex; gap:8px; background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:7px 10px; margin-top:4px;}
+.sv-pc-total div{flex:1;}
+.sv-pc-total small{display:block; font-size:9px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); font-weight:700;}
+.sv-pc-total b{font-family:'Space Mono',monospace; font-size:13px;}
+.sv-pc-total b.res{color:var(--orange-deep);}
+.sv-pc-total b.liv{color:var(--status-good);}
+.sv-pc .kanban-card-meta{margin-top:6px;}

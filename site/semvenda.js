@@ -890,30 +890,39 @@ function svRenderPrevistos() {
     document.getElementById("svPrevCol" + i).innerHTML = doStatus.map(p => {
       const medidas = svLivrePorMedida(p, calcCards);
       const inteiro = svProcessoReservadoInteiro(medidas);
+      const jaChegou = svStatusChegou(status) && !inteiro; // já chegou e só em parte: o saldo vale pelo armazém, não pelo processo
       const itensHtml = medidas.map(m => {
         const prod = svGetProduto(m.codigo);
         const pctRes = m.total > 0 ? Math.min(100, (m.reservado / m.total) * 100) : 0;
         const pctVen = m.total > 0 ? Math.min(100 - pctRes, (m.vendido / m.total) * 100) : 0;
+        const pctLivre = Math.max(0, 100 - pctRes - pctVen);
         const legenda = m.noArmazem ? "livres no armazém" : (m.livre <= 0 ? "sem nada livre" : `livres de ${fmt(m.total)}`);
         // reservado inteiro: "RESERVADO" no lugar do número; já chegou e só em parte: sem número (o saldo do armazém fica na janela do card)
-        const q = inteiro ? `<span class="sv-prev-q reservado"><b>RESERVADO</b></span>`
+        const q = inteiro ? `<div class="sv-pc-livre res"><b>RESERVADO</b></div>`
           : m.noArmazem ? ""
-          : `<span class="sv-prev-q${m.livre <= 0 ? " zero" : ""}"><b>${fmt(m.livre)}</b><small>${legenda}</small></span>`;
+          : `<div class="sv-pc-livre${m.livre <= 0 ? " zero" : ""}"><b>${fmt(m.livre)}</b><small>${legenda}</small></div>`;
+        const barra = inteiro ? `<div class="sv-pc-barra" title="Reservado e vendido deste processo"><i class="res" style="width:100%"></i></div>`
+          : !m.noArmazem && m.total > 0 ? `<div class="sv-pc-barra" title="Verde: livre · laranja: reservado · roxo: vendido"><i class="liv" style="width:${pctLivre}%"></i><i class="res" style="width:${pctRes}%"></i><i class="ven" style="width:${pctVen}%"></i></div>` : "";
         return `
-          <li>
-            <span class="mono">${escapeHtml(m.codigo)}</span>
-            <span class="medida-txt">${escapeHtml(prod ? prod.medida : "(produto removido)")}</span>
-            ${prod && prod.marca ? `<span class="sv-prev-marca" title="Marca">${escapeHtml(prod.marca)}</span>` : ""}
-            ${q}
-            ${!inteiro && !m.noArmazem && (pctRes > 0 || pctVen > 0) ? `<span class="sv-prev-barra" title="Reservado e vendido deste processo"><i class="res" style="width:${pctRes}%"></i><i class="ven" style="width:${pctVen}%"></i></span>` : ""}
+          <li class="sv-pc-item">
+            <div class="sv-pc-medida">${escapeHtml(prod ? prod.medida : "(produto removido)")}</div>
+            <div class="sv-pc-lin">
+              <span class="sv-pc-cod">${escapeHtml(m.codigo)}</span>
+              ${prod && prod.marca ? `<span class="sv-pc-marca" title="Marca">${escapeHtml(prod.marca)}</span>` : ""}
+              ${q}
+            </div>
+            ${barra}
           </li>`;
       }).join("");
-      const comprometido = svStatusChegou(status) && !inteiro ? 0 : medidas.reduce((s, m) => s + m.reservado + m.vendido, 0);
+      const somaM = (campo) => medidas.reduce((s, m) => s + m[campo], 0);
+      const comprometido = jaChegou ? 0 : somaM("reservado") + somaM("vendido");
+      const painel = medidas.length ? (jaChegou
+        ? `<div class="sv-pc-total"><div><small>Total</small><b>${fmt(somaM("total"))}</b></div></div>`
+        : `<div class="sv-pc-total"><div><small>Total</small><b>${fmt(somaM("total"))}</b></div><div><small>Reserv./vend.</small><b${comprometido > 0 ? ' class="res"' : ""}>${fmt(comprometido)}</b></div><div><small>Livre</small><b${somaM("livre") > 0 ? ' class="liv"' : ""}>${fmt(somaM("livre"))}</b></div></div>`) : "";
       return `
-        <div class="kanban-card" data-id="${escapeAttr(p.id)}">
+        <div class="kanban-card sv-pc" data-id="${escapeAttr(p.id)}">
           <div class="kanban-card-nf">${escapeHtml(p.numeroProcesso)}</div>
           ${inteiro ? `<span class="sv-prev-flag" title="Tudo o que veio neste processo está reservado ou vendido">PROCESSO RESERVADO</span>` : ""}
-          ${medidas.length ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
           <div class="kanban-card-meta">
             ${p.armazem
               ? `<span class="kanban-card-tag containers" title="Armazém onde o processo vai entrar">${escapeHtml(svPrevTextoArmazem(p))}</span>`
@@ -923,8 +932,9 @@ function svRenderPrevistos() {
               : `<span class="kanban-card-tag sem-data">Sem data de chegada</span>`}
             ${p.quantidadeContainers ? `<span class="kanban-card-tag containers" title="Quantidade de contêineres do processo">${prevTextoContainers(p.quantidadeContainers)}</span>` : ""}
             ${p.dtc ? `<span class="kanban-card-tag dtc" title="Processo com DTC">DTC</span>` : ""}
-            ${comprometido > 0 ? `<span class="kanban-card-tag reservadas" title="Soma do reservado e do vendido deste processo">${fmt(comprometido)} reservadas ou vendidas</span>` : ""}
           </div>
+          ${medidas.length ? `<ul class="sv-pc-itens">${itensHtml}</ul>` : ""}
+          ${painel}
           ${p.obs ? `<div class="kanban-card-obs">${escapeHtml(p.obs)}</div>` : ""}
           <div class="kanban-card-acoes"><button type="button" class="btn small primary sv-write" data-svreservarproc="${escapeAttr(p.id)}"${inteiro ? " disabled title=\"Processo já reservado inteiro\"" : svProcessoTemLivre(p, aChegarCards) ? "" : " disabled title=\"Nada livre neste processo\""}>Reservar processo</button></div>
         </div>`;
