@@ -230,6 +230,7 @@ const ADM_SECOES = {
   rep: { titulo: "Representantes e pneus", sub: "Escolha quais categorias de pneu cada representante enxerga no portal: catálogo, estoque e pedido." },
   cfg: { titulo: "Configurações do site", sub: "Ajustes gerais do sistema." },
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." },
+  online: { titulo: "Quem está online", sub: "Quem está com o sistema aberto agora, em qual sistema e tela. Dá pra mandar um aviso só para uma pessoa." },
   aviso: { titulo: "Aviso geral", sub: "Avisa na hora quem está com o sistema aberto, por exemplo que houve uma atualização e é preciso recarregar a página." }
 };
 const admUi = { secao: "usu", svTab: "vend", seg: "" };
@@ -251,6 +252,7 @@ function admAplicarSecao() {
   }
   if (sec === "rep") admRenderMatriz();
   if (sec === "aviso" && typeof avisosAdminAbrir === "function") avisosAdminAbrir();
+  if (sec === "online" && typeof avisosOnlineAbrir === "function") avisosOnlineAbrir();
 }
 
 // abre uma seção da Administração (usado ao entrar no sistema e pelo menu)

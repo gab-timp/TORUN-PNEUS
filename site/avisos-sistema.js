@@ -35,6 +35,10 @@
   let canalPresenca = null;
   let presencaPronta = false;
   let tentativasCanal = 0;
+  let perfilNome = "", perfilPapel = "";
+  let ultimaAtividade = Date.now();
+  const desdeISO = new Date().toISOString();
+  let tickTimer = null, renderTimer = null, ultimoTrack = "";
   let prontoRes;
   const pronto = new Promise(r => { prontoRes = r; });
   const naTela = new Map(); // id do aviso -> { el, timer }
@@ -69,6 +73,17 @@
     if (ehRep) g.push("representantes");
     if ((r.role === "editor" || r.role === "viewer") && !r.is_admin && !ehRep && r.pode_acessar_varejo !== false) g.push("varejo");
     return g;
+  }
+  function papelRotulo(r) {
+    const p = [];
+    if (r.is_admin) p.push("Administrador");
+    if (r.crm_papel === "executivo") p.push("Executivo");
+    else if (r.crm_papel === "gestao") p.push("Gestão");
+    else if (r.crm_papel === "financeiro") p.push("Financeiro");
+    if (r.role === "representante" || r.pode_acessar_portal_representante === true) p.push("Representante");
+    else if (r.role === "viewer" && !r.is_admin) p.push("Visualizador · Varejo");
+    else if (r.role === "editor" && !r.is_admin && r.pode_acessar_varejo !== false) p.push("Editor · Varejo");
+    return p.join(" · ");
   }
   function paraGrupos(publico, meusGrupos) {
     const lista = Array.isArray(publico) && publico.length ? publico : ["todos"];
@@ -186,7 +201,9 @@
   /* ---------- chegada em tempo real ---------- */
 
   function chegou(a) {
-    if (!a || a.retirado_em || !paraMim(a.publico) || naTela.has(a.id)) return;
+    if (!a || a.retirado_em || naTela.has(a.id)) return;
+    if (a.destinatario_id) { if (a.destinatario_id !== userId) return; } // aviso individual
+    else if (!paraMim(a.publico)) return;
     if (a.validade_min && new Date(a.created_at).getTime() + a.validade_min * 60000 <= Date.now()) return;
     // avisa o banco que esta pessoa recebeu (a Administração conta "N receberam")
     sb.from("avisos_sistema_leituras").upsert({ aviso_id: a.id, user_id: userId }, { onConflict: "aviso_id,user_id", ignoreDuplicates: true })
@@ -212,18 +229,52 @@
     });
   }
 
-  // presença: quantas pessoas (de cada grupo) estão com o sistema aberto agora; só serve pra estimar o alcance de um aviso
+  // presença: quem está com o sistema aberto, em qual sistema e tela, e se está mexendo ou parado.
+  // Serve ao painel "Quem está online" e à estimativa de alcance de um aviso.
+  function sistemaAtual() {
+    const tela = $("sistemaScreen");
+    if (tela && tela.style.display === "flex") return "Escolhendo o sistema";
+    if ($("repTabPedido")) return "Portal do representante"; // pedido-representante.html
+    const b = document.body.classList;
+    if (b.contains("sistema-admin")) return "Administração";
+    if (b.contains("sistema-semvenda")) return "Sem Venda";
+    if (b.contains("sistema-crm")) { const s = $("brandSub"); return (s && s.textContent.trim()) || "CRM"; }
+    return "Torun (Varejo)";
+  }
+  function telaAtual() {
+    const b = [...document.querySelectorAll(".nav-item.active")].find(x => { const n = x.closest(".nav"); return !n || n.style.display !== "none"; });
+    return b ? (b.dataset.label || b.textContent || "").replace(/\s+/g, " ").trim() : "";
+  }
+  function estadoAtual() {
+    const ocioso = Date.now() - ultimaAtividade;
+    if (document.hidden || ocioso > 15 * 60000) return "ausente";
+    return ocioso > 2 * 60000 ? "parado" : "ativo";
+  }
+  function tick() {
+    if (!canalPresenca || !presencaPronta || !userId) return;
+    const p = { uid: userId, nome: perfilNome, papel: perfilPapel, grupos, sistema: sistemaAtual(), tela: telaAtual(), estado: estadoAtual(), desde: desdeISO };
+    const chave = JSON.stringify(p);
+    if (chave === ultimoTrack) return; // só avisa o servidor quando algo mudou
+    ultimoTrack = chave;
+    canalPresenca.track(p).catch(() => { ultimoTrack = ""; });
+  }
+  ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach(ev =>
+    window.addEventListener(ev, () => { ultimaAtividade = Date.now(); }, { passive: true, capture: true }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ultimaAtividade = Date.now(); tick(); });
+
   function assinarPresenca() {
     if (canalPresenca) { try { sb.removeChannel(canalPresenca); } catch (e) { /* idem */ } canalPresenca = null; }
     presencaPronta = false;
+    ultimoTrack = "";
     const canal = sb.channel("presenca-sistema", { config: { presence: { key: userId } } });
     canalPresenca = canal;
+    canal.on("presence", { event: "sync" }, () => { if (onlineVisivel()) renderOnline(); });
     canal.subscribe((status) => {
       if (canalPresenca !== canal) return;
-      if (status === "SUBSCRIBED") {
-        canal.track({ grupos }).then(() => { presencaPronta = true; }, () => {});
-      }
+      if (status === "SUBSCRIBED") { presencaPronta = true; ultimoTrack = ""; tick(); }
     });
+    clearInterval(tickTimer);
+    tickTimer = setInterval(tick, 5000);
   }
   function onlineParaPublico(publico) {
     if (!canalPresenca || !presencaPronta) return null;
@@ -247,10 +298,12 @@
       if (!s || !s.session) return;
       userId = s.session.user.id;
       const { data, error } = await sb.from("user_roles")
-        .select("role, is_admin, crm_papel, pode_acessar_portal_representante, pode_acessar_varejo")
+        .select("role, is_admin, nome, crm_papel, pode_acessar_portal_representante, pode_acessar_varejo")
         .eq("user_id", userId).maybeSingle();
       if (error || !data) { prontoRes(); return; }
       grupos = gruposDoPerfil(data);
+      perfilNome = data.nome || s.session.user.email || "";
+      perfilPapel = papelRotulo(data);
       iniciado = true;
       assinarAvisos();
       assinarPresenca();
@@ -263,6 +316,8 @@
   }
   function parar() {
     iniciado = false;
+    clearInterval(tickTimer);
+    clearInterval(renderTimer);
     userId = null;
     grupos = [];
     [...naTela.keys()].forEach(tirarDaTela);
@@ -297,7 +352,7 @@
     if (error || !data) return;
     const visto = novidadesVisto();
     const entradas = [];
-    data.filter(a => paraMim(a.publico)).forEach(a => {
+    data.filter(a => !a.destinatario_id && paraMim(a.publico)).forEach(a => {
       const linhas = (a.itens || []).filter(Boolean);
       (linhas.length ? linhas : [a.titulo]).forEach(texto => entradas.push({ a, texto }));
     });
@@ -503,7 +558,7 @@
       const resto = !a.retirado_em && !expirado && expira ? " · " + textoValidade(a) : "";
       return `<div class="avs-h-item">
         <span class="avs-h-dt">${esc(dataHora(a.created_at))}</span>
-        <span class="avs-h-txt">${esc(a.titulo)}${(a.itens || []).length ? `<small>${esc(a.itens.join(" · "))}</small>` : ""}<small>${esc(nomesPublico(a.publico))} · ${c.rec} ${plural(c.rec, "recebeu", "receberam")} · ${c.fec} ${plural(c.fec, "fechou", "fecharam")}${esc(resto)}</small></span>
+        <span class="avs-h-txt">${esc(a.titulo)}${(a.itens || []).length ? `<small>${esc(a.itens.join(" · "))}</small>` : ""}<small>${esc(a.destinatario_id ? "Individual · " + (a.destinatario_nome || "") : nomesPublico(a.publico))} · ${c.rec} ${plural(c.rec, "recebeu", "receberam")} · ${c.fec} ${plural(c.fec, "fechou", "fecharam")}${esc(resto)}</small></span>
         <span class="avs-h-lado">${selo}${botao}</span></div>`;
     }).join("");
   }
@@ -515,4 +570,184 @@
     carregarHistorico();
     estimar();
   };
+
+  /* ---------- painel "Quem está online" (Administração) ---------- */
+
+  const SISTEMAS = [
+    ["Torun (Varejo)", "#FF6A13"], ["Sem Venda", "var(--ink)"], ["Atacado", "#2563EB"], ["Encomenda", "#9B51E0"],
+    ["Portal do representante", "#15803D"], ["Administração", "#B91C1C"], ["Escolhendo o sistema", "var(--ink-soft)"]
+  ];
+  const SISTEMAS_FIXOS = 6; // os 6 primeiros sempre têm painel; "Escolhendo o sistema" e outros só quando há alguém
+  const ESTADO_ROT = { ativo: "Ativo agora", parado: "Parado", ausente: "Ausente" };
+  const ESTADO_ORDEM = { ativo: 0, parado: 1, ausente: 2 };
+  const ICONE_ENVELOPE = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 6l7 5 7-5"/></svg>';
+
+  function onlineVisivel() { const c = $("avisoOnlineCard"); return !!c && c.style.display !== "none" && c.offsetParent !== null; }
+  function iniciais(nome) { const p = String(nome || "?").trim().split(/\s+/); return ((p[0] || "?")[0] + (p[1] ? p[1][0] : "")).toUpperCase(); }
+  function duracao(desde) {
+    const m = Math.max(0, Math.floor((Date.now() - new Date(desde).getTime()) / 60000));
+    return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
+  function pessoasOnline() {
+    if (!canalPresenca) return [];
+    const estado = canalPresenca.presenceState();
+    return Object.keys(estado).map(chave => {
+      const metas = (estado[chave] || []).filter(m => m && m.nome != null);
+      if (!metas.length) return null;
+      metas.sort((a, b) => (ESTADO_ORDEM[a.estado] ?? 3) - (ESTADO_ORDEM[b.estado] ?? 3));
+      const m = metas[0];
+      return { uid: chave, nome: m.nome, papel: m.papel || "", sistema: m.sistema, tela: m.tela || "", estado: m.estado || "ativo",
+        desde: metas.map(x => x.desde).sort()[0], abas: metas.length };
+    }).filter(Boolean);
+  }
+
+  function renderOnline() {
+    const raiz = $("avisoOnlineCard");
+    if (!raiz) return;
+    raiz.classList.add("avs");
+    const lista = pessoasOnline();
+    const total = lista.length;
+    const hora = new Date();
+    const hhmm = String(hora.getHours()).padStart(2, "0") + ":" + String(hora.getMinutes()).padStart(2, "0");
+    const nomesFixos = SISTEMAS.map(s => s[0]);
+    const blocos = SISTEMAS.map(s => ({ nome: s[0], cor: s[1], pessoas: lista.filter(p => p.sistema === s[0]) }));
+    const outros = lista.filter(p => !nomesFixos.includes(p.sistema));
+    if (outros.length) blocos.push({ nome: "Outros", cor: "var(--ink-soft)", pessoas: outros });
+    const visiveis = blocos.filter((g, i) => i < SISTEMAS_FIXOS || g.pessoas.length);
+    const cont = { ativo: 0, parado: 0, ausente: 0 };
+    lista.forEach(p => { if (cont[p.estado] != null) cont[p.estado]++; });
+    const comGente = blocos.filter(g => g.pessoas.length);
+
+    const painel = (g) => {
+      const ordenadas = g.pessoas.slice().sort((a, b) => (ESTADO_ORDEM[a.estado] - ESTADO_ORDEM[b.estado]) || a.nome.localeCompare(b.nome));
+      const telas = {};
+      g.pessoas.forEach(p => { const t = p.tela || "—"; telas[t] = (telas[t] || 0) + 1; });
+      const top = Object.keys(telas).sort((a, b) => telas[b] - telas[a]).slice(0, 3).map(t => t + " (" + telas[t] + ")").join(" · ");
+      return `<div class="avs-pn" style="--c:${g.cor}">
+        <div class="avs-pn-h"><b>${esc(g.nome)}</b><span class="avs-pn-n">${g.pessoas.length}</span></div>
+        ${ordenadas.length ? ordenadas.map(p => `<div class="avs-pp">
+          <div class="avs-pes"><span class="avs-av">${esc(iniciais(p.nome))}<i class="${p.estado}"></i></span>
+            <span class="avs-pes-t"><b>${esc(p.nome)}</b><small>${esc(p.papel)}${p.abas > 1 ? (p.papel ? " · " : "") + p.abas + " abas" : ""}</small></span></div>
+          <div class="avs-lado"><span class="avs-tela" title="${esc(p.tela)}">${esc(p.tela || "—")}</span><small><b class="${p.estado}">${ESTADO_ROT[p.estado] || ""}</b> · ${esc(duracao(p.desde))}</small></div>
+          <button type="button" class="avs-env" data-avs-avisar="${esc(p.uid)}" title="Enviar aviso só para ${esc(p.nome)}" aria-label="Enviar aviso para ${esc(p.nome)}">${ICONE_ENVELOPE}</button>
+        </div>`).join("") + `<div class="avs-pn-f">Mais usadas agora: ${esc(top)}</div>` : '<div class="avs-vz">Ninguém neste sistema agora.</div>'}
+      </div>`;
+    };
+
+    raiz.innerHTML = `
+      <div class="avs-cab"><h3>Quem está online</h3><span class="avs-live"><i></i>ao vivo</span><span class="avs-atual">atualizado às ${hhmm}</span></div>
+      ${canalPresenca && presencaPronta ? `
+      <div class="avs-resumo">
+        <div class="avs-big"><b>${total}</b><span>${plural(total, "pessoa online", "pessoas online")}<br>agora</span></div>
+        <div class="avs-dist"><div class="avs-bar">${comGente.map(g => `<i style="width:${g.pessoas.length / total * 100}%;background:${g.cor}" title="${esc(g.nome)}: ${g.pessoas.length}"></i>`).join("")}</div>
+          <div class="avs-lg">${comGente.map(g => `<span><i style="background:${g.cor}"></i>${esc(g.nome)} ${g.pessoas.length}</span>`).join("")}</div></div>
+        <div class="avs-stp"><span><i style="background:#22C55E"></i>${cont.ativo} ${plural(cont.ativo, "ativo", "ativos")}</span><span><i style="background:#F59E0B"></i>${cont.parado} ${plural(cont.parado, "parado", "parados")}</span><span><i style="background:#9CA3AF"></i>${cont.ausente} ${plural(cont.ausente, "ausente", "ausentes")}</span></div>
+      </div>
+      <div class="avs-paineis">${visiveis.map(painel).join("")}</div>
+      <div class="avs-leg"><span><i style="background:#22C55E"></i>Ativo: usou o sistema nos últimos 2 min</span><span><i style="background:#F59E0B"></i>Parado: de 2 a 15 min sem mexer</span><span><i style="background:#9CA3AF"></i>Ausente: aba em segundo plano ou mais de 15 min parado</span></div>`
+      : '<div class="avs-vz">Conectando…</div>'}`;
+  }
+
+  window.avisosOnlineAbrir = function () {
+    const raiz = $("avisoOnlineCard");
+    if (!raiz) return;
+    if (!raiz.dataset.avsLigado) {
+      raiz.dataset.avsLigado = "1";
+      raiz.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-avs-avisar]");
+        if (!b) return;
+        const p = pessoasOnline().find(x => x.uid === b.dataset.avsAvisar);
+        if (p) abrirIndividual(p);
+      });
+    }
+    renderOnline();
+    clearInterval(renderTimer);
+    renderTimer = setInterval(() => { if (onlineVisivel()) renderOnline(); }, 30000); // atualiza o "online há" mesmo sem evento
+  };
+
+  /* ---------- aviso individual ---------- */
+
+  const MODELOS_IND = {
+    atencao: { rot: "Chamar atenção", tipo: "informativo", titulo: "Preciso falar com você", msg: "Passa aqui quando puder.", recarga: false },
+    recarregar: { rot: "Pedir pra recarregar", tipo: "atualizacao", titulo: "Recarregue a página", msg: "O sistema foi atualizado. Clique em Recarregar agora pra continuar.", recarga: true },
+    salvar: { rot: "Salvar o trabalho (urgente)", tipo: "urgente", titulo: "Salve o que estiver fazendo", msg: "O sistema vai ser atualizado em instantes.", recarga: true },
+    livre: { rot: "Em branco", tipo: "informativo", titulo: "", msg: "", recarga: false }
+  };
+
+  function abrirIndividual(p) {
+    if ($("avsInd")) return;
+    const dlg = el("div", "avs avs-dlg");
+    dlg.id = "avsInd";
+    dlg.innerHTML = `<div class="avs-dlg-box avs-ind" role="dialog" aria-modal="true" aria-labelledby="avsIndTit">
+      <h4 id="avsIndTit" style="font-size:16px;">Aviso individual</h4>
+      <div class="avs-para"><span class="avs-av">${esc(iniciais(p.nome))}</span><span><b>${esc(p.nome)}</b><small>${esc([p.papel, p.sistema, p.tela].filter(Boolean).join(" · "))}</small></span></div>
+      <div id="avsIndOk"></div>
+      <div class="avs-cmp"><span class="avs-rot">Começar de um modelo</span><div class="avs-fichas">${Object.keys(MODELOS_IND).map(k => `<button type="button" class="avs-modelo" data-avs-mod="${k}">${esc(MODELOS_IND[k].rot)}</button>`).join("")}</div></div>
+      <div class="avs-cmp"><span class="avs-rot">Tipo</span><div class="avs-fichas tipo" id="avsIndTipos">${Object.keys(TIPOS).map(k => `<label class="avs-ficha" data-t="${k}"><input type="radio" name="avsIndTipo" value="${k}">${esc(TIPOS[k].rot)}</label>`).join("")}</div></div>
+      <div class="avs-cmp"><label class="avs-rot" for="avsIndTitulo">Título</label><input type="text" id="avsIndTitulo" maxlength="120" autocomplete="off"></div>
+      <div class="avs-cmp"><label class="avs-rot" for="avsIndMsg">Mensagem</label><textarea id="avsIndMsg" maxlength="1000"></textarea></div>
+      <label class="avs-recarga"><input type="checkbox" id="avsIndRec"><div><b>Pedir para recarregar a página</b><span>Mostra o botão "Recarregar agora" no aviso da pessoa.</span></div></label>
+      <div class="avs-cmp"><label class="avs-rot" for="avsIndVal">Some sozinho depois de</label><select id="avsIndVal">${VALIDADES.map(([v, r]) => `<option value="${v}">${esc(r)}</option>`).join("")}</select></div>
+      <div class="avs-cmp"><span class="avs-rot">Prévia — como a pessoa vai ver, no canto inferior esquerdo</span><div class="avs-prev-caixa" id="avsIndPrev"></div></div>
+      <div class="avs-dlg-acoes" style="align-items:center;">
+        <span class="avs-dica" style="margin-right:auto;">Só esta pessoa recebe. Fica no histórico de avisos.</span>
+        <button type="button" class="btn outline small" id="avsIndFechar">Cancelar</button><button type="button" class="btn primary small" id="avsIndEnviar">Enviar aviso</button>
+      </div></div>`;
+    document.body.appendChild(dlg);
+    const q = (id) => $(id);
+    const tipos = [...dlg.querySelectorAll("#avsIndTipos input")];
+    const vals = () => {
+      const v = Number(q("avsIndVal").value) || 0;
+      return {
+        titulo: q("avsIndTitulo").value.trim(),
+        itens: q("avsIndMsg").value.split("\n").map(s => s.trim()).filter(Boolean),
+        tipo: (tipos.find(i => i.checked) || { value: "atualizacao" }).value,
+        pedir_recarga: q("avsIndRec").checked,
+        validade_min: v > 0 ? v : null
+      };
+    };
+    const prever = () => {
+      const v = vals();
+      tipos.forEach(i => i.parentNode.classList.toggle("on", i.checked));
+      q("avsIndPrev").replaceChildren(montarAviso(v, { validadeTxt: rotuloValidade(v.validade_min) }));
+    };
+    const aplicar = (k) => {
+      const m = MODELOS_IND[k];
+      tipos.forEach(i => { i.checked = i.value === m.tipo; });
+      q("avsIndTitulo").value = m.titulo; q("avsIndMsg").value = m.msg; q("avsIndRec").checked = m.recarga; q("avsIndVal").value = "120";
+      prever();
+    };
+    dlg.addEventListener("click", (e) => { const b = e.target.closest("[data-avs-mod]"); if (b) aplicar(b.dataset.avsMod); });
+    ["avsIndTitulo", "avsIndMsg", "avsIndVal"].forEach(id => q(id).addEventListener("input", prever));
+    q("avsIndRec").addEventListener("change", prever);
+    tipos.forEach(i => i.addEventListener("change", prever));
+    const fechar = () => dlg.remove();
+    q("avsIndFechar").addEventListener("click", fechar);
+    dlg.addEventListener("mousedown", (e) => { if (e.target === dlg) fechar(); });
+    q("avsIndEnviar").addEventListener("click", async () => {
+      const v = vals();
+      const ok = q("avsIndOk");
+      ok.replaceChildren();
+      if (!v.titulo) { ok.appendChild(avisoErro("Escreva o título do aviso.")); q("avsIndTitulo").focus(); return; }
+      const botao = q("avsIndEnviar");
+      botao.disabled = true;
+      const { data, error } = await sb.from("avisos_sistema").insert({ ...v, publico: ["individual"], destinatario_id: p.uid, destinatario_nome: p.nome }).select().single();
+      if (error || !data) {
+        botao.disabled = false;
+        ok.appendChild(avisoErro("Não foi possível enviar: " + ((error && error.message) || "erro desconhecido") + (error && /destinatario/i.test(error.message || "") ? " (o SQL avisos_sistema_individual.sql já foi rodado no Supabase?)" : "")));
+        return;
+      }
+      const msg = el("div", "avs-ok", "Aviso enviado para " + p.nome + ". Confirmando o recebimento…");
+      ok.replaceChildren(msg);
+      botao.style.display = "none";
+      q("avsIndFechar").textContent = "Fechar";
+      setTimeout(async () => {
+        const { count, error: e2 } = await sb.from("avisos_sistema_leituras").select("aviso_id", { count: "exact", head: true }).eq("aviso_id", data.id);
+        if (e2 || count == null) msg.textContent = "Aviso enviado para " + p.nome + ".";
+        else msg.textContent = count > 0 ? "Aviso enviado para " + p.nome + ". Recebeu agora." : "Aviso enviado para " + p.nome + ", mas o recebimento ainda não foi confirmado (a pessoa pode ter saído do sistema).";
+      }, 3000);
+    });
+    aplicar("recarregar");
+    q("avsIndTitulo").focus();
+  }
 })();
