@@ -2810,7 +2810,6 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 .comissao-tag{display:inline-block; font-size:10px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; border-radius:999px; padding:2px 8px; margin-right:6px; background:var(--ok-bg,#D7F0DF); color:var(--ok-fg,#136B33);}
 .comissao-tag.manual{background:var(--orange-pale,#FFE7D6); color:var(--orange-deep,#C64F0C);}
 
-.sv-prev-popup-corpo{padding:18px 22px 22px; overflow-y:auto;}
 
 /* busca de medida nas linhas de item (cópia do portal do representante: pedido-representante.css) */
 .produto-combo{position:relative;}
@@ -2854,7 +2853,6 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
   .modal{padding:16px; max-height:calc(100dvh - 24px);}
   .modal-popup-grande{max-width:100%; max-height:calc(100dvh - 24px);}
   .drawer-simple-head{padding:14px 16px;}
-  .sv-prev-popup-corpo{padding:14px 16px 18px;}
   .drawer-simple-close{width:40px; height:40px;}
   /* o botão do menu some enquanto uma janela está aberta (senão cobre o título dela) */
   body:has(.modal-overlay.show) .mobile-topbar-btn{display:none;}
