@@ -573,18 +573,23 @@
 
   /* ---------- painel "Quem está online" (Administração) ---------- */
 
+  const SISTEMA_ANTIGO = "Aba da versão anterior"; // aba aberta antes da atualização: só dá pra saber que está online
+  const perfisPorUid = {};
+  let buscandoPerfis = false;
   const SISTEMAS = [
     ["Torun (Varejo)", "#FF6A13"], ["Sem Venda", "var(--ink)"], ["Atacado", "#2563EB"], ["Encomenda", "#9B51E0"],
-    ["Portal do representante", "#15803D"], ["Administração", "#B91C1C"], ["Escolhendo o sistema", "var(--ink-soft)"]
+    ["Portal do representante", "#15803D"], ["Administração", "#B91C1C"], ["Escolhendo o sistema", "var(--ink-soft)"],
+    [SISTEMA_ANTIGO, "var(--ink-soft)"]
   ];
   const SISTEMAS_FIXOS = 6; // os 6 primeiros sempre têm painel; "Escolhendo o sistema" e outros só quando há alguém
-  const ESTADO_ROT = { ativo: "Ativo agora", parado: "Parado", ausente: "Ausente" };
-  const ESTADO_ORDEM = { ativo: 0, parado: 1, ausente: 2 };
+  const ESTADO_ROT = { ativo: "Ativo agora", parado: "Parado", ausente: "Ausente", desconhecido: "Sem detalhes" };
+  const ESTADO_ORDEM = { ativo: 0, parado: 1, ausente: 2, desconhecido: 3 };
   const ICONE_ENVELOPE = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 6l7 5 7-5"/></svg>';
 
   function onlineVisivel() { const c = $("avisoOnlineCard"); return !!c && c.style.display !== "none" && c.offsetParent !== null; }
   function iniciais(nome) { const p = String(nome || "?").trim().split(/\s+/); return ((p[0] || "?")[0] + (p[1] ? p[1][0] : "")).toUpperCase(); }
   function duracao(desde) {
+    if (!desde) return "—";
     const m = Math.max(0, Math.floor((Date.now() - new Date(desde).getTime()) / 60000));
     return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
   }
@@ -592,13 +597,34 @@
     if (!canalPresenca) return [];
     const estado = canalPresenca.presenceState();
     return Object.keys(estado).map(chave => {
-      const metas = (estado[chave] || []).filter(m => m && m.nome != null);
+      const metas = (estado[chave] || []).filter(Boolean);
       if (!metas.length) return null;
-      metas.sort((a, b) => (ESTADO_ORDEM[a.estado] ?? 3) - (ESTADO_ORDEM[b.estado] ?? 3));
-      const m = metas[0];
+      const novas = metas.filter(m => m.nome != null);
+      if (!novas.length) { // só abas da versão anterior: o nome e o papel vêm do cadastro (a chave da presença é o id da pessoa)
+        const perfil = perfisPorUid[chave];
+        return { uid: chave, nome: perfil ? perfil.nome : "Pessoa sem identificação", papel: perfil ? perfil.papel : "", sistema: SISTEMA_ANTIGO,
+          tela: "peça pra recarregar a página", estado: "desconhecido", desde: null, abas: metas.length, semDetalhe: true };
+      }
+      novas.sort((x, y) => (ESTADO_ORDEM[x.estado] ?? 3) - (ESTADO_ORDEM[y.estado] ?? 3));
+      const m = novas[0];
       return { uid: chave, nome: m.nome, papel: m.papel || "", sistema: m.sistema, tela: m.tela || "", estado: m.estado || "ativo",
-        desde: metas.map(x => x.desde).sort()[0], abas: metas.length };
+        desde: novas.map(x => x.desde).sort()[0], abas: metas.length };
     }).filter(Boolean);
+  }
+
+  // abas da versão anterior não mandam o nome: busca no cadastro (o administrador lê o cadastro de todos)
+  async function resolverPerfis(uids) {
+    const faltam = uids.filter(u => !(u in perfisPorUid));
+    if (!faltam.length || buscandoPerfis) return;
+    buscandoPerfis = true;
+    faltam.forEach(u => { perfisPorUid[u] = null; });
+    try {
+      const { data } = await sb.from("user_roles")
+        .select("user_id, nome, role, is_admin, crm_papel, pode_acessar_portal_representante, pode_acessar_varejo").in("user_id", faltam);
+      (data || []).forEach(r => { perfisPorUid[r.user_id] = { nome: r.nome || "(sem nome)", papel: papelRotulo(r) }; });
+    } catch (e) { /* fica como "Pessoa sem identificação" */ }
+    buscandoPerfis = false;
+    if (onlineVisivel()) renderOnline();
   }
 
   function renderOnline() {
@@ -606,6 +632,7 @@
     if (!raiz) return;
     raiz.classList.add("avs");
     const lista = pessoasOnline();
+    resolverPerfis(lista.filter(p => p.semDetalhe).map(p => p.uid));
     const total = lista.length;
     const hora = new Date();
     const hhmm = String(hora.getHours()).padStart(2, "0") + ":" + String(hora.getMinutes()).padStart(2, "0");
@@ -629,8 +656,10 @@
           <div class="avs-pes"><span class="avs-av">${esc(iniciais(p.nome))}<i class="${p.estado}"></i></span>
             <span class="avs-pes-t"><b>${esc(p.nome)}</b><small>${esc(p.papel)}${p.abas > 1 ? (p.papel ? " · " : "") + p.abas + " abas" : ""}</small></span></div>
           <div class="avs-lado"><span class="avs-tela" title="${esc(p.tela)}">${esc(p.tela || "—")}</span><small><b class="${p.estado}">${ESTADO_ROT[p.estado] || ""}</b> · ${esc(duracao(p.desde))}</small></div>
-          <button type="button" class="avs-env" data-avs-avisar="${esc(p.uid)}" title="Enviar aviso só para ${esc(p.nome)}" aria-label="Enviar aviso para ${esc(p.nome)}">${ICONE_ENVELOPE}</button>
-        </div>`).join("") + `<div class="avs-pn-f">Mais usadas agora: ${esc(top)}</div>` : '<div class="avs-vz">Ninguém neste sistema agora.</div>'}
+          ${p.semDetalhe
+            ? `<button type="button" class="avs-env" disabled title="Esta aba está na versão anterior do sistema e não recebe aviso individual. Peça pra recarregar a página." aria-label="Aviso individual indisponível">${ICONE_ENVELOPE}</button>`
+            : `<button type="button" class="avs-env" data-avs-avisar="${esc(p.uid)}" title="Enviar aviso só para ${esc(p.nome)}" aria-label="Enviar aviso para ${esc(p.nome)}">${ICONE_ENVELOPE}</button>`}
+        </div>`).join("") + `<div class="avs-pn-f">${g.nome === SISTEMA_ANTIGO ? "Essas pessoas estão com a página aberta desde antes da atualização. Um aviso geral pedindo pra recarregar chega até elas." : "Mais usadas agora: " + esc(top)}</div>` : '<div class="avs-vz">Ninguém neste sistema agora.</div>'}
       </div>`;
     };
 
