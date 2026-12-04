@@ -85,6 +85,7 @@ function mostrarEscolhaSistema() {
   document.getElementById("sistemaUsuario").textContent =
     `${currentUserNome || (currentUser && currentUser.email) || ""} · ${currentUserRoleLabel()}`;
   document.getElementById("sistemaScreen").style.display = "flex";
+  if (typeof avisosNovidadesMostrar === "function") avisosNovidadesMostrar(); // as 2 últimas novidades (aviso geral)
 }
 
 function escolherSistema(sistema) {

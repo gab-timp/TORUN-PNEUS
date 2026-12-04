@@ -1,0 +1,105 @@
+/* Aviso geral do sistema (avisos-sistema.js): pilha de avisos no canto inferior esquerdo, cartão da Administração e
+   campo "Novidades" da tela de escolha de sistema. Usa as variáveis de tema do site; os tons suaves (que o tema escuro
+   do site não redefine) ganham versão escura aqui. */
+.avs{
+  --avs-orange-pale:var(--orange-pale); --avs-orange-deep:var(--orange-deep);
+  --avs-blue:var(--blue); --avs-blue-deep:var(--blue-deep); --avs-blue-pale:var(--blue-pale);
+  --avs-danger:var(--danger); --avs-danger-pale:var(--danger-pale);
+  --avs-good:var(--status-good); --avs-good-pale:var(--status-good-pale);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .avs{
+    --avs-orange-pale:#3A2314; --avs-orange-deep:#FF9A5C; --avs-blue:#5B8DEF; --avs-blue-deep:#8DB6FF; --avs-blue-pale:#16263F;
+    --avs-danger:#FF8A8A; --avs-danger-pale:#3A1818; --avs-good:#4ADE80; --avs-good-pale:#14301F;
+  }
+}
+:root[data-theme="dark"] .avs{
+  --avs-orange-pale:#3A2314; --avs-orange-deep:#FF9A5C; --avs-blue:#5B8DEF; --avs-blue-deep:#8DB6FF; --avs-blue-pale:#16263F;
+  --avs-danger:#FF8A8A; --avs-danger-pale:#3A1818; --avs-good:#4ADE80; --avs-good-pale:#14301F;
+}
+
+/* ---- o aviso na tela ---- */
+.avs-pilha{position:fixed; left:16px; bottom:16px; z-index:140; display:flex; flex-direction:column-reverse; gap:10px; width:340px; max-width:calc(100vw - 32px); pointer-events:none;}
+.avs-pilha > *{pointer-events:auto;}
+.avs-aviso{background:var(--surface); color:var(--ink); border:1px solid var(--line); border-left:4px solid var(--orange); border-radius:12px; box-shadow:var(--shadow-modal); padding:12px 14px; font-family:'Inter',sans-serif;}
+.avs-aviso.info{border-left-color:var(--avs-blue);}
+.avs-aviso.urg{border-left-color:var(--danger-border);}
+.avs-top{display:flex; align-items:center; gap:8px;}
+.avs-ic{width:22px; height:22px; flex:none; border-radius:50%; background:var(--avs-orange-pale); color:var(--avs-orange-deep); display:inline-flex; align-items:center; justify-content:center; font-weight:800; font-size:12px;}
+.avs-aviso.info .avs-ic{background:var(--avs-blue-pale); color:var(--avs-blue-deep);}
+.avs-aviso.urg .avs-ic{background:var(--avs-danger-pale); color:var(--avs-danger);}
+.avs-tt{flex:1; font-weight:800; font-size:13px; line-height:1.3; overflow-wrap:anywhere;}
+.avs-x{border:0; background:transparent; color:var(--ink-soft); font-size:18px; line-height:1; cursor:pointer; padding:0 2px;}
+.avs-x:hover{color:var(--ink);}
+.avs-lista{list-style:none; margin:8px 0 0; padding:0; font-size:12.5px; line-height:1.4;}
+.avs-lista li{display:flex; gap:7px; padding:2px 0; overflow-wrap:anywhere;}
+.avs-lista li::before{content:"•"; color:var(--avs-orange-deep); font-weight:800;}
+.avs-aviso.info .avs-lista li::before{color:var(--avs-blue);}
+.avs-aviso.urg .avs-lista li::before{color:var(--avs-danger);}
+.avs-acoes{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:11px;}
+.avs-quando{margin-left:auto; font-size:10.5px; color:var(--ink-soft);}
+
+/* confirmação do "Recarregar agora" quando há janela aberta */
+.avs-dlg{position:fixed; inset:0; z-index:150; background:rgba(0,0,0,.4); display:flex; align-items:center; justify-content:center; padding:16px;}
+.avs-dlg-box{background:var(--surface); color:var(--ink); border-radius:14px; padding:18px; max-width:380px; box-shadow:var(--shadow-modal); font-family:'Inter',sans-serif;}
+.avs-dlg-box h4{margin:0 0 6px; font-size:14px;}
+.avs-dlg-box p{margin:0 0 14px; font-size:12.5px; color:var(--ink-soft); line-height:1.45;}
+.avs-dlg-acoes{display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;}
+
+/* ---- Novidades (tela "Qual sistema você quer acessar?") ---- */
+.avs-nov{width:100%; max-width:716px; background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow-card); overflow:hidden; text-align:left;}
+.avs-nov-cab{display:flex; align-items:center; gap:8px; padding:9px 14px; border-bottom:1px solid var(--line); background:var(--paper);}
+.avs-nov-cab b{font-size:11px; text-transform:uppercase; letter-spacing:.06em;}
+.avs-nov-n{background:var(--orange); color:#000; border-radius:20px; font-size:10px; font-weight:800; padding:1px 7px;}
+.avs-nov-item{display:flex; gap:10px; align-items:flex-start; padding:8px 14px; border-bottom:1px solid var(--line); font-size:12.5px;}
+.avs-nov-item:last-child{border-bottom:none;}
+.avs-nov-item.novo{background:var(--tint-orange);}
+.avs-nov-item.novo .avs-nov-txt{font-weight:700;}
+.avs-nov-dt{font-family:'Space Mono',monospace; font-size:10.5px; color:var(--ink-soft); width:74px; flex:none; padding-top:2px;}
+.avs-nov-pt{width:8px; height:8px; border-radius:50%; background:var(--orange); margin-top:5px; flex:none;}
+.avs-nov-item.info .avs-nov-pt{background:var(--avs-blue);}
+.avs-nov-item.urg .avs-nov-pt{background:var(--danger-border);}
+.avs-nov-txt{display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;}
+
+/* ---- cartão da Administração ---- */
+.avs-adm{display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:16px; align-items:start;}
+@media (max-width:900px){.avs-adm{grid-template-columns:1fr;}}
+.avs-adm .sub{font-size:12px; color:var(--ink-soft); margin:0 0 14px;}
+.avs-cmp{margin-bottom:12px;}
+.avs-cmp > .avs-rot{display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-soft); margin-bottom:4px;}
+.avs-rot small{text-transform:none; letter-spacing:0; font-weight:500;}
+.avs-dica{font-size:11px; color:var(--ink-soft); margin-top:3px;}
+.avs-fichas{display:flex; flex-wrap:wrap; gap:6px;}
+.avs-ficha{display:flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:600; color:var(--ink); background:var(--surface); cursor:pointer; margin:0; text-transform:none; letter-spacing:0;}
+.avs-ficha input{accent-color:var(--orange); margin:0;}
+.avs-ficha.on{border-color:var(--orange); background:var(--avs-orange-pale); color:var(--avs-orange-deep);}
+.avs-fichas.tipo .avs-ficha.on[data-t="informativo"]{border-color:var(--avs-blue); background:var(--avs-blue-pale); color:var(--avs-blue-deep);}
+.avs-fichas.tipo .avs-ficha.on[data-t="urgente"]{border-color:var(--danger-border); background:var(--avs-danger-pale); color:var(--avs-danger);}
+.avs-modelo{border:1px dashed var(--line-strong); border-radius:8px; padding:6px 11px; font:inherit; font-size:12px; font-weight:700; background:var(--surface); color:var(--ink); cursor:pointer;}
+.avs-modelo:hover{border-color:var(--orange); color:var(--avs-orange-deep);}
+.avs-cmp input[type="text"], .avs-cmp textarea, .avs-cmp select{width:100%; border:1px solid var(--line); border-radius:7px; padding:8px 10px; font:inherit; font-size:13px; background:var(--surface); color:var(--ink);}
+.avs-cmp textarea{min-height:70px; resize:vertical;}
+.avs-cmp select{max-width:240px;}
+.avs-recarga{display:flex; align-items:flex-start; gap:8px; background:var(--paper); border:1px solid var(--line); border-radius:9px; padding:9px 11px; font-size:12.5px; margin-bottom:12px; cursor:pointer;}
+.avs-recarga input{margin-top:2px; accent-color:var(--orange);}
+.avs-recarga b{display:block;}
+.avs-recarga span{color:var(--ink-soft); font-size:11.5px;}
+.avs-pub{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.avs-estim{font-size:12px; color:var(--ink-soft);}
+.avs-estim b{color:var(--ink);}
+.avs-ok{margin-top:10px; background:var(--avs-good-pale); border:1px solid var(--status-good-border); color:var(--avs-good); border-radius:9px; padding:9px 12px; font-size:12.5px; font-weight:600;}
+.avs-prev-tit{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); margin:0 0 8px;}
+.avs-prev-caixa{background:var(--paper-2); border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; justify-content:center;}
+.avs-prev-caixa .avs-aviso{width:100%; max-width:340px;}
+.avs-hist{margin-top:16px; border-top:1px solid var(--line); padding-top:12px;}
+.avs-hist h4{margin:0 0 8px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft);}
+.avs-h-item{display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--line); font-size:12.5px;}
+.avs-h-item:last-child{border-bottom:none;}
+.avs-h-dt{font-family:'Space Mono',monospace; font-size:10.5px; color:var(--ink-soft); white-space:nowrap; padding-top:2px; width:78px; flex:none;}
+.avs-h-txt{flex:1; min-width:0; overflow-wrap:anywhere;}
+.avs-h-txt small{display:block; color:var(--ink-soft); font-size:11px; margin-top:2px;}
+.avs-h-lado{display:flex; flex-direction:column; gap:4px; align-items:flex-end;}
+.avs-sel{font-size:9.5px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; background:var(--paper-2); border:1px solid var(--line-strong); border-radius:5px; padding:2px 6px; white-space:nowrap;}
+.avs-sel.ativo{background:var(--avs-good-pale); color:var(--avs-good); border-color:var(--status-good-border);}
+.avs-sel.exp{background:transparent; color:var(--ink-soft); border-style:dashed; border-color:var(--ink-soft);}
+.avs-sel.ret{background:var(--avs-danger-pale); color:var(--avs-danger); border-color:var(--danger-border);}
