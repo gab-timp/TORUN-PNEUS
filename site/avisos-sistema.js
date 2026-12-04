@@ -619,10 +619,11 @@
     buscandoPerfis = true;
     faltam.forEach(u => { perfisPorUid[u] = null; });
     try {
-      const { data } = await sb.from("user_roles")
+      const { data, error } = await sb.from("user_roles")
         .select("user_id, nome, role, is_admin, crm_papel, pode_acessar_portal_representante, pode_acessar_varejo").in("user_id", faltam);
+      if (error) faltam.forEach(u => { delete perfisPorUid[u]; }); // falhou: tenta de novo no próximo desenho
       (data || []).forEach(r => { perfisPorUid[r.user_id] = { nome: r.nome || "(sem nome)", papel: papelRotulo(r) }; });
-    } catch (e) { /* fica como "Pessoa sem identificação" */ }
+    } catch (e) { faltam.forEach(u => { delete perfisPorUid[u]; }); }
     buscandoPerfis = false;
     if (onlineVisivel()) renderOnline();
   }
