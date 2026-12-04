@@ -718,10 +718,8 @@ const CATALOGO_BUCKET = "produtos-fotos";
 const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
 const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
 const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA"];
-const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda", FROTA: "Frota/TTD", CONSUMO: "Consumo" };
-// Só o TÍTULO da aba no editor de preços (Editar/Novo produto) -- as 3 tabelas de preço continuam
-// separadas e o resto do sistema (cadastro de cliente, catálogo, relatórios) segue chamando de Frota/TTD.
-const PRECO_ABA_LABEL = { ...TIPO_CLIENTE_LABEL, FROTA: "Frota/Revenda/TTD/Consumo contribuinte", REVENDA: "Revenda c/ ST" };
+const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda/TTD/Consumo contribuinte", CONSUMO: "Consumo" };
+const PRECO_ABA_LABEL = TIPO_CLIENTE_LABEL;
 
 function getPrecoProduto(codigo, regiao, tipoCliente, condicaoPagamento) {
   const p = state.produtos_precos.find(x => x.codigo === codigo && x.regiao === regiao && x.tipoCliente === tipoCliente && x.condicaoPagamento === condicaoPagamento);
