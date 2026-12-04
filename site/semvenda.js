@@ -1194,17 +1194,11 @@ function svIniciarEdicaoPrevisto(id) {
 
   document.getElementById("svPrevFormTitle").textContent = "Editar processo previsto";
   document.getElementById("svBtnSubmitPrevisto").textContent = "Salvar alterações";
-  svAbrirPopupPrevisto();
-}
-
-function svAbrirPopupPrevisto() {
-  document.getElementById("svPrevOverlay").classList.add("show");
-  document.getElementById("svPrevNumeroProcesso").focus();
-}
-
-function svNovoPrevisto() {
-  svCancelarEdicaoPrevisto(); // limpa qualquer edição que ficou pela metade
-  svAbrirPopupPrevisto();
+  document.getElementById("svPrevEditBanner").style.display = "block";
+  // o cartão nasce fechado: abre pra mostrar o formulário preenchido (mesmo jeito do Estoque Previsto do Varejo)
+  const form = document.getElementById("svFormPrevisto");
+  form.closest(".card-collapsible")?.classList.remove("collapsed");
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function svCancelarEdicaoPrevisto() {
@@ -1216,7 +1210,7 @@ function svCancelarEdicaoPrevisto() {
   svAtualizarCustoForm();
   document.getElementById("svPrevFormTitle").textContent = "Novo processo previsto";
   document.getElementById("svBtnSubmitPrevisto").textContent = "Adicionar processo";
-  document.getElementById("svPrevOverlay").classList.remove("show");
+  document.getElementById("svPrevEditBanner").style.display = "none";
 }
 
 async function svSalvarPrevisto(e) {
@@ -1289,7 +1283,7 @@ async function svSalvarPrevistoDados(e) {
   if (error) { toast("Erro ao adicionar processo: " + error.message); return; }
   if (!data || data.length === 0) { toast("Não foi possível adicionar (sem permissão)."); return; }
   svState.previsoes.unshift(svPrevistoFromRow(data[0]));
-  svCancelarEdicaoPrevisto(); // limpa o formulário e fecha o popup
+  svCancelarEdicaoPrevisto(); // limpa o formulário
   svRenderPrevistos();
   toast("Processo previsto adicionado.");
 }
@@ -4270,9 +4264,11 @@ function initSemVendaTelas() {
   });
 
   document.getElementById("svFormPrevisto").addEventListener("submit", svSalvarPrevisto);
-  document.getElementById("svBtnNovoPrevisto").addEventListener("click", svNovoPrevisto);
-  ["svPrevCancelar", "svPrevFechar"].forEach(id => document.getElementById(id).addEventListener("click", svCancelarEdicaoPrevisto));
-  document.getElementById("svPrevOverlay").addEventListener("click", (e) => { if (e.target.id === "svPrevOverlay") svCancelarEdicaoPrevisto(); });
+  document.getElementById("svPrevCancelEdit").addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation(); // o clique no cabeçalho recolheria o cartão
+    svCancelarEdicaoPrevisto();
+  });
   // seletor − n + dos contêineres (opcional: vazio é permitido)
   {
     const entrada = document.getElementById("svPrevContainers");

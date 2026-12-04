@@ -2907,3 +2907,11 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 
 .crm-arq-linha{cursor:pointer;}
 .crm-arq-linha:hover td{background:var(--paper);}
+
+/* DTC no modo escuro: o fundo lilás claro com texto cinza (herdado de ".field label") ficava ilegível */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .prev-dtc-caixa, :root:not([data-theme="light"]) .kanban-card-tag.dtc{background:#2B1B3F; color:#D9B8FF; border-color:#9B51E0;}
+  :root:not([data-theme="light"]) .prev-dtc-caixa span{color:#D9B8FF;}
+}
+:root[data-theme="dark"] .prev-dtc-caixa, :root[data-theme="dark"] .kanban-card-tag.dtc{background:#2B1B3F; color:#D9B8FF; border-color:#9B51E0;}
+:root[data-theme="dark"] .prev-dtc-caixa span{color:#D9B8FF;}

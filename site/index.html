@@ -628,7 +628,76 @@
           <h1>Estoque Previsto</h1>
           <div class="sub">Processos de compra em andamento — arraste os cards entre as etapas e acompanhe em qual armazém cada processo vai entrar.</div>
         </div>
-        <div class="page-head-actions"><button type="button" class="btn primary sv-write" id="svBtnNovoPrevisto">+ Novo processo previsto</button></div>
+      </div>
+
+      <div class="card sv-write card-collapsible collapsed" data-collapse-key="sv-prev-novo-processo">
+        <div class="card-head">
+          <h2 id="svPrevFormTitle">Novo processo previsto</h2>
+          <div class="note" id="svPrevEditBanner" style="display:none;">Editando processo · <a href="#" id="svPrevCancelEdit">cancelar edição</a></div>
+          <span class="card-toggle">⌄</span>
+        </div>
+        <div class="card-body">
+        <form id="svFormPrevisto">
+          <div class="form-row">
+            <div class="field">
+              <label>Nº do processo</label>
+              <input type="text" id="svPrevNumeroProcesso" placeholder="Ex: 3070-26" required>
+            </div>
+            <div class="field">
+              <label>Data de chegada (opcional)</label>
+              <input type="date" id="svPrevDataChegada">
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="svPrevStatus"></select>
+            </div>
+            <div class="field prev-dtc-field">
+              <label for="svPrevDtc">Etiqueta</label>
+              <label class="prev-dtc-caixa" for="svPrevDtc"><input type="checkbox" id="svPrevDtc"><span>DTC</span></label>
+            </div>
+            <div class="field">
+              <label>Armazém de destino</label>
+              <select id="svPrevArmazem"></select>
+            </div>
+          </div>
+
+          <div class="prev-carga-box">
+            <div class="prev-carga-head">
+              <span class="prev-carga-titulo">Carga do processo</span>
+              <div class="prev-containers">
+                <label for="svPrevContainers">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5.5" width="16" height="9" rx="1"/><path d="M6 5.5v9M10 5.5v9M14 5.5v9"/></svg>
+                  Contêineres
+                </label>
+                <div class="prev-stepper">
+                  <button type="button" id="svPrevContainersMenos" aria-label="Diminuir contêineres">−</button>
+                  <input type="number" id="svPrevContainers" min="1" step="1" inputmode="numeric" placeholder="—">
+                  <button type="button" id="svPrevContainersMais" aria-label="Aumentar contêineres">+</button>
+                </div>
+              </div>
+            </div>
+            <div id="svPrevItens" class="item-list" role="group" aria-label="Medidas do processo"></div>
+            <div class="note" id="svPrevSemProdutos" style="display:none;">Cadastre os produtos em Produtos antes de montar um processo.</div>
+            <button type="button" class="btn small outline" id="svBtnAddItemPrevisto" style="margin-top:8px;">+ Adicionar medida</button>
+            <div class="sv-prev-custo-resumo"><span>Custo do processo <span class="muted">(só dos itens com custo unitário)</span></span><b class="mono" id="svPrevCustoTotal">—</b></div>
+            <div class="note" id="svPrevCustoAntigo" style="display:none;"></div>
+            <div class="note" style="margin-top:6px;">O custo unitário é opcional em cada medida. Medida sem custo fica fora da soma do valor investido e entra no aviso do Dashboard.</div>
+          </div>
+
+          <div class="form-row">
+            <div class="field grow">
+              <label>Observação (opcional)</label>
+              <input type="text" id="svPrevObs" placeholder="Ex: fornecedor, navio, contêiner...">
+            </div>
+            <div class="field sv-prev-custo">
+              <label class="prev-dtc-caixa" for="svPrevCustoFora"><input type="checkbox" id="svPrevCustoFora"><span>Não considerar como valor investido parado</span></label>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="svBtnSubmitPrevisto">Adicionar processo</button>
+          </div>
+        </form>
+        </div>
       </div>
 
       <div class="search-row">
@@ -3627,78 +3696,6 @@
 <div id="toast"></div>
 <div id="estoqueBaixoAlerts" class="estoque-baixo-alerts"></div>
 <div id="propostaAlerts" class="estoque-baixo-alerts proposta-alerts"></div>
-
-<div class="modal-overlay" id="svPrevOverlay">
-  <div class="modal modal-popup-grande" role="dialog" aria-labelledby="svPrevFormTitle">
-    <div class="drawer-simple-head">
-      <h3 id="svPrevFormTitle">Novo processo previsto</h3>
-      <button type="button" class="drawer-simple-close" id="svPrevFechar" title="Fechar">
-        <svg class="ic" viewBox="0 0 20 20"><use href="#i-close"/></svg>
-      </button>
-    </div>
-    <div class="sv-prev-popup-corpo">
-        <form id="svFormPrevisto">
-          <div class="form-row">
-            <div class="field">
-              <label>Nº do processo</label>
-              <input type="text" id="svPrevNumeroProcesso" placeholder="Ex: 3070-26" required>
-            </div>
-            <div class="field">
-              <label>Data de chegada (opcional)</label>
-              <input type="date" id="svPrevDataChegada">
-            </div>
-            <div class="field">
-              <label>Status</label>
-              <select id="svPrevStatus"></select>
-            </div>
-            <div class="field prev-dtc-field">
-              <label for="svPrevDtc">Etiqueta</label>
-              <label class="prev-dtc-caixa" for="svPrevDtc"><input type="checkbox" id="svPrevDtc"><span>DTC</span></label>
-            </div>
-            <div class="field">
-              <label for="svPrevContainers">Contêineres (opcional)</label>
-              <div class="prev-stepper">
-                <button type="button" id="svPrevContainersMenos" aria-label="Diminuir contêineres">−</button>
-                <input type="number" id="svPrevContainers" min="1" step="1" inputmode="numeric" placeholder="—">
-                <button type="button" id="svPrevContainersMais" aria-label="Aumentar contêineres">+</button>
-              </div>
-            </div>
-            <div class="field">
-              <label>Armazém de destino</label>
-              <select id="svPrevArmazem"></select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="field sv-prev-custo">
-              <label class="prev-dtc-caixa" for="svPrevCustoFora"><input type="checkbox" id="svPrevCustoFora"><span>Não considerar como valor investido parado</span></label>
-            </div>
-          </div>
-
-          <div class="field" style="margin-bottom:12px;">
-            <label>Medidas do processo</label>
-            <div id="svPrevItens" class="item-list"></div>
-            <div class="note" id="svPrevSemProdutos" style="display:none;">Cadastre os produtos em Produtos antes de montar um processo.</div>
-            <button type="button" class="btn small outline" id="svBtnAddItemPrevisto" style="margin-top:8px;">+ Adicionar medida</button>
-            <div class="sv-prev-custo-resumo"><span>Custo do processo <span class="muted">(só dos itens com custo unitário)</span></span><b class="mono" id="svPrevCustoTotal">—</b></div>
-            <div class="note" id="svPrevCustoAntigo" style="display:none;"></div>
-            <div class="note">O custo unitário é opcional em cada medida. Medida sem custo fica fora da soma do valor investido e entra no aviso do Dashboard.</div>
-          </div>
-
-          <div class="form-row">
-            <div class="field grow">
-              <label>Observação (opcional)</label>
-              <input type="text" id="svPrevObs" placeholder="Ex: fornecedor, navio, contêiner...">
-            </div>
-          </div>
-          <div class="form-actions">
-            <button type="button" class="btn outline" id="svPrevCancelar">Cancelar</button>
-            <button type="submit" class="btn primary" id="svBtnSubmitPrevisto">Adicionar processo</button>
-          </div>
-        </form>
-    </div>
-  </div>
-</div>
 
 <div class="modal-overlay" id="prodEditOverlay">
   <div class="modal modal-popup-grande">
