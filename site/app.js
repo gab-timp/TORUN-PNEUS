@@ -4929,7 +4929,6 @@ function cardEntregaHtml(e, etapa, saldoDe) {
             <span>${escapeHtml(it.codigo)}</span>
           </div>
           ${valoresItemEntregaHtml(it, false)}
-          ${it.valorUnitario != null ? `<b class="kc-valor">Total ${formatMoney(it.valorTotal)}</b>` : ""}
           ${av ? (av.nivel === "falta"
             ? `<div class="kc-aviso zera">▲ Estoque insuficiente · faltam ${fmt(av.falta)} un.</div>`
             : av.nivel === "zera"
