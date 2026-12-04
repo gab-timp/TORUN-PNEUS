@@ -47,7 +47,7 @@ const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
 const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
 const CATALOGO_TODOS_TIPOS = "TODOS"; // valor do filtro "Tipo de cliente" que lista todos os pneus
 const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA", "INDUSTRIA"];
-const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda/TTD/Consumo contribuinte", CONSUMO: "Consumo", INDUSTRIA: "Indústria" };
+const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda TTD/Consumo Contribuinte", CONSUMO: "Consumo", INDUSTRIA: "Indústria" };
 // Regiões da tabela Indústria (só pneu Cargas/TBR); as demais tabelas usam CATALOGO_REGIOES.
 const CATALOGO_REGIOES_INDUSTRIA = ["SC", "RS", "PR", "SP", "MG"];
 // união das regiões, para os seletores de região que não dependem de um tipo (filtros, pedido, relatório)
