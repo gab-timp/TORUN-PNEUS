@@ -2197,7 +2197,18 @@ function relEstoqueTipoPneu(cat) {
   return raw ? (CATEGORIA_NORM_LOOKUP[normalizarCategoria(raw)] || raw) : "—";
 }
 
+// abas da tela Relatórios (Preço | Estoque | Estoque Previsto)
+function initRepRelatoriosAbas() {
+  document.querySelectorAll(".rep-rel-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".rep-rel-tab").forEach(t => { const on = t === tab; t.classList.toggle("active", on); t.setAttribute("aria-selected", on); });
+      document.querySelectorAll("[data-relpane-box]").forEach(box => { box.style.display = box.dataset.relpaneBox === tab.dataset.relpane ? "" : "none"; });
+    });
+  });
+}
+
 function initRepRelatoriosEstoque() {
+  initRepRelatoriosAbas();
   document.getElementById("btnRepRelEstoquePdf").addEventListener("click", () => gerarRelEstoqueRep("estoque", "pdf"));
   document.getElementById("btnRepRelEstoqueXls").addEventListener("click", () => gerarRelEstoqueRep("estoque", "xls"));
   document.getElementById("btnRepRelPrevistoPdf").addEventListener("click", () => gerarRelEstoqueRep("previsto", "pdf"));
@@ -2771,8 +2782,7 @@ function setModoFormRep(modo) {
 const REP_TAB_IDS = {
   pedido: "repTabPedido", proposta: "repTabPedido", propostas: "repTabPropostas", catalogo: "repTabCatalogo", entregas: "repTabEntregas", clientes: "repTabClientes",
   precadastro: "repTabPreCadastro", faturamento: "repTabFaturamento", dashboard: "repTabDashboard",
-  estoqueprevisto: "repTabEstoquePrevisto", relatoriopreco: "repTabRelatorioPreco",
-  relestoque: "repTabRelEstoque", relprevisto: "repTabRelPrevisto"
+  estoqueprevisto: "repTabEstoquePrevisto", relatorios: "repTabRelatorios"
 };
 
 function initRepTabs() {
@@ -2797,8 +2807,7 @@ function initRepTabs() {
       if (alvo === "propostas") renderRepPropostas();
       if (alvo === "clientes") renderRepClientes();
       if (alvo === "estoqueprevisto") renderRepEstoquePrevisto();
-      if (alvo === "relestoque") renderRepRelEstoqueFiltros();
-      if (alvo === "relprevisto") renderRepRelPrevistoFiltros();
+      if (alvo === "relatorios") { renderRepRelEstoqueFiltros(); renderRepRelPrevistoFiltros(); }
       setMobileMenuRep(false);
     });
   });

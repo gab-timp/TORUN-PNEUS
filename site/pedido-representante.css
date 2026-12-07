@@ -395,3 +395,9 @@
   .rep-precad-drop{display:none;}
   #btnRepPreCadDocs{width:100%; padding:12px;}
 }
+
+.rep-rel-tabs{display:flex; flex-wrap:wrap; border-bottom:2px solid var(--line); margin:0 0 14px;}
+.rep-rel-tab{background:none; border:0; border-bottom:3px solid transparent; margin-bottom:-2px; padding:10px 14px; cursor:pointer; color:var(--ink-soft); font:inherit; font-weight:700; white-space:nowrap;}
+.rep-rel-tab.active{color:var(--ink); border-bottom-color:var(--orange);}
+.rep-rel-tab:focus-visible{outline:2px solid var(--orange); outline-offset:-2px;}
+@media (max-width:640px){.rep-rel-botoes .btn{flex:1;}}
