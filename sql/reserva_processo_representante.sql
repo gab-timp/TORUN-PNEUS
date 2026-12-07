@@ -214,6 +214,16 @@ begin
   else
     update previsoes_reservas set quantidade = v_usada::integer, updated_at = now() where id = r.id;
   end if;
+
+  -- quando é o próprio representante que cancela, avisa o escritório (sino). Cancelamento feito pelo escritório não avisa.
+  if r.representante_id = auth.uid() then
+    insert into notificacoes (tipo, titulo, descricao, link_view, link_id)
+    select 'reserva_processo', 'Reserva cancelada: ' || coalesce(p.numero_processo, r.previsao_id),
+           coalesce(r.representante_nome, 'Representante') || ' cancelou ' || (r.quantidade - v_usada::integer)
+             || ' pneus da reserva (' || coalesce((select medida from produtos where codigo = r.codigo), r.codigo) || ').',
+           'previsto', r.previsao_id
+    from (select 1) x left join previsoes p on p.id = r.previsao_id;
+  end if;
 end;
 $$;
 grant execute on function cancelar_reserva_processo(uuid) to authenticated;
