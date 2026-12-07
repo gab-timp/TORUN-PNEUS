@@ -333,7 +333,9 @@ function clienteToRow(c) {
     tags: c.tags || [], notas: c.notas || [], tipo_cliente: c.tipoCliente || null,
     limite_credito: c.limiteCredito != null ? c.limiteCredito : null,
     validade_analise_credito: c.validadeAnaliseCredito || null,
-    tipo_pessoa: c.tipoPessoa || null
+    tipo_pessoa: c.tipoPessoa || null,
+    // só quando preenchida: não exige a coluna nova (sql/cliente_inscricao_estadual.sql) para salvar cliente sem inscrição
+    ...(c.inscricaoEstadual ? { inscricao_estadual: c.inscricaoEstadual } : {})
   };
 }
 function clienteFromRow(r) {
@@ -344,7 +346,8 @@ function clienteFromRow(r) {
     tags: r.tags || [], notas: r.notas || [], createdAt: r.created_at, tipoCliente: r.tipo_cliente || "",
     limiteCredito: r.limite_credito != null ? Number(r.limite_credito) : null,
     validadeAnaliseCredito: r.validade_analise_credito || "",
-    tipoPessoa: r.tipo_pessoa || ""
+    tipoPessoa: r.tipo_pessoa || "",
+    inscricaoEstadual: r.inscricao_estadual || ""
   };
 }
 
@@ -7205,7 +7208,7 @@ async function aprovarPreCadastro(id) {
 
   const novoCliente = {
     nome: p.nome, estado: p.estado || "", cidade: p.cidade || "",
-    documento: p.documento || "", razaoSocial: p.razao_social || "",
+    documento: p.documento || "", razaoSocial: p.razao_social || "", inscricaoEstadual: p.inscricao_estadual || "",
     telefone: p.telefone || "", email: p.email || "", endereco: p.endereco || "", contato: p.contato || "",
     tipoCliente: p.tipo_cliente || null,
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento

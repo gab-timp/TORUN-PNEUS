@@ -17,7 +17,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=136">
 <link rel="stylesheet" href="usuarios.css?v=6">
-<link rel="stylesheet" href="pedido-representante.css?v=31">
+<link rel="stylesheet" href="pedido-representante.css?v=32">
 <link rel="stylesheet" href="avisos-sistema.css?v=3">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -510,6 +510,7 @@
         <div class="form-row">
           <div class="field grow"><label>Nome do cliente</label><input type="text" id="preCadNome" required></div>
           <div class="field"><label>CNPJ/CPF</label><input type="text" id="preCadDocumento"></div>
+          <div class="field"><label>Inscrição estadual <span class="muted">(opcional)</span></label><input type="text" id="preCadInscricaoEstadual"></div>
         </div>
         <div class="form-row">
           <div class="field grow"><label>Razão social</label><input type="text" id="preCadRazaoSocial"></div>
@@ -526,6 +527,15 @@
         </div>
         <div class="form-row">
           <div class="field"><label>Tipo de cliente</label><select id="preCadTipoCliente" required></select></div>
+        </div>
+        <div class="rep-precad-docs" id="repPreCadDocs">
+          <h3>Documentos do cliente <span class="rep-precad-obrig">*</span></h3>
+          <div class="note">Anexe a documentação do cliente (cartão CNPJ, contrato social, comprovante de endereço…). Pelo menos 1 arquivo é obrigatório. PDF, imagem, Word ou Excel, até 10 MB cada.</div>
+          <div class="rep-precad-drop" id="repPreCadDrop">Arraste os arquivos aqui ou use o botão abaixo</div>
+          <div class="anexos-list" id="repPreCadPendentes"></div>
+          <input type="file" id="repPreCadDocsInput" multiple style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+          <div><button type="button" class="btn small outline" id="btnRepPreCadDocs">+ Anexar arquivos</button></div>
+          <div class="rep-precad-erro" id="repPreCadDocsErro" style="display:none;">Anexe pelo menos 1 documento do cliente antes de enviar.</div>
         </div>
         <div class="form-actions">
           <button type="submit" class="btn primary">Enviar para aprovação</button>
@@ -906,6 +916,6 @@
 
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
-<script src="pedido-representante.js?v=77"></script>
+<script src="pedido-representante.js?v=79"></script>
 </body>
 </html>

@@ -3757,15 +3757,71 @@ function renderRepClientes() {
 
 /* ---------------- pré-cadastro de cliente ---------------- */
 
+// arquivos escolhidos no formulário, ainda não enviados (sobem junto com o pré-cadastro)
+let preCadArquivosPendentes = [];
+const PRECAD_ANEXO_EXT = ["pdf", "jpg", "jpeg", "png", "doc", "docx", "xls", "xlsx"];
+
+function mostrarErroDocsPreCad(mostrar) {
+  document.getElementById("repPreCadDocsErro").style.display = mostrar ? "block" : "none";
+  document.getElementById("repPreCadDocs").classList.toggle("erro", mostrar);
+}
+
+function adicionarArquivosPendentesPreCad(arquivos) {
+  const recusados = [];
+  arquivos.forEach(f => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!PRECAD_ANEXO_EXT.includes(ext)) recusados.push(f.name + " (tipo não aceito)");
+    else if (f.size > 10 * 1024 * 1024) recusados.push(f.name + " (acima de 10MB)");
+    else preCadArquivosPendentes.push(f);
+  });
+  if (recusados.length) toast("Não anexado: " + recusados.join("; "), 6000);
+  renderArquivosPendentesPreCad();
+}
+
+function renderArquivosPendentesPreCad() {
+  const lista = document.getElementById("repPreCadPendentes");
+  lista.innerHTML = preCadArquivosPendentes.map((f, i) => `
+    <div class="anexo-row">
+      <span class="anexo-nome" style="cursor:default;">${escapeHtml(f.name)}</span>
+      <span class="anexo-tamanho">${escapeHtml(formatFileSize(f.size))}</span>
+      <button type="button" class="rep-precad-rem" data-rem-precad="${i}" aria-label="Remover ${escapeHtml(f.name)}">×</button>
+    </div>`).join("");
+  if (preCadArquivosPendentes.length) mostrarErroDocsPreCad(false);
+}
+
+// sobe os arquivos do formulário para o pré-cadastro recém-criado; devolve os nomes que falharam
+async function subirArquivosPreCadastro(pre, arquivos) {
+  const falhas = [];
+  const anexos = [];
+  for (const file of arquivos) {
+    const path = `${pre.id}/${Date.now()}-${sanitizarNomeArquivo(file.name)}`;
+    const { error } = await sb.storage.from(PRECAD_ANEXOS_BUCKET).upload(path, file);
+    if (error) { falhas.push(file.name); continue; }
+    anexos.push({ nome: file.name, path, tamanho: file.size, criadoEm: new Date().toISOString(), criadoPor: currentUser.email });
+  }
+  if (anexos.length) {
+    const todos = [...(pre.anexos || []), ...anexos];
+    const { error } = await sb.from("clientes_pendentes").update({ anexos: todos }).eq("id", pre.id);
+    if (error) falhas.push("(lista de anexos não salva: " + error.message + ")");
+    else pre.anexos = todos;
+  }
+  return falhas;
+}
+
 function initPreCadastroForm() {
   document.getElementById("formPreCadastroCliente").addEventListener("submit", async (e) => {
     e.preventDefault();
     const nome = document.getElementById("preCadNome").value.trim();
     if (!nome) { toast("Informe o nome do cliente."); return; }
+    if (!preCadArquivosPendentes.length) { mostrarErroDocsPreCad(true); toast("Anexe pelo menos 1 documento do cliente."); return; }
+    const btnEnviar = e.target.querySelector('button[type="submit"]');
+    btnEnviar.disabled = true;
 
     const payload = {
       nome,
       documento: document.getElementById("preCadDocumento").value.trim() || null,
+      // só vai no envio quando preenchido: assim um pré-cadastro sem inscrição não depende da coluna nova do banco
+      ...(document.getElementById("preCadInscricaoEstadual").value.trim() ? { inscricao_estadual: document.getElementById("preCadInscricaoEstadual").value.trim() } : {}),
       razao_social: document.getElementById("preCadRazaoSocial").value.trim() || null,
       contato: document.getElementById("preCadContato").value.trim() || null,
       telefone: document.getElementById("preCadTelefone").value.trim() || null,
@@ -3780,13 +3836,36 @@ function initPreCadastroForm() {
     };
 
     const { data: inserido, error } = await sb.from("clientes_pendentes").insert(payload).select();
-    if (error) { toast("Erro ao enviar pré-cadastro: " + error.message); return; }
+    if (error) { btnEnviar.disabled = false; toast("Erro ao enviar pré-cadastro: " + error.message); return; }
 
-    meusPreCadastros.unshift(inserido[0]);
+    const novo = inserido[0];
+    meusPreCadastros.unshift(novo);
+    const falhas = await subirArquivosPreCadastro(novo, preCadArquivosPendentes);
+    btnEnviar.disabled = false;
     e.target.reset();
+    preCadArquivosPendentes = [];
+    renderArquivosPendentesPreCad();
     document.getElementById("repPreCadAviso").style.display = "none";
     renderMeusPreCadastros();
-    toast("Pré-cadastro enviado. Aguarde a aprovação do escritório.");
+    toast(falhas.length
+      ? "Pré-cadastro enviado, mas estes arquivos não subiram: " + falhas.join(", ") + ". Clique no envio em Meus envios para anexar de novo."
+      : "Pré-cadastro enviado. Aguarde a aprovação do escritório.", falhas.length ? 8000 : undefined);
+  });
+
+  document.getElementById("btnRepPreCadDocs").addEventListener("click", () => document.getElementById("repPreCadDocsInput").click());
+  document.getElementById("repPreCadDocsInput").addEventListener("change", (ev) => {
+    adicionarArquivosPendentesPreCad([...ev.target.files]);
+    ev.target.value = "";
+  });
+  const drop = document.getElementById("repPreCadDrop");
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, (ev) => { ev.preventDefault(); drop.classList.add("sobre"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, (ev) => { ev.preventDefault(); drop.classList.remove("sobre"); }));
+  drop.addEventListener("drop", (ev) => adicionarArquivosPendentesPreCad([...ev.dataTransfer.files]));
+  document.getElementById("repPreCadPendentes").addEventListener("click", (ev) => {
+    const x = ev.target.closest("[data-rem-precad]");
+    if (!x) return;
+    preCadArquivosPendentes.splice(Number(x.dataset.remPrecad), 1);
+    renderArquivosPendentesPreCad();
   });
 
   document.getElementById("btnAnexarPreCad").addEventListener("click", () => {
