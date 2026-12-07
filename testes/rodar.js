@@ -284,6 +284,8 @@ grupo('igualdade Atacado x Encomenda', () => {
         if (/(=|<>|!=)\s*'(atacado|encomenda)'|'(atacado|encomenda)'\s*(=|<>)|when\s+'(atacado|encomenda)'/i.test(cod)
             && !/case when \w+ = 'atacado' then 'encomenda' else 'atacado' end/i.test(cod)
             // migração única de crm_metas_por_sistema.sql: as metas antigas viram Encomenda e o % de comissão antigo é copiado para o Atacado
+            // migração única de clientes (Amanda, Angela...): move a carteira do Atacado para a Encomenda
+            && !/^crm_migrar_clientes_\w+_para_encomenda\.sql$/.test(f)
             && !(f === 'crm_metas_por_sistema.sql' && /set sistema = 'encomenda';$|'atacado' from crm_comissao_percentual/i.test(cod))) sqlDesvios.push(f + ':' + (i + 1) + '  ' + cod.slice(0, 110));
       });
     });
@@ -335,8 +337,8 @@ grupo('Sem Venda: custo unitário por item e valor investido', () => {
 
 grupo('acesso: sistemas disponíveis e chave do Torun (Varejo)', () => {
   const sistemas = (o) => {
-    const { run } = contexto(Object.assign({ currentUserIsAdmin: false, crmRepresentante: null }, o));
-    run(funcao('semvenda.js', 'sistemasDisponiveis'));
+    const { run } = contexto(Object.assign({ currentUserIsAdmin: false, crmRepresentante: null, currentUserRole: '' }, o));
+    run(funcao('semvenda.js', 'portalNoLugarDoVarejo') + '\n' + funcao('semvenda.js', 'sistemasDisponiveis'));
     return run('sistemasDisponiveis()');
   };
   const base = { temAcessoVarejo: () => true, temAcessoSemVenda: () => false, crmSistemasVisiveis: () => [] };
@@ -387,7 +389,7 @@ grupo('sub-representantes da venda', () => {
 grupo('Sem Venda: Controle de Estoque (estoque baixo abaixo de 300)', () => {
   const { run } = contexto();
   run('const svState = { produtos: [], previsoes: [], reservas: [] };\n' + ['svStatusChegou', 'svCalcularEstoque', 'svStatusEstoque', 'svListaEstoque', 'svEstoqueBaixos']
-    .map(n => funcao('semvenda.js', n)).join('\n') + '\nconst SV_ESTOQUE_BAIXO_LIMITE = 300; const SV_ESTOQUE_ATENCAO_ATE = 400;');
+    .map(n => funcao('semvenda.js', n)).join('\n') + '\nconst SV_ESTOQUE_BAIXO_LIMITE = 300; const SV_ESTOQUE_ATENCAO_MARGEM = 100;');
   const status = (n) => run('svStatusEstoque(' + n + ')');
   iguais([0, -5, 1, 299, 300, 399, 400].map(status), ['esgotado', 'esgotado', 'baixo', 'baixo', 'atencao', 'atencao', 'normal'],
     'status: 0 ou menos = esgotado; abaixo de 300 = baixo; 300 a 399 = atenção; 400 ou mais = normal');
