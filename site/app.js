@@ -3393,7 +3393,6 @@ function renderCatalogo() {
 // pneus da lista da tela com a busca aplicada (mas não tipo de cliente/condição/região, já que o PDF
 // não tem preço), só dos tipos marcados, agrupados por categoria.
 
-const CATALOGO_PDF_FOTO_LARGURA = 640;       // px da cópia pedida ao Supabase Storage (se a transformação de imagem estiver ativa)
 const CATALOGO_PDF_FOTO_LADO_MAX = 640;      // px do maior lado de cada foto no PDF
 const CATALOGO_PDF_FOTO_QUALIDADE = 0.78;    // qualidade do JPEG gerado
 const CATALOGO_PDF_FOTO_TIMEOUT_MS = 25000;  // tempo máximo esperando uma foto abrir
@@ -3488,10 +3487,9 @@ function fotoAbre(url) {
 // navegador não deixar ler a foto (ex: CORS), usa a URL direta, sem reduzir. Devolve a URL a usar, ou
 // null se nenhuma abriu (o card sai sem essa foto).
 async function carregarFotoParaPdf(fotoPath) {
-  const { data } = sb.storage.from(CATALOGO_BUCKET).getPublicUrl(fotoPath, {
-    transform: { width: CATALOGO_PDF_FOTO_LARGURA, quality: 70, resize: "contain" }
-  });
-  const candidatas = [data ? data.publicUrl : null, fotoProdutoUrl(fotoPath)];
+  // Sem transformação de imagem do Supabase (estourava a cota de 100 imagens/mês do plano): baixa a
+  // original e a redução é toda feita aqui no navegador (reduzirFotoParaPdf).
+  const candidatas = [fotoProdutoUrl(fotoPath)];
   for (const url of candidatas) {
     const reduzida = await reduzirFotoParaPdf(url);
     if (reduzida) return reduzida;

@@ -1710,7 +1710,6 @@ function renderRepFaturamento() {
 // impressão do navegador ("Salvar como PDF"). Pop-up escolhe os tipos de pneu; entram os pneus
 // da lista da tela com a busca aplicada, agrupados por categoria.
 
-const CATALOGO_PDF_FOTO_LARGURA = 640;
 const CATALOGO_PDF_FOTO_LADO_MAX = 640;
 const CATALOGO_PDF_FOTO_QUALIDADE = 0.78;
 const CATALOGO_PDF_FOTO_TIMEOUT_MS = 25000;
@@ -1794,10 +1793,8 @@ function fotoAbre(url) {
 }
 
 async function carregarFotoParaPdf(fotoPath) {
-  const { data } = sb.storage.from(CATALOGO_BUCKET).getPublicUrl(fotoPath, {
-    transform: { width: CATALOGO_PDF_FOTO_LARGURA, quality: 70, resize: "contain" }
-  });
-  const candidatas = [data ? data.publicUrl : null, fotoProdutoUrlRep(fotoPath)];
+  // Sem transformação de imagem do Supabase (estourava a cota do plano); a redução é feita no navegador.
+  const candidatas = [fotoProdutoUrlRep(fotoPath)];
   for (const url of candidatas) {
     const reduzida = await reduzirFotoParaPdf(url);
     if (reduzida) return reduzida;
