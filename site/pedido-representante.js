@@ -735,6 +735,7 @@ async function afterLogin() {
   initMobileMenuRep();
   initRepCatalogo();
   initRepRelatorioPreco();
+  initRepRelatoriosEstoque();
   initRepEntregas();
   initRepEstoquePrevisto();
   initRepClientes();
@@ -2187,6 +2188,140 @@ function gerarRelatorioPrecoRep() {
   window.print();
 }
 
+/* ---------------- relatórios de estoque (atual e previsto): PDF e Excel pro representante ---------------- */
+// Sem logo, sem preço/custo e sem nenhum texto da Torun (nem no nome do arquivo nem no título da aba durante a impressão),
+// pra poder repassar pro cliente. Estoque atual = mesma base do Catálogo; previsto = "previsoes" (já filtrado pelo RLS).
+
+function relEstoqueTipoPneu(cat) {
+  const raw = (cat || "").trim();
+  return raw ? (CATEGORIA_NORM_LOOKUP[normalizarCategoria(raw)] || raw) : "—";
+}
+
+function initRepRelatoriosEstoque() {
+  document.getElementById("btnRepRelEstoquePdf").addEventListener("click", () => gerarRelEstoqueRep("estoque", "pdf"));
+  document.getElementById("btnRepRelEstoqueXls").addEventListener("click", () => gerarRelEstoqueRep("estoque", "xls"));
+  document.getElementById("btnRepRelPrevistoPdf").addEventListener("click", () => gerarRelEstoqueRep("previsto", "pdf"));
+  document.getElementById("btnRepRelPrevistoXls").addEventListener("click", () => gerarRelEstoqueRep("previsto", "xls"));
+}
+
+// chamado ao abrir cada tela: monta as opções dos filtros com o que o representante realmente tem
+function renderRepRelEstoqueFiltros() {
+  const sel = document.getElementById("repRelEstoqueTipo"), selM = document.getElementById("repRelEstoqueMarca");
+  const tipoAtual = sel.value, marcaAtual = selM.value;
+  const tipos = [...new Set(catalogoProdutosVisiveisRep("", "").map(p => relEstoqueTipoPneu(p.categoria)).filter(t => t !== "—"))].sort();
+  sel.innerHTML = `<option value="">Todos</option>` + tipos.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+  sel.value = tipos.includes(tipoAtual) ? tipoAtual : "";
+  const marcas = [...new Set(produtos.map(p => p.marca).filter(Boolean))].sort();
+  selM.innerHTML = `<option value="">Todas</option>` + marcas.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+  selM.value = marcas.includes(marcaAtual) ? marcaAtual : "";
+}
+
+function renderRepRelPrevistoFiltros() {
+  const selM = document.getElementById("repRelPrevistoMarca");
+  const marcaAtual = selM.value;
+  const marcas = [...new Set(produtos.map(p => p.marca).filter(Boolean))].sort();
+  selM.innerHTML = `<option value="">Todas</option>` + marcas.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join("");
+  selM.value = marcas.includes(marcaAtual) ? marcaAtual : "";
+  const box = document.getElementById("repRelPrevistoStatus");
+  if (!box.children.length) {
+    box.innerHTML = PREVISTO_STATUS_REP.map(s => `<label><input type="checkbox" value="${escapeHtml(s)}" ${s === "FINALIZADO" ? "" : "checked"}> ${escapeHtml(s)}</label>`).join("");
+  }
+}
+
+function montarRelEstoqueAtual() {
+  const tipo = document.getElementById("repRelEstoqueTipo").value;
+  const marca = document.getElementById("repRelEstoqueMarca").value;
+  const lista = catalogoProdutosVisiveisRep("", "")
+    .filter(p => (!tipo || relEstoqueTipoPneu(p.categoria) === tipo) && (!marca || p.marca === marca))
+    .sort((a, b) => a.codigo.localeCompare(b.codigo));
+  const columns = [
+    { key: "codigo", label: "Código", mono: true }, { key: "medida", label: "Medida" }, { key: "marca", label: "Marca" },
+    { key: "tipo", label: "Tipo" }, { key: "qtd", label: "Disponível", numeric: true }
+  ];
+  const rows = lista.map(p => ({ codigo: p.codigo, medida: p.medida, marca: p.marca || "—", tipo: relEstoqueTipoPneu(p.categoria), qtd: computeSaldoProduto(p.codigo) }));
+  return {
+    titulo: "Relatório de Estoque", arquivo: "Relatorio_de_Estoque", columns, rows,
+    subtitulo: `Situação em ${formatDateBR(todayISO())} · ${tipo || "Todos os tipos"} · ${marca || "Todas as marcas"}`,
+    resumo: [{ label: "Produtos incluídos", value: fmt(rows.length) }, { label: "Total disponível", value: fmt(rows.reduce((s, r) => s + r.qtd, 0)), total: true }]
+  };
+}
+
+function montarRelPrevisto() {
+  const de = document.getElementById("repRelPrevistoDe").value, ate = document.getElementById("repRelPrevistoAte").value;
+  const marca = document.getElementById("repRelPrevistoMarca").value;
+  const status = [...document.querySelectorAll("#repRelPrevistoStatus input:checked")].map(c => c.value);
+  let procs = previsoes.filter(p => status.includes(p.status));
+  if (de || ate) procs = procs.filter(p => p.data_chegada && (!de || p.data_chegada >= de) && (!ate || p.data_chegada <= ate));
+  procs.sort((a, b) => String(a.data_chegada || "9999").localeCompare(String(b.data_chegada || "9999")) || String(a.numero_processo).localeCompare(String(b.numero_processo)));
+  const columns = [
+    { key: "processo", label: "Processo", mono: true }, { key: "status", label: "Status" }, { key: "chegada", label: "Chegada", mono: true },
+    { key: "codigo", label: "Código", mono: true }, { key: "medida", label: "Medida" }, { key: "marca", label: "Marca" }, { key: "qtd", label: "Qtd", numeric: true }
+  ];
+  const rows = [];
+  procs.forEach(p => (p.itens || []).forEach(it => {
+    const prod = produtos.find(x => x.codigo === it.codigo);
+    if (marca && !(prod && prod.marca === marca)) return;
+    rows.push({
+      processo: String(p.numero_processo), status: p.status || "—", chegada: p.data_chegada ? formatDateBR(p.data_chegada) : "—",
+      codigo: it.codigo, medida: prod ? prod.medida : "(produto removido)", marca: (prod && prod.marca) || "—", qtd: Number(it.quantidade) || 0
+    });
+  }));
+  const periodo = (de || ate) ? ` · Chegada: ${de ? formatDateBR(de) : "início"} até ${ate ? formatDateBR(ate) : "sem limite"}` : "";
+  return {
+    titulo: "Relatório de Estoque Previsto", arquivo: "Relatorio_de_Estoque_Previsto", columns, rows,
+    subtitulo: `Status: ${status.length === PREVISTO_STATUS_REP.length ? "todos" : status.join(", ") || "nenhum"}${marca ? " · " + marca : ""}${periodo}`,
+    resumo: [{ label: "Processos incluídos", value: fmt(new Set(rows.map(r => r.processo)).size) }, { label: "Total previsto", value: fmt(rows.reduce((s, r) => s + r.qtd, 0)), total: true }]
+  };
+}
+
+function buildRelEstoqueRepHtml(d) {
+  const th = d.columns.map(c => `<th${c.numeric ? ' style="text-align:right;"' : ""}>${escapeHtml(c.label)}</th>`).join("");
+  const tbody = d.rows.length
+    ? d.rows.map(r => `<tr>${d.columns.map(c => `<td class="${c.numeric ? "num" : ""} ${c.mono ? "mono" : ""}">${escapeHtml(c.numeric ? fmt(r[c.key]) : r[c.key])}</td>`).join("")}</tr>`).join("")
+    : `<tr><td colspan="${d.columns.length}" style="text-align:center;color:#888;">Nenhum dado encontrado.</td></tr>`;
+  const resumo = d.resumo.map(s => `<div class="print-report-summary-row ${s.total ? "total" : ""}"><span>${escapeHtml(s.label)}</span><span>${escapeHtml(s.value)}</span></div>`).join("");
+  return `
+    <div class="print-report">
+      <div class="print-report-header">
+        <div class="print-report-meta">
+          <h1>${escapeHtml(d.titulo)}</h1>
+          <div class="print-report-sub">${escapeHtml(d.subtitulo)}</div>
+          <div class="print-report-sub">Gerado em ${formatDateBR(todayISO())} às ${new Date().toLocaleTimeString("pt-BR")}</div>
+        </div>
+      </div>
+      <table class="print-report-table"><thead><tr>${th}</tr></thead><tbody>${tbody}</tbody></table>
+      <div class="print-report-summary">${resumo}</div>
+    </div>`;
+}
+
+let tituloAbaAntesRelEstoque = null;
+function limparImpressaoRelEstoqueRep() {
+  document.body.classList.remove("imprimindo-doc");
+  document.getElementById("reportPrintArea").innerHTML = "";
+  if (tituloAbaAntesRelEstoque !== null) { document.title = tituloAbaAntesRelEstoque; tituloAbaAntesRelEstoque = null; }
+}
+
+function gerarRelEstoqueRep(qual, formato) {
+  const d = qual === "estoque" ? montarRelEstoqueAtual() : montarRelPrevisto();
+  if (!d.rows.length) { toast("Nada para o relatório com esses filtros."); return; }
+  if (formato === "xls") {
+    if (typeof XLSX === "undefined") { toast("Não foi possível carregar o gerador de Excel. Recarregue a página."); return; }
+    const ws = XLSX.utils.aoa_to_sheet([d.columns.map(c => c.label)].concat(d.rows.map(r => d.columns.map(c => r[c.key] ?? ""))));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, d.titulo.replace("Relatório de ", "").slice(0, 31));
+    XLSX.writeFile(wb, `${d.arquivo}_${todayISO()}.xlsx`);
+    return;
+  }
+  document.body.style.zoom = "1";
+  document.body.classList.add("imprimindo-doc");
+  document.getElementById("reportPrintArea").innerHTML = buildRelEstoqueRepHtml(d);
+  // o nome sugerido do PDF vem do título da aba ("TORUN PNEUS · ..."): troca só durante a impressão
+  tituloAbaAntesRelEstoque = document.title;
+  document.title = d.titulo;
+  window.addEventListener("afterprint", limparImpressaoRelEstoqueRep, { once: true });
+  window.print();
+}
+
 // Valor unitário (tabela) e valor sugerido da linha; desconto = % do sugerido abaixo do unitário (negativo = acima).
 function valorLinhaRep(tr) {
   const unit = parseFloat(tr.querySelector(".rep-item-valor").value) || 0;
@@ -2636,7 +2771,8 @@ function setModoFormRep(modo) {
 const REP_TAB_IDS = {
   pedido: "repTabPedido", proposta: "repTabPedido", propostas: "repTabPropostas", catalogo: "repTabCatalogo", entregas: "repTabEntregas", clientes: "repTabClientes",
   precadastro: "repTabPreCadastro", faturamento: "repTabFaturamento", dashboard: "repTabDashboard",
-  estoqueprevisto: "repTabEstoquePrevisto", relatoriopreco: "repTabRelatorioPreco"
+  estoqueprevisto: "repTabEstoquePrevisto", relatoriopreco: "repTabRelatorioPreco",
+  relestoque: "repTabRelEstoque", relprevisto: "repTabRelPrevisto"
 };
 
 function initRepTabs() {
@@ -2661,6 +2797,8 @@ function initRepTabs() {
       if (alvo === "propostas") renderRepPropostas();
       if (alvo === "clientes") renderRepClientes();
       if (alvo === "estoqueprevisto") renderRepEstoquePrevisto();
+      if (alvo === "relestoque") renderRepRelEstoqueFiltros();
+      if (alvo === "relprevisto") renderRepRelPrevistoFiltros();
       setMobileMenuRep(false);
     });
   });

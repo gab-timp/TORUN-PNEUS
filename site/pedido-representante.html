@@ -17,9 +17,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=136">
 <link rel="stylesheet" href="usuarios.css?v=6">
-<link rel="stylesheet" href="pedido-representante.css?v=30">
+<link rel="stylesheet" href="pedido-representante.css?v=31">
 <link rel="stylesheet" href="avisos-sistema.css?v=3">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 
@@ -115,6 +116,12 @@
       </button>
       <button type="button" class="nav-item" data-reptab="relatoriopreco">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Relatório de Preço
+      </button>
+      <button type="button" class="nav-item" data-reptab="relestoque">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Relatório de Estoque
+      </button>
+      <button type="button" class="nav-item" data-reptab="relprevisto">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Relatório de Previsto
       </button>
       <button type="button" class="nav-item" data-reptab="entregas">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-truck"/></svg> Status do Pedido
@@ -351,6 +358,38 @@
         </div>
       </div>
       <button type="button" class="btn primary" id="btnRepRelatorioPreco">Gerar PDF</button>
+    </div>
+  </div>
+
+  <div class="rep-page rep-tab-content" id="repTabRelEstoque" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Relatório de Estoque</h2>
+      <div class="note">Gera um PDF ou Excel com o estoque disponível hoje, pra mandar pro cliente. Sem preço e sem logo. Só entram os pneus do Catálogo.</div>
+      <div class="form-row">
+        <div class="field"><label>Tipo de pneu</label><select id="repRelEstoqueTipo"></select></div>
+        <div class="field"><label>Marca</label><select id="repRelEstoqueMarca"></select></div>
+      </div>
+      <div class="rep-rel-botoes">
+        <button type="button" class="btn primary" id="btnRepRelEstoquePdf">Gerar PDF</button>
+        <button type="button" class="btn" id="btnRepRelEstoqueXls">Gerar Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="rep-page rep-tab-content" id="repTabRelPrevisto" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Relatório de Estoque Previsto</h2>
+      <div class="note">Gera um PDF ou Excel com os processos a caminho vinculados a você: status, chegada, medida, marca e quantidade (sem o que outros representantes reservaram). Sem custo e sem logo.</div>
+      <div class="form-row">
+        <div class="field"><label>Chegada de</label><input type="date" id="repRelPrevistoDe"></div>
+        <div class="field"><label>Chegada até</label><input type="date" id="repRelPrevistoAte"></div>
+        <div class="field"><label>Marca</label><select id="repRelPrevistoMarca"></select></div>
+      </div>
+      <div class="field"><label>Status</label><div class="rep-rel-status" id="repRelPrevistoStatus"></div></div>
+      <div class="rep-rel-botoes">
+        <button type="button" class="btn primary" id="btnRepRelPrevistoPdf">Gerar PDF</button>
+        <button type="button" class="btn" id="btnRepRelPrevistoXls">Gerar Excel</button>
+      </div>
     </div>
   </div>
 
@@ -867,6 +906,6 @@
 
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
-<script src="pedido-representante.js?v=76"></script>
+<script src="pedido-representante.js?v=77"></script>
 </body>
 </html>
