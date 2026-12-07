@@ -93,7 +93,8 @@ const SV_REPORT_DEFS = {
         { key: "armazem", label: "Armazém", width: 62 },
         { key: "chegada", label: "Chegada", mono: true, width: 66 },
         { key: "codigo", label: "Código", mono: true, width: 56 },
-        { key: "medida", label: "Medida", width: 150 },
+        { key: "medida", label: "Medida", width: 120 },
+        { key: "marca", label: "Marca", width: 64 },
         { key: "qtd", label: "Qtd", numeric: true, width: 40 },
         { key: "comprometido", label: "Reservado/vendido", labelPdf: "Res./vend.", numeric: true, width: 50 },
         { key: "livre", label: "Livre", numeric: true, width: 42 },
@@ -113,7 +114,7 @@ const SV_REPORT_DEFS = {
           rows.push({
             processo: p.numeroProcesso, status: p.status, armazem: svNomeArmazem(p.armazem),
             chegada: p.dataChegada ? formatDateBR(p.dataChegada) : "—",
-            codigo: m.codigo, medida: prod ? prod.medida : "(produto removido)", qtd: m.total, comprometido: m.reservado + m.vendido,
+            codigo: m.codigo, medida: prod ? prod.medida : "(produto removido)", marca: (prod && prod.marca) || "—", qtd: m.total, comprometido: m.reservado + m.vendido,
             // o que já chegou entra no saldo do armazém (relatório de Estoque atual): "livre" aqui só vale para o que ainda vem
             livre: chegou ? null : m.livre,
             custoUnit: qtdCusto > 0 ? custoTotal / qtdCusto : null, custoTotal: qtdCusto > 0 ? custoTotal : null
