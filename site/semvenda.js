@@ -881,11 +881,10 @@ function svRenderPrevistos() {
 
   SV_PREVISTO_STATUS.forEach((status, i) => {
     const doStatus = rows.filter(p => p.status === status);
-    // chegada mais próxima no topo; sem data no fim; já chegou (FINALIZADO/FATURADO): mais recente primeiro. Empate mantém a ordem por criação.
-    const jaChegou = svStatusChegou(status);
+    // data de chegada mais recente (maior) no topo em todas as colunas; sem data no fim. Empate mantém a ordem por criação.
     doStatus.sort((a, b) => {
       if (!a.dataChegada || !b.dataChegada) return (a.dataChegada ? 0 : 1) - (b.dataChegada ? 0 : 1);
-      return jaChegou ? b.dataChegada.localeCompare(a.dataChegada) : a.dataChegada.localeCompare(b.dataChegada);
+      return b.dataChegada.localeCompare(a.dataChegada);
     });
     document.getElementById("svPrevCount" + i).textContent = doStatus.length;
     document.getElementById("svPrevCol" + i).innerHTML = doStatus.map(p => {
@@ -1243,6 +1242,8 @@ async function svSalvarPrevistoDados(e) {
   const quantidadeContainers = contRaw === "" ? null : Number(contRaw);
   if (quantidadeContainers !== null && (!Number.isInteger(quantidadeContainers) || quantidadeContainers < 1)) { toast("A quantidade de contêineres precisa ser um número inteiro de 1 em diante (ou deixe em branco)."); return; }
   if (!numeroProcesso) { toast("Informe o número do processo."); return; }
+  // data de chegada de um dia que já passou só vale para processo que já chegou (FINALIZADO/FATURADO)
+  if (dataChegada && dataChegada < todayISO() && !svStatusChegou(status)) { toast("A data de chegada não pode ser de um dia que já passou. Corrija a data (ou finalize o processo se ele já chegou)."); return; }
   if (svStatusChegou(status) && !armazem) { toast("Escolha o armazém de destino para finalizar o processo."); return; }
 
   const itens = [];

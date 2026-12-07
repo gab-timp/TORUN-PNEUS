@@ -1542,11 +1542,10 @@ function renderPrevistos() {
 
   PREVISTO_STATUS.forEach((status, i) => {
     const doStatus = rows.filter(p => p.status === status);
-    // chegada mais próxima no topo; sem data no fim; FINALIZADO (já chegou): mais recente primeiro. Empate mantém a ordem por criação (sort é estável).
-    const jaChegou = status === "FINALIZADO";
+    // data de chegada mais recente (maior) no topo em todas as colunas; sem data no fim. Empate mantém a ordem por criação (sort é estável).
     doStatus.sort((a, b) => {
       if (!a.dataChegada || !b.dataChegada) return (a.dataChegada ? 0 : 1) - (b.dataChegada ? 0 : 1);
-      return jaChegou ? b.dataChegada.localeCompare(a.dataChegada) : a.dataChegada.localeCompare(b.dataChegada);
+      return b.dataChegada.localeCompare(a.dataChegada);
     });
     document.getElementById("prevCount" + i).textContent = doStatus.length;
     document.getElementById("prevCol" + i).innerHTML = doStatus.map(p => {
@@ -9992,6 +9991,11 @@ function initForms() {
     const obs = document.getElementById("prevObs").value.trim();
     const representantes = prevRepSelecionados();
     if (!numeroProcesso) { toast("Informe o número do processo."); return; }
+    // data de chegada de um dia que já passou só vale para processo FINALIZADO (que já chegou)
+    if (dataChegada && dataChegada < todayISO() && status !== "FINALIZADO") {
+      toast("A data de chegada não pode ser de um dia que já passou. Corrija a data (ou finalize o processo se ele já chegou).");
+      return;
+    }
     // Number() e não parseInt: "2.5" tem que ser barrado, não virar 2 em silêncio (o campo já bloqueia
     // pelo navegador; isto cobre quem burla)
     const quantidadeContainers = Number(document.getElementById("prevContainers").value);
