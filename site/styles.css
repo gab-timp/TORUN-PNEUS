@@ -3005,4 +3005,4 @@ tr.tre-det table{font-size:12px;}
 .tre-marca-dica{font-size:11.5px; color:var(--ink-soft); margin-top:8px;}
 .tre-marca-info{font-size:11.5px; color:var(--warning); margin-top:4px;}
 .tre-marca-cab{display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; font-size:12.5px;}
-.tre-modal #treLinhas .table-wrap{max-height:280px; overflow-y:auto;}
+.tre-modal #treLinhas .table-wrap{overflow:visible;}  /* a lista do seletor de produto abre por cima da tabela: não pode ser cortada */
