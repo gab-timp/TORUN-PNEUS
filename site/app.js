@@ -8463,7 +8463,7 @@ function renderLimiteCredito() {
 
   document.getElementById("limCredTbody").innerHTML = rows.map(r => `
     <tr>
-      <td>${escapeHtml(r.nome)}</td>
+      <td>${escapeHtml(r.nome)}${r.limite == null ? '<span class="badge-mini novo" title="Cliente novo, ainda sem limite de crédito definido">novo</span>' : ""}</td>
       <td>${escapeHtml([r.cidade, r.estado].filter(Boolean).join("/") || "—")}</td>
       <td class="num mono">${r.limite != null ? formatMoney(r.limite) : "—"}</td>
       <td class="num mono">${formatMoney(r.saldoEmAberto)}</td>

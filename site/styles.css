@@ -1160,6 +1160,7 @@ tr.fc-total td{border-top:2px solid var(--line-strong); font-weight:800; backgro
 }
 .badge-mini.barata{background:var(--orange-pale); color:var(--orange-deep); border:1px solid var(--orange);}
 .badge-mini.contratada{background:var(--black); color:var(--orange);}
+.badge-mini.novo{background:var(--blue-pale); color:var(--blue-deep); border:1px solid var(--blue);}
 tr.frete-row-contratada td{background:var(--orange-pale); color:var(--orange-deep);}
 tr.frete-row-contratada .btn.outline{color:var(--orange-deep); border-color:var(--orange-deep);}
 tr.frete-row-contratada .btn.outline:hover{color:var(--orange); border-color:var(--orange);}
