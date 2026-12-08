@@ -3336,6 +3336,11 @@ function initRepEstoquePrevisto() {
   initRepBoardDrag("repEstoquePrevistoBoard");
   document.getElementById("repEstoquePrevistoSearch").addEventListener("input", renderRepEstoquePrevisto);
   document.getElementById("repEstoquePrevistoFiltro").addEventListener("change", renderRepEstoquePrevisto);
+  {
+    const selOrdem = document.getElementById("repEstoquePrevistoOrdem");
+    try { const v = localStorage.getItem("prevOrdemChegada_rep"); if (v === "ASC" || v === "DESC") selOrdem.value = v; } catch (e) {}
+    selOrdem.addEventListener("change", () => { try { localStorage.setItem("prevOrdemChegada_rep", selOrdem.value); } catch (e) {} renderRepEstoquePrevisto(); });
+  }
   document.getElementById("repEstoquePrevistoViewKanban").addEventListener("click", () => setRepPrevistoView("kanban"));
   document.getElementById("repEstoquePrevistoViewCards").addEventListener("click", () => setRepPrevistoView("cards"));
   // botões do card (reservar, fazer proposta, cancelar saldo): o card é redesenhado a cada busca, então delegação
@@ -3534,12 +3539,13 @@ function renderRepEstoquePrevisto() {
     });
   }
 
-  // chegada mais próxima no topo; sem data no fim; FINALIZADO (já chegou) depois dos demais, mais recente primeiro
+  // ordem escolhida no seletor (padrão: chegada mais próxima no topo); sem data no fim; FINALIZADO (já chegou) depois dos demais
+  const desc = document.getElementById("repEstoquePrevistoOrdem").value === "DESC";
   rows.sort((a, b) => {
     const fa = a.status === "FINALIZADO", fb = b.status === "FINALIZADO";
     if (fa !== fb) return fa ? 1 : -1;
     if (!a.data_chegada || !b.data_chegada) return (a.data_chegada ? 0 : 1) - (b.data_chegada ? 0 : 1);
-    return fa ? String(b.data_chegada).localeCompare(String(a.data_chegada)) : String(a.data_chegada).localeCompare(String(b.data_chegada));
+    return desc ? String(b.data_chegada).localeCompare(String(a.data_chegada)) : String(a.data_chegada).localeCompare(String(b.data_chegada));
   });
 
   board.style.display = view === "kanban" ? "" : "none";

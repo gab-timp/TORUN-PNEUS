@@ -1545,10 +1545,11 @@ function renderPrevistos() {
 
   PREVISTO_STATUS.forEach((status, i) => {
     const doStatus = rows.filter(p => p.status === status);
-    // data de chegada mais recente (maior) no topo em todas as colunas; sem data no fim. Empate mantém a ordem por criação (sort é estável).
+    // ordem escolhida no seletor (padrão: chegada mais próxima no topo); sem data sempre no fim. Empate mantém a ordem por criação (sort é estável).
+    const desc = (document.getElementById("prevOrdem") || {}).value === "DESC";
     doStatus.sort((a, b) => {
       if (!a.dataChegada || !b.dataChegada) return (a.dataChegada ? 0 : 1) - (b.dataChegada ? 0 : 1);
-      return b.dataChegada.localeCompare(a.dataChegada);
+      return desc ? b.dataChegada.localeCompare(a.dataChegada) : a.dataChegada.localeCompare(b.dataChegada);
     });
     document.getElementById("prevCount" + i).textContent = doStatus.length;
     document.getElementById("prevCol" + i).innerHTML = doStatus.map(p => {
@@ -12484,6 +12485,11 @@ async function init() {
     renderVendas();
   });
   document.getElementById("prevSearch").addEventListener("input", renderPrevistos);
+  {
+    const selOrdem = document.getElementById("prevOrdem");
+    try { const v = localStorage.getItem("prevOrdemChegada_vj"); if (v === "ASC" || v === "DESC") selOrdem.value = v; } catch (e) {}
+    selOrdem.addEventListener("change", () => { try { localStorage.setItem("prevOrdemChegada_vj", selOrdem.value); } catch (e) {} renderPrevistos(); });
+  }
 
   document.getElementById("chartModalClose").addEventListener("click", closeChartModal);
   document.getElementById("chartModalOverlay").addEventListener("click", (e) => {
