@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=204">
+<link rel="stylesheet" href="styles.css?v=206">
 <link rel="stylesheet" href="semvenda.css?v=48">
 <link rel="stylesheet" href="crm.css?v=49">
 <link rel="stylesheet" href="usuarios.css?v=13">
@@ -558,6 +558,9 @@
           <h1>Controle de Estoque</h1>
           <div class="sub">Saldo atual por produto: o que chegou, o que saiu (reservado e vendido) e o que está disponível. Estoque baixo é menos que o limite definido em Administração (padrão 300 un.).</div>
         </div>
+        <div class="page-head-actions">
+          <button type="button" class="btn outline" id="btnTransfEstoqueSV" style="display:none;">⇄ Transferir estoque</button>
+        </div>
       </div>
 
       <div class="kpis" id="svEstKpis"></div>
@@ -627,6 +630,11 @@
             <div class="alerta-lista" id="svEstBaixoLista"></div>
           </div>
         </div>
+      </div>
+
+      <div class="card" style="display:none;">
+        <div class="card-head"><h2>Transferências de estoque</h2><div class="note">Saldo que passou do Varejo para o Sem Venda e vice-versa. O administrador pode desfazer.</div></div>
+        <div class="table-wrap" id="treHistSV"></div>
       </div>
     </section>
 
@@ -1550,6 +1558,9 @@
           <h1>Controle de Estoque</h1>
           <div class="sub">Saldo atual por produto — entradas, saídas (vendas, reservas, transferências e avariados) e disponibilidade.</div>
         </div>
+        <div class="page-head-actions">
+          <button type="button" class="btn outline" id="btnTransfEstoqueV" style="display:none;">⇄ Transferir estoque</button>
+        </div>
       </div>
 
       <div class="kpis" id="estoqueKpis"></div>
@@ -1654,6 +1665,11 @@
             <div class="alerta-lista" id="estoqueSaldoBaixoLista"></div>
           </div>
         </div>
+      </div>
+
+      <div class="card" style="display:none;">
+        <div class="card-head"><h2>Transferências de estoque</h2><div class="note">Saldo que passou do Varejo para o Sem Venda e vice-versa. O administrador pode desfazer.</div></div>
+        <div class="table-wrap" id="treHistV"></div>
       </div>
     </section>
 
@@ -5281,6 +5297,36 @@
   </div>
 </div>
 
+<!-- Transferir estoque entre Varejo e Sem Venda (transferir-estoque.js): o conteúdo é preenchido na hora de abrir -->
+<div class="modal-overlay" id="treOverlay">
+  <div class="modal transf-modal tre-modal" role="dialog" aria-modal="true" aria-labelledby="treTitulo">
+    <h3 id="treTitulo">Transferir estoque</h3>
+    <p class="note">Move saldo <b>livre</b>, que já está no galpão, de um sistema para o outro. O que está reservado ou vendido não sai. Para processo que ainda não chegou, use o botão da ficha do processo.</p>
+    <div class="transf-fluxo" id="treFluxo"></div>
+    <div id="treLinhas"></div>
+    <button type="button" class="btn small outline" id="treAdd">+ Adicionar produto</button>
+    <div class="form-row tre-campos">
+      <div class="field" id="treCampoArm">
+        <label>Armazém no Sem Venda *</label>
+        <select id="treArmDestino"></select>
+      </div>
+      <div class="field grow">
+        <label>Motivo *</label>
+        <textarea id="treMotivo" rows="2" placeholder="Por que o estoque está mudando de sistema?"></textarea>
+      </div>
+    </div>
+    <div id="treAvisos"></div>
+    <div id="treQuadro"></div>
+    <ul class="transf-efeitos" id="treEfeitos"></ul>
+    <div class="transf-aviso erro" id="treErro" style="display:none;"></div>
+    <div class="form-actions">
+      <span class="tre-hint" id="treHint"></span>
+      <button type="button" class="btn outline" id="treCancelar">Cancelar</button>
+      <button type="button" class="btn primary" id="treOk" disabled>Transferir estoque</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="chartModalOverlay">
   <div class="modal chart-modal">
     <div class="chart-modal-head">
@@ -5345,9 +5391,10 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=83"></script>
+<script src="semvenda.js?v=84"></script>
 <script src="semvenda-relatorios.js?v=2"></script>
 <script src="transferir-processo.js?v=5"></script>
+<script src="transferir-estoque.js?v=2"></script>
 <script src="crm.js?v=51"></script>
 <script src="crm-ligacoes.js?v=11"></script>
 <script src="crm-perfil.js?v=11"></script>
@@ -5362,6 +5409,6 @@
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="usuarios.js?v=18"></script>
-<script src="app.js?v=336"></script>
+<script src="app.js?v=337"></script>
 </body>
 </html>

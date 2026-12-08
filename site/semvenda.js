@@ -3430,6 +3430,7 @@ function svEstoqueBaixos(rows) {
 }
 
 function svRenderEstoque() {
+  treAtualizarTela(); // botão e histórico de transferência de estoque (transferir-estoque.js)
   const todos = svListaEstoque();
   const comEntrada = todos.filter(r => r.chegou > 0);
   const baixos = svEstoqueBaixos(todos);
@@ -3527,7 +3528,7 @@ function svRenderEstoque() {
           </div>
         </td>
         <td class="num">${r.aCaminho > 0 ? `<span class="sv-est-caminho${r.aCaminhoLivre <= 0 ? " zero" : ""}"><b>${fmt(r.aCaminhoLivre)}</b><small>de ${fmt(r.aCaminho)}</small></span>` : "—"}</td>
-        <td><button type="button" class="btn small outline" data-svest-res="${escapeAttr(r.codigo)}">Reservas</button></td>
+        <td><div class="row-actions"><button type="button" class="btn small outline" data-svest-res="${escapeAttr(r.codigo)}">Reservas</button>${treBotaoLinha("sv_para_varejo", r.codigo)}</div></td>
       </tr>`;
   }).join("");
 }

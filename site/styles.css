@@ -2951,3 +2951,32 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 /* nome do cliente clicável na tela Limite de Crédito */
 .lim-cred-nome{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .lim-cred-nome:hover,.lim-cred-nome:focus-visible{color:var(--blue);text-decoration-color:currentColor}
+
+/* ---------------- Transferir estoque entre Varejo e Sem Venda (transferir-estoque.js) ---------------- */
+.tre-modal{max-width:720px;}
+.tre-modal .transf-fluxo .btn{margin-left:auto;}
+.tre-modal .tre-campos{margin-top:14px; margin-bottom:14px;}
+.tre-modal .tre-campos .field{margin-bottom:0;}
+.tre-linhas th, .tre-linhas td{padding:8px 6px;}
+.tre-linhas .tre-col-arm{width:150px;}
+.tre-linhas .tre-col-livre{width:110px;}
+.tre-linhas .tre-col-qtd{width:96px;}
+.tre-linhas .tre-col-x{width:34px;}
+.tre-linhas .cell-input, .tre-linhas .combo-seletor .item-produto-busca{width:100%; border:1px solid var(--line); border-radius:7px; padding:7px 8px; font-size:13px; background:var(--paper); color:var(--ink); outline:none;}
+.tre-linhas .cell-input:focus, .tre-linhas .combo-seletor .item-produto-busca:focus{border-color:var(--orange); background:var(--surface); box-shadow:0 0 0 3px var(--orange-pale);}
+.tre-linhas .tre-qtd{text-align:right; font-family:'Space Mono',monospace;}
+.tre-quadro{margin:12px 0 0; border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+.tre-quadro table{font-size:12.5px;}
+.tre-quadro thead th{background:var(--paper); padding:8px 10px;}
+.tre-quadro tbody td{padding:8px 10px;}
+.tre-quadro tbody tr:last-child td{border-bottom:none;}
+.tre-quadro tr.total td{font-weight:800; background:var(--tint-orange); border-top:1px solid var(--line-strong);}
+.tre-seta{color:var(--orange-deep); padding:0 4px;}
+.tre-menos{color:var(--danger); font-weight:700;}
+.tre-mais{color:var(--status-good); font-weight:700;}
+.tre-sub{font-size:11px; color:var(--ink-soft); font-weight:400; font-family:'Inter',sans-serif;}
+.tre-hint{font-size:11.5px; color:var(--ink-soft); margin-right:auto;}
+.tre-modal .btn:disabled{opacity:.45; cursor:not-allowed;}
+tr.tre-det td{background:var(--paper); padding:10px 12px 14px;}
+tr.tre-det table{font-size:12px;}
+.tre-btn-linha{width:30px; height:28px; font-size:14px; color:var(--ink);}

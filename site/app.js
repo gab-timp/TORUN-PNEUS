@@ -1296,6 +1296,7 @@ function populateEstoqueFiltroMarca() {
 }
 
 function renderEstoque() {
+  treAtualizarTela(); // botão e histórico de transferência de estoque (transferir-estoque.js)
   populateEstoqueFiltroMarca();
   renderEstoqueKpis();
   renderEstoqueDonutMedida();
@@ -1359,7 +1360,7 @@ function renderEstoque() {
           </div>
         </td>
         <td>
-          <button class="btn small outline" data-hist="${escapeAttr(r.codigo)}">Histórico</button>
+          <div class="row-actions"><button class="btn small outline" data-hist="${escapeAttr(r.codigo)}">Histórico</button>${treBotaoLinha("varejo_para_sv", r.codigo)}</div>
         </td>
       </tr>
     `;
@@ -10097,6 +10098,7 @@ function initForms() {
   initPrevRepresentantes();
   initPrevContainers();
   initPrevDetalhe();
+  initTransferirEstoque(); // janela "Transferir estoque" (transferir-estoque.js)
   initTransferirProcesso(); // botão "Transferir para o Sem Venda/Varejo" das janelas de processo (transferir-processo.js)
   document.getElementById("formPrevisto").addEventListener("submit", async (e) => {
     e.preventDefault();
