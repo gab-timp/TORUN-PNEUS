@@ -8510,6 +8510,13 @@ async function registrarAnaliseCredito(cliente, limite, validade, observacao) {
 function initLimiteCreditoForm() {
   document.getElementById("limCredSearch").addEventListener("input", renderLimiteCredito);
   document.getElementById("limCredFiltroStatus").addEventListener("change", renderLimiteCredito);
+  // clicar no nome abre o perfil do cliente na tela Clientes (mesmo caminho da busca geral)
+  document.getElementById("limCredTbody").addEventListener("click", e => {
+    const b = e.target.closest("[data-lim-cliente]");
+    if (!b) return;
+    setView("clientes");
+    openClienteModal(b.dataset.limCliente);
+  });
 
   document.getElementById("formAnaliseCredito").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -8554,7 +8561,7 @@ function renderLimiteCredito() {
 
   document.getElementById("limCredTbody").innerHTML = rows.map(r => `
     <tr>
-      <td>${escapeHtml(r.nome)}${r.limite == null ? '<span class="badge-mini novo" title="Cliente novo, ainda sem limite de crédito definido">novo</span>' : ""}</td>
+      <td><button type="button" class="lim-cred-nome" data-lim-cliente="${escapeAttr(r.nome)}" title="Abrir o perfil do cliente">${escapeHtml(r.nome)}</button>${r.limite == null ? '<span class="badge-mini novo" title="Cliente novo, ainda sem limite de crédito definido">novo</span>' : ""}</td>
       <td>${escapeHtml([r.cidade, r.estado].filter(Boolean).join("/") || "—")}</td>
       <td class="num mono">${r.limite != null ? formatMoney(r.limite) : "—"}</td>
       <td class="num mono">${formatMoney(r.saldoEmAberto)}</td>

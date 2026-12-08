@@ -2947,3 +2947,7 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 .sv-pc-total b.res{color:var(--orange-deep);}
 .sv-pc-total b.liv{color:var(--status-good);}
 .sv-pc .kanban-card-meta{margin-top:6px;}
+
+/* nome do cliente clicável na tela Limite de Crédito */
+.lim-cred-nome{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;font-weight:600;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.lim-cred-nome:hover,.lim-cred-nome:focus-visible{color:var(--blue);text-decoration-color:currentColor}
