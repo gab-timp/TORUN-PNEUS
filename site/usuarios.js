@@ -143,10 +143,17 @@ function usrTextoTelasExtra(campo, lista) {
   return `${lista.length} de ${USR_TELAS_EXTRA[campo].defs.length} telas`;
 }
 
+// Sem nenhuma categoria de pneu, o banco esconde produtos, estoque e movimentações de TODAS as telas do Varejo. Para quem só usa o
+// portal do representante (papel Representante ou Varejo desligado) é o esperado; para quem entra no Varejo (funcionário) não.
+function usrZeraEstoqueDoVarejo(f) {
+  return Array.isArray(f.tipos_pneu_liberados) && f.tipos_pneu_liberados.length === 0 && f.pode_acessar_varejo !== false && f.role !== "representante";
+}
+
 function usrCartaoTiposPneu(f, colunas) {
   if (!colunas.has("tipos_pneu_liberados") || !(f.role === "representante" || f.pode_acessar_portal_representante)) return "";
   const marcados = f.tipos_pneu_liberados === null ? USR_TIPOS_PNEU.map(t => t.k) : f.tipos_pneu_liberados;
-  const aviso = marcados.length === 0 ? "Nenhum tipo marcado: a pessoa entra no portal e não vê nenhum pneu. Marque pelo menos um tipo ou use “Todos”."
+  const aviso = usrZeraEstoqueDoVarejo(f) ? "Atenção: esta pessoa tem acesso ao Varejo. Sem nenhum tipo marcado ela não vê produtos, estoque nem movimentações em nenhuma tela. Para funcionário interno use “Todos”."
+    : marcados.length === 0 ? "Nenhum tipo marcado: a pessoa entra no portal e não vê nenhum pneu. Marque pelo menos um tipo ou use “Todos”."
     : marcados.length === USR_TIPOS_PNEU.length ? "Todos os tipos liberados (sem restrição)."
     : `${marcados.length} de ${USR_TIPOS_PNEU.length} tipos liberados. Os outros não aparecem em lugar nenhum do portal.`;
   return usrCfg("Tipos de pneu no portal", "Só os tipos marcados aparecem no catálogo, na busca de medida e no pedido deste representante. Pedidos já feitos continuam aparecendo.",
@@ -884,6 +891,10 @@ async function usrSalvarAcesso() {
     if (!ok) return;
   }
   if (currentUser && row.user_id === currentUser.id && o.is_admin && !f.is_admin) { toast("Você não pode tirar o seu próprio acesso de administrador."); return; }
+  if (usrZeraEstoqueDoVarejo(f) && (JSON.stringify(f.tipos_pneu_liberados) !== JSON.stringify(o.tipos_pneu_liberados) || f.pode_acessar_varejo !== o.pode_acessar_varejo || f.role !== o.role)) {
+    const ok = await confirmModal("Esta pessoa vai ficar sem estoque no Varejo", `${f.nome.trim() || row.email} tem acesso ao Varejo, mas está sem nenhuma categoria de pneu liberada. Ela vai ver Produtos, Estoque e Movimentações vazios. Se ela é funcionário interno, volte e use “Todos” em “Tipos de pneu no portal”. Salvar assim mesmo?`);
+    if (!ok) return;
+  }
 
   // só vão os campos que mudaram (e que existem na tabela); o papel do CRM sempre leva o sistema junto
   const colunas = usrColunas();
