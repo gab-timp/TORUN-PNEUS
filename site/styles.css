@@ -3010,3 +3010,7 @@ tr.tre-det table{font-size:12px;}
 .tre-marca-info{font-size:11.5px; color:var(--warning); margin-top:4px;}
 .tre-marca-cab{display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; font-size:12.5px;}
 .tre-modal #treLinhas .table-wrap{overflow:visible;}  /* a lista do seletor de produto abre por cima da tabela: não pode ser cortada */
+
+/* perfil do cliente: 6 cartões numa fileira só -- com 24px o valor em R$ (ex: "R$ 7.000,00")
+   quebrava no meio do número ("R$ 7.000,0" / "0"); 18px cabe sem quebrar */
+#clienteModalKpis .kpi .val{font-size:18px;}
