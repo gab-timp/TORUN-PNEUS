@@ -2539,7 +2539,12 @@ function iniciarEdicaoPropostaRep(id) {
   document.getElementById("repDataPedido").textContent = formatDateBR(e.data);
 
   document.getElementById("repFrete").value = e.condicao_frete || "";
-  document.getElementById("repFormaPagamento").value = e.forma_pagamento || "";
+  const selForma = document.getElementById("repFormaPagamento");
+  // valor antigo em texto livre (ex.: "20/40/60") continua aparecendo como está, até alguém trocar
+  if (e.forma_pagamento && ![...selForma.options].some(o => o.value === e.forma_pagamento)) {
+    selForma.add(new Option(e.forma_pagamento, e.forma_pagamento));
+  }
+  selForma.value = e.forma_pagamento || "";
   document.getElementById("repCatalogoRegiao").value = e.tabela_preco_regiao || "";
   document.getElementById("repCatalogoTipoCliente").value = e.tabela_preco_tipo_cliente || "";
   document.getElementById("repCatalogoCondicao").value = e.tabela_preco_condicao || "";
@@ -3279,6 +3284,10 @@ function repEntregaCardHtml(e) {
       ${e.reserva_status === "pendente" ? `<span class="kanban-card-tag reserva" style="margin-top:6px; display:inline-block;">RESERVA</span>` : ""}
       ${itensHtml ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
       ${e.destino ? `<div class="kanban-card-endereco">📍 ${escapeHtml(e.destino)}</div>` : ""}
+      <div class="kc-tabela">
+        <span><small>Tabela</small>${escapeHtml([e.tabela_preco_regiao, TIPO_CLIENTE_LABEL[e.tabela_preco_tipo_cliente], e.tabela_preco_condicao].map(v => v || "—").join(" · "))}</span>
+        <span>Condição de parcelamento: <b class="mono">${escapeHtml(e.condicao_parcelamento || "—")}</b></span>
+      </div>
       <div class="kanban-card-meta">
         ${e.transportadora ? `<span class="kanban-card-tag">${escapeHtml(e.transportadora)}</span>` : ""}
         ${e.data_prevista ? `<span class="kanban-card-tag">Prev. ${formatDateBR(e.data_prevista)}</span>` : ""}
@@ -3353,7 +3362,13 @@ function abrirDetalheEntregaRep(id) {
   document.getElementById("repEntregaDetalheInfo").innerHTML = [
     ["Cliente", e.cliente], ["Representante", e.vendedor], ["Etapa", ETAPA_LABEL[e.etapa] || e.etapa],
     ["Data", formatDateBR(e.data)], ["Transportadora", e.transportadora], ["Destino", e.destino]
-  ].map(([lbl, val]) => `<div><label>${lbl}</label><div class="rep-readonly">${escapeHtml(val || "—")}</div></div>`).join("");
+  ].map(([lbl, val]) => `<div><label>${lbl}</label><div class="rep-readonly">${escapeHtml(val || "—")}</div></div>`).join("")
+    + `<div style="grid-column:1/-1;"><div class="tab-pag-bloco" style="margin-bottom:0;"><div class="tab-pag-head">Tabela e pagamento</div><div class="tab-pag-grid">${
+      [["Região", e.tabela_preco_regiao], ["Tipo de cliente", TIPO_CLIENTE_LABEL[e.tabela_preco_tipo_cliente]],
+       ["Parcelamento da tabela", e.tabela_preco_condicao], ["Condição de parcelamento", e.condicao_parcelamento],
+       ["Condição de pagamento", e.forma_pagamento]]
+        .map(([lbl, val]) => `<div><label>${lbl}</label><div class="tab-pag-valor">${escapeHtml(val || "—")}</div></div>`).join("")
+    }</div></div></div>`;
 
   const itens = e.itens || [];
   const temValores = itens.some(it => it.valorUnitario != null);

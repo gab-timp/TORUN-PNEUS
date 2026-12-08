@@ -486,7 +486,8 @@ function entregaToRow(e) {
     prazo_pagamento: e.prazoPagamento || null, obs_impressao_nf: e.obsImpressaoNF || null, origem: e.origem || "interno",
     reserva: !!e.reserva, reserva_status: e.reservaStatus || null, reserva_expira_em: e.reservaExpiraEm || null,
     tabela_preco_regiao: e.tabelaPrecoRegiao || null, tabela_preco_condicao: e.tabelaPrecoCondicao || null,
-    tabela_preco_tipo_cliente: e.tabelaPrecoTipoCliente || null
+    tabela_preco_tipo_cliente: e.tabelaPrecoTipoCliente || null,
+    condicao_parcelamento: e.condicaoParcelamento || null
   };
 }
 function entregaFromRow(r) {
@@ -502,6 +503,7 @@ function entregaFromRow(r) {
     reserva: !!r.reserva, reservaStatus: r.reserva_status || null, reservaExpiraEm: r.reserva_expira_em || null,
     tabelaPrecoRegiao: r.tabela_preco_regiao || "", tabelaPrecoCondicao: r.tabela_preco_condicao || "",
     tabelaPrecoTipoCliente: r.tabela_preco_tipo_cliente || "",
+    condicaoParcelamento: r.condicao_parcelamento || "",
     cancelado: !!r.cancelado, canceladoMotivo: r.cancelado_motivo || "",
     canceladoEm: r.cancelado_em || null, canceladoPor: r.cancelado_por || null,
     previsaoId: r.previsao_id || null, createdBy: r.created_by || null
@@ -4980,8 +4982,13 @@ function cardEntregaHtml(e, etapa, saldoDe) {
 
   const pagamento = e.formaPagamento || e.condicaoPagamento || e.tabelaPrecoCondicao || "";
   const frete = e.transportadora || e.condicaoFrete || "";
-  const tabela = [e.tabelaPrecoRegiao, TIPO_CLIENTE_LABEL[e.tabelaPrecoTipoCliente] || null].filter(Boolean).join(" · ");
-  const local = [e.destino ? `📍 ${escapeHtml(e.destino)}` : "", tabela ? `tabela ${escapeHtml(tabela)}` : ""].filter(Boolean).join(" · ");
+  const local = e.destino ? `📍 ${escapeHtml(e.destino)}` : "";
+  const temTabela = e.tabelaPrecoRegiao || e.tabelaPrecoTipoCliente || e.tabelaPrecoCondicao || e.condicaoParcelamento;
+  const tabelaHtml = temTabela ? `
+    <div class="kc-tabela">
+      <span><small>Tabela</small><b>${escapeHtml([e.tabelaPrecoRegiao, TIPO_CLIENTE_LABEL[e.tabelaPrecoTipoCliente], e.tabelaPrecoCondicao].map(v => v || "—").join(" · "))}</b></span>
+      <span>Condição de parcelamento: <b class="mono">${escapeHtml(e.condicaoParcelamento || "—")}</b></span>
+    </div>` : "";
 
   return `
     <div class="kanban-card kc${ehRep ? " kc-rep" : ""}" data-id="${e.id}">
@@ -5000,6 +5007,7 @@ function cardEntregaHtml(e, etapa, saldoDe) {
           ${pagamento ? `<div><small>Pagamento</small><span>${escapeHtml(pagamento)}</span></div>` : ""}
           ${frete ? `<div><small>Frete</small><span>${escapeHtml(frete)}</span></div>` : ""}
         </div>` : ""}
+      ${tabelaHtml}
       ${local ? `<div class="kc-local">${local}</div>` : ""}
       <div class="kc-rodape">
         ${e.reserva ? `<span class="kanban-card-tag reserva">RESERVA</span>` : ""}
@@ -5131,6 +5139,22 @@ function renderCteToggle() {
   if (editingPedidoCteStatus === "cliente_retira") btn.classList.add("cliente-retira");
 }
 
+// Bloco "Tabela e pagamento" da janela do pedido: mesmas listas do portal do representante.
+// Valor já gravado que não está na lista (ex.: região antiga) entra como opção extra pra não ser apagado ao salvar.
+function preencherTabelaPagamentoPedido(e) {
+  const monta = (id, opcoes, atual) => {
+    const sel = document.getElementById(id);
+    const lista = [["", "—"], ...opcoes];
+    if (atual && !lista.some(([v]) => v === atual)) lista.push([atual, atual]);
+    sel.innerHTML = lista.map(([v, t]) => `<option value="${escapeAttr(v)}">${escapeHtml(t)}</option>`).join("");
+    sel.value = atual || "";
+  };
+  monta("pedTabelaRegiao", CATALOGO_REGIOES_FILTRO.map(r => [r, r]), e && e.tabelaPrecoRegiao);
+  monta("pedTabelaTipoCliente", TIPO_CLIENTE_OPCOES.map(t => [t, TIPO_CLIENTE_LABEL[t]]), e && e.tabelaPrecoTipoCliente);
+  monta("pedTabelaCondicao", CATALOGO_CONDICOES.map(c => [c, c]), e && e.tabelaPrecoCondicao);
+  document.getElementById("pedCondicaoParcelamento").value = (e && e.condicaoParcelamento) || "";
+}
+
 function openPedidoModal(id) {
   // etapas restritas: só abre pedido de etapa liberada (cobre card, busca do topo e sino) e não cria pedido novo
   if (currentUserVisibleEtapas) {
@@ -5185,7 +5209,13 @@ function openPedidoModal(id) {
       totalEl.style.display = "none";
     }
 
-    document.getElementById("pedFormaPagamento").value = e.formaPagamento || "";
+    // valor antigo em texto livre continua aparecendo como está, até alguém trocar
+    const selFormaPed = document.getElementById("pedFormaPagamento");
+    if (e.formaPagamento && ![...selFormaPed.options].some(o => o.value === e.formaPagamento)) {
+      selFormaPed.add(new Option(e.formaPagamento, e.formaPagamento));
+    }
+    selFormaPed.value = e.formaPagamento || "";
+    preencherTabelaPagamentoPedido(e);
     document.getElementById("pedCondicaoPagamento").value = e.condicaoPagamento || "";
     document.getElementById("pedPrazoPagamento").value = e.prazoPagamento || "";
 
@@ -5201,6 +5231,7 @@ function openPedidoModal(id) {
     document.getElementById("pedItens").innerHTML = "";
     document.getElementById("pedItensTotal").style.display = "none";
     document.getElementById("pedFormaPagamentoBox").style.display = "none";
+    preencherTabelaPagamentoPedido(null);
     editingPedidoCteStatus = "aguardando";
     renderCteToggle();
     document.getElementById("btnExcluirPedido").style.display = "none";
@@ -5638,7 +5669,11 @@ function initEntregas() {
       obs: document.getElementById("pedObs").value.trim(),
       formaPagamento: document.getElementById("pedFormaPagamento").value.trim(),
       condicaoPagamento: document.getElementById("pedCondicaoPagamento").value.trim(),
-      prazoPagamento: document.getElementById("pedPrazoPagamento").value.trim()
+      prazoPagamento: document.getElementById("pedPrazoPagamento").value.trim(),
+      tabelaPrecoRegiao: document.getElementById("pedTabelaRegiao").value,
+      tabelaPrecoTipoCliente: document.getElementById("pedTabelaTipoCliente").value,
+      tabelaPrecoCondicao: document.getElementById("pedTabelaCondicao").value,
+      condicaoParcelamento: document.getElementById("pedCondicaoParcelamento").value.trim()
     };
 
     // documento_cliente não tem campo próprio na tela (só o portal do representante preenche
@@ -12365,7 +12400,9 @@ const REALTIME_TABLES = [
   { table: "entregas", key: "id", fromRow: entregaFromRow },
   { table: "romaneios", key: "id", fromRow: romaneioFromRow },
   { table: "rastreio_eventos", key: "id", fromRow: rastreioEventoFromRow },
-  { table: "notificacoes", key: "id", fromRow: notificacaoFromRow }
+  { table: "notificacoes", key: "id", fromRow: notificacaoFromRow },
+  // pré-cadastros enviados pelos representantes: aparecem na tela Clientes sem F5 (precisa de sql/precadastro_realtime.sql)
+  { table: "clientes_pendentes", key: "id", fromRow: r => r, stateKey: "clientesPendentes", soPendente: true }
 ];
 
 let refreshTimer = null;
@@ -12428,10 +12465,14 @@ function aplicarMudancaRealtime(def, payload) {
   // tabelas do Sem Venda: não aplicam o payload (reserva de outro executivo vem mascarada só pela função do servidor);
   // avisam o semvenda.js, que recarrega os dados pelo caminho normal
   if (def.sv) { svRealtimeMudou(table); return; }
-  const list = state[table];
+  const stateKey = def.stateKey || table;
+  const list = state[stateKey];
   if (!list) return;
   if (payload.eventType === "DELETE") {
-    state[table] = list.filter(x => x[key] !== payload.old[key]);
+    state[stateKey] = list.filter(x => x[key] !== payload.old[key]);
+  } else if (def.soPendente && payload.new.status !== "pendente") {
+    // pré-cadastro que saiu de "pendente" (aprovado/rejeitado em outra aba): some da lista
+    state[stateKey] = list.filter(x => x[key] !== payload.new[key]);
   } else {
     const row = fromRow(payload.new);
     // acha pelo valor ANTIGO da chave (payload.old), não o novo -- em tabela
@@ -12443,6 +12484,7 @@ function aplicarMudancaRealtime(def, payload) {
     if (idx === -1) list.push(row);
     else list[idx] = row;
   }
+  if (def.stateKey === "clientesPendentes") renderPreCadastrosClientes();
   scheduleRerender();
 }
 

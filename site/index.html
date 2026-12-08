@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=206">
+<link rel="stylesheet" href="styles.css?v=207">
 <link rel="stylesheet" href="semvenda.css?v=48">
 <link rel="stylesheet" href="crm.css?v=49">
 <link rel="stylesheet" href="usuarios.css?v=13">
@@ -5075,13 +5075,25 @@
         </div>
       </div>
 
+      <div class="tab-pag-bloco">
+        <div class="tab-pag-head">Tabela e pagamento</div>
+        <div class="tab-pag-grid">
+          <div class="field"><label>Tabela de preço — Região</label><select id="pedTabelaRegiao" class="write-ui"></select></div>
+          <div class="field"><label>Tipo de cliente</label><select id="pedTabelaTipoCliente" class="write-ui"></select></div>
+          <div class="field"><label>Parcelamento da tabela</label><select id="pedTabelaCondicao" class="write-ui"></select></div>
+          <div class="field"><label>Condição de parcelamento</label><input type="text" id="pedCondicaoParcelamento" class="write-ui" placeholder="Ex.: 20/40/60"></div>
+        </div>
+      </div>
+
       <div class="form-row">
         <div class="field" id="pedFormaPagamentoBox">
-           <label>Forma de pagamento (opcional)</label>
-            <input type="text" id="pedFormaPagamento" class="write-ui" placeholder="Ex: BOLETO PRÓPRIO">
+           <label>Condição de pagamento (opcional)</label>
+           <select id="pedFormaPagamento" class="write-ui">
+             <option value="">Selecione…</option><option value="PIX">PIX</option><option value="DINHEIRO">Dinheiro</option><option value="CARTÃO">Cartão</option><option value="BOLETO">Boleto</option>
+           </select>
               </div>
         <div class="field">
-          <label>Condição de pagamento (opcional)</label>
+          <label>Parcelas (opcional)</label>
           <input type="text" id="pedCondicaoPagamento" class="write-ui" placeholder="Ex: 3X">
         </div>
         <div class="field">
@@ -5428,6 +5440,6 @@
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="usuarios.js?v=20"></script>
-<script src="app.js?v=338"></script>
+<script src="app.js?v=339"></script>
 </body>
 </html>
