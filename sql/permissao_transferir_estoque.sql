@@ -21,6 +21,20 @@ as $$
 $$;
 grant execute on function current_user_pode_transferir_estoque() to authenticated;
 
+create or replace function current_user_pode_varejo()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select is_admin or coalesce(pode_acessar_varejo, true) from user_roles where user_id = auth.uid()), false);
+$$;
+grant execute on function current_user_pode_varejo() to authenticated;
+
+drop policy if exists "transferencias estoque le" on transferencias_estoque;
+create policy "transferencias estoque le" on transferencias_estoque for select using (current_user_pode_transferir_estoque());
+
 -- ---------------------------------------------------------------- transferir
 create or replace function transferir_estoque(p_sentido text, p_itens jsonb, p_motivo text)
 returns jsonb
@@ -29,8 +43,15 @@ security definer
 set search_path = public
 as $$
 begin
-  if not (current_user_role() = 'editor' and current_user_pode_acessar_sem_venda() and current_user_pode_transferir_estoque()) then
+  if not current_user_pode_transferir_estoque() then
     raise exception 'Sem permissão para transferir estoque (peça ao administrador para liberar em Usuários e acessos).' using errcode = '42501';
+  end if;
+  -- o sentido segue o acesso: quem tem Varejo transfere do Varejo para o Sem Venda; quem tem Sem Venda, do Sem Venda para o Varejo
+  if p_sentido = 'varejo_para_sv' and not current_user_pode_varejo() then
+    raise exception 'Seu acesso não permite transferir do Varejo para o Sem Venda.' using errcode = '42501';
+  end if;
+  if p_sentido = 'sv_para_varejo' and not current_user_pode_acessar_sem_venda() then
+    raise exception 'Seu acesso não permite transferir do Sem Venda para o Varejo.' using errcode = '42501';
   end if;
   return _transferir_estoque_core(p_sentido, p_itens, p_motivo, null);
 end;

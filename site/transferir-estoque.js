@@ -16,10 +16,12 @@ const treDetalhesAbertos = new Set();
 // liberada pelo administrador em Usuários e acessos > Avançado (user_roles.pode_transferir_estoque); administrador sempre pode
 let currentUserPodeTransferirEstoque = false;
 
-function trePode() {
-  return (currentUserIsAdmin || currentUserPodeTransferirEstoque) && currentUserRole === "editor" && temAcessoSemVenda()
-    && (!currentUserEditableTables || currentUserEditableTables.includes("movimentos"));
+// o sentido segue o acesso: quem tem o Varejo transfere do Varejo para o Sem Venda; quem tem o Sem Venda, do Sem Venda para o Varejo
+function trePodeSentido(sentido) {
+  if (!(currentUserIsAdmin || currentUserPodeTransferirEstoque)) return false;
+  return sentido === "varejo_para_sv" ? temAcessoVarejo() : temAcessoSemVenda();
 }
+function trePode() { return trePodeSentido("varejo_para_sv") || trePodeSentido("sv_para_varejo"); }
 
 function treEsc(s) { return escapeHtml(String(s === null || s === undefined ? "" : s)); }
 
@@ -91,9 +93,9 @@ function treOpcoesProduto(sentido, mapa) {
 }
 
 async function treAbrir(sentido, codigo, armazem) {
-  if (!trePode()) { toast("Você não tem permissão para transferir estoque."); return; }
-  // dados do Sem Venda atualizados na hora: o saldo livre depende das reservas de agora
-  if (!(await svCarregarDados(true))) return;
+  if (!trePodeSentido(sentido)) { toast("Você não tem permissão para transferir estoque nesse sentido."); return; }
+  // dados do Sem Venda atualizados na hora: o saldo livre depende das reservas de agora (quem não tem o Sem Venda não lê essas tabelas)
+  if (temAcessoSemVenda() && !(await svCarregarDados(true))) return;
   treEstado = { sentido, linhas: [] };
   treEstado.linhas = [treNovaLinha(sentido, codigo, armazem)];
   document.getElementById("treMotivo").value = "";
@@ -111,8 +113,9 @@ function treRenderJanela() {
   const s = treEstado.sentido;
   const n = treNomes(s);
   document.getElementById("treFluxo").innerHTML =
-    `<span>${n[0]}</span><span class="transf-seta">→</span><span>${n[1]}</span><button type="button" class="btn small outline" id="treInverter" title="Inverter o sentido">⇄ Inverter sentido</button>`;
-  document.getElementById("treInverter").addEventListener("click", () => {
+    `<span>${n[0]}</span><span class="transf-seta">→</span><span>${n[1]}</span>${trePodeSentido(s === "varejo_para_sv" ? "sv_para_varejo" : "varejo_para_sv") ? '<button type="button" class="btn small outline" id="treInverter" title="Inverter o sentido">⇄ Inverter sentido</button>' : ""}`;
+  const btnInv = document.getElementById("treInverter");
+  if (btnInv) btnInv.addEventListener("click", () => {
     treEstado.sentido = treEstado.sentido === "varejo_para_sv" ? "sv_para_varejo" : "varejo_para_sv";
     treEstado.linhas = [treNovaLinha(treEstado.sentido)];
     treRenderJanela();
@@ -306,7 +309,7 @@ async function treAposMudanca(data) {
       const { data: prods } = await sb.from("produtos").select("*").in("codigo", cods);
       (prods || []).forEach(r => { if (!state.produtos.some(x => x.codigo === r.codigo)) state.produtos.push(produtoFromRow(r)); });
     }
-    await svCarregarDados(true);
+    if (temAcessoSemVenda()) await svCarregarDados(true);
     renderEstoque();
     svRenderEstoque();
     if (document.getElementById("view-movimentacoes").classList.contains("active")) renderMovimentos();
@@ -320,7 +323,7 @@ async function treAposMudanca(data) {
 /* ---------- histórico ---------- */
 
 function treHistCarregar(forcar) {
-  if (!temAcessoSemVenda()) return Promise.resolve();
+  if (!trePode()) return Promise.resolve();
   if (treHistCarregando) return treHistCarregando;
   if (!forcar && treHistCarregadoEm && Date.now() - treHistCarregadoEm < 60000) return Promise.resolve();
   treHistCarregando = (async () => {
@@ -345,7 +348,7 @@ function treRenderHist() {
     const alvo = document.getElementById(id);
     if (!alvo) return;
     const card = alvo.closest(".card");
-    if (card) card.style.display = temAcessoSemVenda() ? "" : "none";
+    if (card) card.style.display = trePode() ? "" : "none";
     if (treHistErro) {
       alvo.innerHTML = `<div class="empty-state">Não foi possível carregar o histórico (${treEsc(treHistErro)}). Se for a primeira vez, falta rodar o SQL transferir_estoque_varejo_sem_venda.sql.</div>`;
       return;
@@ -395,15 +398,14 @@ async function treDesfazer(id) {
 
 // chamado pelos renders de Estoque: mostra/esconde os botões conforme a permissão e redesenha o histórico
 function treAtualizarTela() {
-  const pode = trePode();
-  ["btnTransfEstoqueV", "btnTransfEstoqueSV"].forEach(id => { const b = document.getElementById(id); if (b) b.style.display = pode ? "" : "none"; });
+  [["btnTransfEstoqueV", "varejo_para_sv"], ["btnTransfEstoqueSV", "sv_para_varejo"]].forEach(([id, sent]) => { const b = document.getElementById(id); if (b) b.style.display = trePodeSentido(sent) ? "" : "none"; });
   treHistCarregar(false).then(treRenderHist);
   treRenderHist();
 }
 
 // botão ⇄ da linha da tabela de Estoque
 function treBotaoLinha(sentido, codigo) {
-  if (!trePode()) return "";
+  if (!trePodeSentido(sentido)) return "";
   const destino = sentido === "varejo_para_sv" ? "Sem Venda" : "Varejo";
   return `<button type="button" class="icon-btn tre-btn-linha" data-tre-abrir="${escapeAttr(codigo)}" data-tre-sentido="${sentido}" title="Transferir este produto para o ${destino}" aria-label="Transferir este produto para o ${destino}">⇄</button>`;
 }

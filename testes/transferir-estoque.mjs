@@ -15,7 +15,7 @@ insert into ctx values ('editor', true, true);
 create function current_user_role() returns text language sql as $$ select papel from ctx $$;
 create function current_user_is_admin() returns boolean language sql as $$ select admin from ctx $$;
 create function current_user_pode_acessar_sem_venda() returns boolean language sql as $$ select sv from ctx $$;
-create table user_roles (user_id uuid, email text, nome text, is_admin boolean default true, pode_transferir_estoque boolean not null default false);
+create table user_roles (user_id uuid, email text, nome text, is_admin boolean default true, pode_transferir_estoque boolean not null default false, pode_acessar_varejo boolean not null default true);
 insert into user_roles (user_id, email, nome) values ('11111111-1111-1111-1111-111111111111', 'a@x.com', 'Angela');
 create table produtos (codigo text primary key, medida text, marca text, modelo text, categoria text, carcaca text, situacao text, ic_iv text, pr text, cap_carga text);
 create table sv_produtos (codigo text primary key, medida text not null, marca text, modelo text, categoria text, carcaca text, situacao text not null default 'ATIVO', ic_iv text, pr text, cap_carga text, created_by uuid);
@@ -99,9 +99,6 @@ e = await erro(() => transferir("sv_para_varejo", [{ codigo: "100412", quantidad
 ok(e && e.includes("só 0 un."), "reserva ligada ao processo e processo a caminho não contam como livre: " + e);
 
 console.log("6. Permissões");
-await db.exec(`update ctx set papel='viewer'`);
-e = await erro(() => transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]));
-ok(e && e.includes("Sem permissão"), "quem só visualiza não transfere");
 await db.exec(`update ctx set papel='editor', admin=false`);
 const hist = await q(`select id from transferencias_estoque where sentido='varejo_para_sv' order by created_at limit 1`);
 e = await erro(() => q(`select desfazer_transferencia_estoque($1::uuid, 'x')`, [hist[0].id]));
@@ -114,6 +111,20 @@ ok(e && e.includes("liberar em Usuários e acessos"), "editor sem a chave é rec
 await db.exec(`update user_roles set pode_transferir_estoque=true`);
 await transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]);
 ok(true, "editor com a chave consegue transferir");
+// o sentido segue o acesso (sem exigir papel Editor)
+await db.exec(`update ctx set papel='viewer', sv=false; update user_roles set pode_transferir_estoque=true, pode_acessar_varejo=true`);
+await transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]);
+ok(true, "quem só tem Varejo transfere do Varejo para o Sem Venda");
+e = await erro(() => transferir("sv_para_varejo", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]));
+ok(e && e.includes("Sem Venda para o Varejo"), "quem só tem Varejo NÃO transfere do Sem Venda para o Varejo: " + e);
+await db.exec(`update ctx set sv=true; update user_roles set pode_acessar_varejo=false`);
+e = await erro(() => transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]));
+ok(e && e.includes("Varejo para o Sem Venda"), "quem só tem Sem Venda NÃO transfere do Varejo para o Sem Venda: " + e);
+await transferir("sv_para_varejo", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]);
+ok(true, "quem só tem Sem Venda transfere do Sem Venda para o Varejo");
+await db.exec(`update ctx set papel='editor'; update user_roles set pode_acessar_varejo=true, pode_transferir_estoque=false`);
+e = await erro(() => transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]));
+ok(e && e.includes("liberar em Usuários e acessos"), "sem a chave continua recusado");
 await db.exec(`update user_roles set pode_transferir_estoque=false, is_admin=true`);
 await transferir("sv_para_varejo", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]);
 ok(true, "administrador transfere mesmo sem a chave");
