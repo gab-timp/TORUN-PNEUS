@@ -2780,6 +2780,10 @@ body.etapas-restritas #btnNovoPedido, body.etapas-restritas #btnCancelarPedido{d
 .kc-cond small{display:block; font-size:9px; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-soft); font-weight:700;}
 .kc-cond span{font-size:11.5px; font-weight:700; overflow-wrap:anywhere;}
 .kc-local{font-size:10.5px; color:var(--ink-soft); margin-top:8px; line-height:1.35;}
+/* Aviso de CNPJ/CPF já cadastrado (pré-cadastro do portal) */
+.precad-doc-aviso{margin:-2px 0 12px; border-radius:8px; padding:8px 10px; font-size:12.5px; line-height:1.4; border:1px solid; display:flex; flex-direction:column; gap:2px;}
+.precad-doc-aviso.bloqueia{background:var(--danger-pale); border-color:var(--danger-border); color:var(--danger-deep);}
+.precad-doc-aviso.livre{background:var(--status-good-pale); border-color:var(--status-good-border); color:var(--status-good-deep);}
 /* Tabela e pagamento do pedido (cartão do Kanban, detalhe do portal e janela do Varejo) */
 .kc-tabela{margin-top:8px; background:var(--tint-orange); border:1px solid var(--orange); border-radius:8px; padding:6px 8px; display:flex; flex-direction:column; gap:2px; font-size:11px; line-height:1.35;}
 .kc-tabela b{color:var(--orange-deep); font-weight:700;}

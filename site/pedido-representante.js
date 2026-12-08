@@ -3922,9 +3922,64 @@ async function subirArquivosPreCadastro(pre, arquivos) {
   return falhas;
 }
 
+// Aviso na hora, logo abaixo do CNPJ/CPF: já é cliente, já tem pré-cadastro em análise ou está livre.
+// A consulta é a função precadastro_consulta_documento (sql/precadastro_consulta_documento.sql); se ela não existir
+// ou falhar, nada aparece e o envio segue como antes (a trava de nome/CNPJ do envio continua valendo).
+let preCadDocBloqueado = false;
+let preCadDocConsultaSeq = 0;
+let preCadDocUltimoConsultado = "";
+function limparAvisoDocPreCad() {
+  preCadDocBloqueado = false;
+  preCadDocUltimoConsultado = "";
+  preCadDocConsultaSeq++;
+  const aviso = document.getElementById("preCadDocAviso");
+  aviso.style.display = "none";
+  aviso.innerHTML = "";
+}
+async function consultarDocPreCad() {
+  const digitos = document.getElementById("preCadDocumento").value.replace(/\D/g, "");
+  if (digitos.length !== 11 && digitos.length !== 14) { limparAvisoDocPreCad(); return; }
+  if (digitos === preCadDocUltimoConsultado) return;
+  preCadDocUltimoConsultado = digitos;
+  const seq = ++preCadDocConsultaSeq;
+  let res;
+  try { res = await sb.rpc("precadastro_consulta_documento", { p_documento: digitos }); } catch (_) { return; }
+  if (seq !== preCadDocConsultaSeq) return; // o campo mudou enquanto a consulta rodava: resposta velha, descarta
+  const aviso = document.getElementById("preCadDocAviso");
+  if (res.error || !res.data) { preCadDocBloqueado = false; preCadDocUltimoConsultado = ""; aviso.style.display = "none"; return; }
+  const r = res.data;
+  const rotulo = digitos.length === 11 ? "CPF" : "CNPJ";
+  let titulo = "", detalhe = "";
+  if (r.situacao === "cliente") {
+    titulo = "Este cliente já está cadastrado.";
+    detalhe = `${escapeHtml(r.nome || "")}. Você pode fazer o pedido direto, sem pré-cadastro.`;
+  } else if (r.situacao === "meu") {
+    titulo = `Você já enviou este cliente em ${formatDateBR(r.enviado_em)}.`;
+    detalhe = `Aguardando aprovação do escritório, em "Meus envios".`;
+  } else if (r.situacao === "outro") {
+    titulo = "Já existe um pré-cadastro deste cliente em análise.";
+    detalhe = "O escritório vai avisar quando for aprovado.";
+  }
+  if (titulo) {
+    preCadDocBloqueado = true;
+    aviso.className = "precad-doc-aviso bloqueia";
+    aviso.innerHTML = `<b>${titulo}</b><span>${detalhe}</span>`;
+  } else {
+    preCadDocBloqueado = false;
+    aviso.className = "precad-doc-aviso livre";
+    aviso.innerHTML = `<b>${rotulo} livre.</b><span>Pode continuar o preenchimento.</span>`;
+  }
+  aviso.style.display = "";
+}
+
 function initPreCadastroForm() {
+  const campoDoc = document.getElementById("preCadDocumento");
+  campoDoc.addEventListener("input", consultarDocPreCad);
+  campoDoc.addEventListener("blur", consultarDocPreCad);
+  document.getElementById("formPreCadastroCliente").addEventListener("reset", limparAvisoDocPreCad);
   document.getElementById("formPreCadastroCliente").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (preCadDocBloqueado) { toast("Esse CNPJ/CPF já está cadastrado ou em análise. Veja o aviso abaixo do campo.", 6000); return; }
     const nome = document.getElementById("preCadNome").value.trim();
     if (!nome) { toast("Informe o nome do cliente."); return; }
     if (!document.getElementById("preCadFormaPagamento").value) { toast("Escolha a forma de pagamento do cliente."); return; }
