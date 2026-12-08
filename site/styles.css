@@ -2248,6 +2248,9 @@ body.rom-popup-aberto #confirmOverlay, body.rom-popup-aberto #toast{z-index:130;
   display:flex; justify-content:space-between; align-items:center; gap:10px;
   padding:8px 10px; border:1px solid var(--line); border-radius:9px; margin-bottom:6px; font-size:12.5px;
 }
+.cliente-entrega-row.clicavel{cursor:pointer;}
+.cliente-entrega-row.clicavel:hover{border-color:var(--orange);}
+#pedidoResumoOverlay .cliente-modal-info .lbl{font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); font-weight:700;}
 .cliente-tags-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px;}
 .cliente-tags-row:empty{margin-top:0;}
 .cliente-tag-pill{

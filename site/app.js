@@ -8097,7 +8097,7 @@ function openClienteModal(nome) {
     ? stats.vendas.map(v => `
         <tr>
           <td class="mono">${formatDateBR(v.data)}</td>
-          <td class="mono">${escapeHtml(v.numeroNFVenda || "—")}</td>
+          <td class="mono">${nfClienteHtml(v)}</td>
           <td class="num mono">${fmt(v.quantidadePneus)}</td>
           <td class="num mono">${formatMoney(v.valorVenda)}</td>
           <td>${escapeHtml(v.formaPagamento || "—")}</td>
@@ -8105,15 +8105,22 @@ function openClienteModal(nome) {
         </tr>
       `).join("")
     : `<tr><td colspan="6" class="muted" style="text-align:center;padding:16px;">Nenhuma venda registrada ainda.</td></tr>`;
+  // NF com arquivo anexado no pedido ligado à venda: mesmo clique do Faturamento
+  document.querySelectorAll("#clienteModalVendasTbody [data-vernf]").forEach(btn => {
+    btn.addEventListener("click", () => abrirNfAnexadaDaVenda(btn.dataset.vernf));
+  });
 
   document.getElementById("clienteModalEntregasList").innerHTML = stats.entregas.length
     ? stats.entregas.map(e => `
-        <div class="cliente-entrega-row">
+        <div class="cliente-entrega-row clicavel" data-resumopedido="${escapeAttr(e.id)}" title="Ver resumo do pedido">
           <span>${escapeHtml(e.numeroNF || e.numeroPedido || "Sem NF")} · ${formatDateBR(e.data)}</span>
           <span class="badge">${escapeHtml(ETAPA_LABEL[e.etapa] || e.etapa)}</span>
         </div>
       `).join("")
     : `<div class="muted" style="font-size:12.5px;">Nenhum pedido em Status do Pedido para este cliente.</div>`;
+  document.querySelectorAll("#clienteModalEntregasList [data-resumopedido]").forEach(row => {
+    row.addEventListener("click", () => abrirResumoPedido(row.dataset.resumopedido));
+  });
 
   renderClienteTags();
   renderClienteNotas();
@@ -11047,6 +11054,63 @@ async function abrirNfAnexadaDaVenda(vendaId) {
   document.getElementById("nfAnexoOverlay").classList.add("show");
 }
 
+// NF na tabela do perfil do cliente: vira link quando o pedido ligado à venda tem arquivo anexado
+function nfClienteHtml(v) {
+  if (!v.numeroNFVenda) return "—";
+  const anexos = (entregaDaVenda(v) || {}).anexos || [];
+  return anexos.length
+    ? `<button type="button" class="nf-anexo-link" data-vernf="${escapeAttr(v.id)}" title="Abrir anexo do pedido (${anexos.length > 1 ? anexos.length + " arquivos" : escapeAttr(anexos[0].nome)})">${escapeHtml(v.numeroNFVenda)}<svg class="ic" viewBox="0 0 20 20"><use href="#i-invoice"/></svg></button>`
+    : escapeHtml(v.numeroNFVenda);
+}
+
+// Resumo só de leitura de um pedido (aberto pelo perfil do cliente); quem precisa editar usa a tela de Entregas
+function abrirResumoPedido(id) {
+  if (currentUserVisibleEtapas && !pedidoVisivelPorId(id)) { toast("Você não tem acesso a esse pedido."); return; }
+  const e = state.entregas.find(x => x.id === id);
+  if (!e) return;
+  document.getElementById("pedidoResumoTitulo").textContent = `Pedido ${e.numeroNF || e.numeroPedido || "sem NF"}`;
+  document.getElementById("pedidoResumoInfo").innerHTML = [
+    ["Cliente", e.cliente], ["Etapa", ETAPA_LABEL[e.etapa] || e.etapa], ["Data", e.data ? formatDateBR(e.data) : null],
+    ["Representante", e.vendedor], ["Transportadora", e.transportadora], ["Destino", e.destino],
+    ["Nº do pedido", e.numeroPedido], ["NF", e.numeroNF]
+  ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("");
+
+  const itens = e.itens || [];
+  const temValores = itens.some(it => it.valorUnitario != null);
+  document.getElementById("pedidoResumoThead").innerHTML = `<th>Código</th><th>Medida</th><th class="num">Quantidade</th>`
+    + (temValores ? `<th class="num">Valor unit.</th><th class="num">Desc.</th><th class="num">Total</th>` : "");
+  document.getElementById("pedidoResumoItens").innerHTML = itens.length
+    ? itens.map(it => {
+        const prod = state.produtos.find(p => p.codigo === it.codigo);
+        return `<tr>
+          <td class="mono">${escapeHtml(it.codigo)}</td>
+          <td>${escapeHtml(prod ? prod.medida : "—")}</td>
+          <td class="num mono">${fmt(it.quantidade)}</td>
+          ${temValores ? `
+            <td class="num mono">${it.valorUnitario != null ? formatMoney(it.valorUnitario) : "—"}</td>
+            <td class="num mono">${it.desconto ? it.desconto + "%" : "—"}</td>
+            <td class="num mono">${it.valorTotal != null ? formatMoney(it.valorTotal) : "—"}</td>` : ""}
+        </tr>`;
+      }).join("") + (temValores ? `<tr><td colspan="5" style="text-align:right;font-weight:800;">Total</td><td class="num mono" style="font-weight:800;">${formatMoney(itens.reduce((a, it) => a + (it.valorTotal || 0), 0))}</td></tr>` : "")
+    : `<tr><td colspan="6" class="muted" style="text-align:center;padding:12px;">Sem itens registrados.</td></tr>`;
+
+  document.getElementById("pedidoResumoObsWrap").style.display = e.obs ? "" : "none";
+  document.getElementById("pedidoResumoObs").textContent = e.obs || "";
+
+  const anexos = e.anexos || [];
+  document.getElementById("pedidoResumoAnexosWrap").style.display = anexos.length ? "" : "none";
+  const lista = document.getElementById("pedidoResumoAnexos");
+  lista.innerHTML = anexos.map(a => `
+    <div class="anexo-row">
+      <span class="anexo-nome" data-resumoanexo="${escapeAttr(a.path)}">${escapeHtml(a.nome)}</span>
+      <span class="anexo-tamanho">${formatFileSize(a.tamanho)}</span>
+    </div>`).join("");
+  lista.querySelectorAll("[data-resumoanexo]").forEach(el => {
+    el.addEventListener("click", () => abrirAnexoPedido(el.dataset.resumoanexo));
+  });
+  document.getElementById("pedidoResumoOverlay").classList.add("show");
+}
+
 function codigosResumo(codigos) {
   if (!Array.isArray(codigos)) return null;
   const total = state.produtos.length;
@@ -12538,6 +12602,9 @@ async function init() {
     if (e.target.id === "processoModalOverlay") closeProcessoModal();
   });
 
+  document.getElementById("pedidoResumoFechar").addEventListener("click", () => {
+    document.getElementById("pedidoResumoOverlay").classList.remove("show");
+  });
   document.getElementById("nfAnexoFechar").addEventListener("click", () => {
     document.getElementById("nfAnexoOverlay").classList.remove("show");
   });
