@@ -95,6 +95,15 @@ function todayISO() {
 // Os dois lados são só data (sem hora), então a virada é à meia-noite. A conta antiga, `new Date() - new Date(data)`,
 // comparava "agora" com a meia-noite UTC da data: depois das 9h em Brasília o resultado ganhava um dia, e os cortes
 // de 60 e 120 dias (selo do cliente), "vencida" da análise de crédito e a faixa de atraso viravam no meio da manhã.
+// "cliente novo" = cadastrado/aprovado nos últimos 30 dias (filtro e etiqueta das telas de Clientes)
+const CLIENTE_NOVO_DIAS = 30;
+function clienteEhNovo(createdAt) {
+  if (!createdAt) return false;
+  const d = diasDesde(createdAt);
+  return d >= 0 && d <= CLIENTE_NOVO_DIAS;
+}
+const CLIENTE_NOVO_SELO = '<span class="selo-novo" title="Cadastrado nos últimos 30 dias">Novo</span>';
+
 function diasDesde(dataISO) {
   return Math.round((Date.parse(todayISO()) - Date.parse(String(dataISO || "").slice(0, 10))) / 86400000);
 }
@@ -7076,11 +7085,12 @@ function renderClientes() {
   const tagFiltro = tagSelect.value;
 
   let rows = state.clientes.slice();
+  if (document.getElementById("cliFiltroNovos").value === "novos") rows = rows.filter(c => clienteEhNovo(c.createdAt));
   if (search) rows = rows.filter(c => [c.nome, c.estado, c.cidade].join(" ").toLowerCase().includes(search));
   if (tagFiltro) rows = rows.filter(c => (c.tags || []).includes(tagFiltro));
   rows.sort((a, b) => a.nome.localeCompare(b.nome));
 
-  document.getElementById("cliCount").textContent = `${state.clientes.length} cliente(s) cadastrado(s)`;
+  document.getElementById("cliCount").textContent = rows.length === state.clientes.length ? `${state.clientes.length} cliente(s) cadastrado(s)` : `${rows.length} de ${state.clientes.length} cliente(s)`;
 
   const grupos = clientesDuplicadosPorDocumento();
   const nomesDup = new Set(grupos.flat().map(c => c.nome));
@@ -7093,7 +7103,7 @@ function renderClientes() {
         <input type="checkbox" class="split-row-check write-ui" data-selcli="${escapeAttr(c.nome)}" ${clientesSelecionadosParaMesclar.has(c.nome) ? "checked" : ""}>
         <div class="split-row-body">
           <div class="split-row-top">
-            <span class="split-row-nome">${(c.tags || []).some(t => t.trim().toLowerCase() === "inadimplente") ? `<span class="cliente-flag-inadimplente" title="Inadimplente"></span>` : ""}${escapeHtml(c.nome)}</span>
+            <span class="split-row-nome">${(c.tags || []).some(t => t.trim().toLowerCase() === "inadimplente") ? `<span class="cliente-flag-inadimplente" title="Inadimplente"></span>` : ""}${escapeHtml(c.nome)}${clienteEhNovo(c.createdAt) ? " " + CLIENTE_NOVO_SELO : ""}</span>
             <span class="status-pill ${STATUS_ATIVIDADE_PILL[status]}">${STATUS_ATIVIDADE_LABEL[status]}</span>
           </div>
           <div class="split-row-meta">
@@ -12499,6 +12509,7 @@ async function init() {
 
   document.getElementById("cliSearch").addEventListener("input", renderClientes);
   document.getElementById("cliFiltroTag").addEventListener("change", renderClientes);
+  document.getElementById("cliFiltroNovos").addEventListener("change", renderClientes);
   // filtro único da tela de Faturamento (ver getVendasFiltradas()) -- qualquer um
   // desses 6 controles precisa atualizar KPIs, análises E a tabela de vendas juntos.
   const aplicarFiltroFaturamento = () => { vendasMostrarTodas = false; renderFaturamento(); renderVendas(); };

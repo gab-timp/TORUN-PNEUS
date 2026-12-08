@@ -3759,6 +3759,7 @@ let svClientesEmAndamento = null;
 let svClientesCarregados = false;
 let svCliSelecionadoId = null;
 let svCliUnidadeAtual = "";
+let svCliSoNovos = false;
 
 function svClienteFromRow(r) {
   return {
@@ -3810,8 +3811,12 @@ function svRenderClientes() {
   document.getElementById("svCliChips").innerHTML = chaves.map(([k, l, n]) =>
     `<button type="button" class="sv-chip${k === svCliUnidadeAtual ? " on" : ""}" data-svcliun="${k}" aria-pressed="${k === svCliUnidadeAtual}">${escapeHtml(l)} <b>${fmt(n)}</b></button>`).join("");
 
+  const nNovos = svClientes.filter(c => clienteEhNovo(c.createdAt)).length;
+  document.getElementById("svCliChips").innerHTML += `<button type="button" class="sv-chip sv-chip-novo${svCliSoNovos ? " on" : ""}" data-svclinovos="1" aria-pressed="${svCliSoNovos}">Novos (30 dias) <b>${fmt(nNovos)}</b></button>`;
+
   const busca = (document.getElementById("svCliSearch").value || "").trim().toLowerCase();
   let rows = svClientes.slice();
+  if (svCliSoNovos) rows = rows.filter(c => clienteEhNovo(c.createdAt));
   if (svCliUnidadeAtual) rows = rows.filter(c => c.unidadeNegocio === svCliUnidadeAtual);
   if (busca) rows = rows.filter(c => [c.nome, c.documento, c.cidade, c.estado, c.contato].join(" ").toLowerCase().includes(busca));
   document.getElementById("svCliCount").textContent = `${rows.length} de ${svClientes.length} cliente(s)`;
@@ -3824,7 +3829,7 @@ function svRenderClientes() {
         return `
       <div class="split-row ${c.id === svCliSelecionadoId ? "active" : ""}" data-svcli="${escapeAttr(c.id)}">
         <div class="split-row-body">
-          <div class="split-row-top"><span class="split-row-nome">${escapeHtml(c.nome)}</span>${svSeloUnidadeCliente(c.unidadeNegocio)}</div>
+          <div class="split-row-top"><span class="split-row-nome">${escapeHtml(c.nome)}${clienteEhNovo(c.createdAt) ? " " + CLIENTE_NOVO_SELO : ""}</span>${svSeloUnidadeCliente(c.unidadeNegocio)}</div>
           <div class="split-row-meta"><span>${escapeHtml(c.cidade || "—")} · ${escapeHtml(c.estado || "—")}</span><span>${n ? `${n} reserva${n === 1 ? "" : "s"} ativa${n === 1 ? "" : "s"}` : "sem reserva ativa"}</span></div>
         </div>
       </div>`;
@@ -3879,6 +3884,8 @@ function svLigarClientes() {
   const $ = (id) => document.getElementById(id);
   $("svCliSearch").addEventListener("input", svRenderClientes);
   $("svCliChips").addEventListener("click", (e) => {
+    const bn = e.target.closest("[data-svclinovos]");
+    if (bn) { svCliSoNovos = !svCliSoNovos; svRenderClientes(); return; }
     const b = e.target.closest("[data-svcliun]");
     if (!b) return;
     svCliUnidadeAtual = b.dataset.svcliun;

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filtro de clientes novos</title>
+<meta name="claude:search" content="Mockup de três telas de lista de clientes (Varejo, Sem Venda e CRM) mostrando um filtro de clientes novos dos últimos 30 dias. Cada tela segue o seu próprio padrão de filtros: seletor, chip e opção de situação. Os filtros funcionam com dados de exemplo.">
+<style>
+:root{--bg:#F7F7F5;--card:#fff;--ink:#161616;--soft:#6B6B6B;--line:#E2E0D8;--accent:#FF6A13;--accent-pale:#FFE7D6;--green:#1E7A3C;--green-pale:#E2F3E8;--blue-pale:#DBEAFE;--blue:#1D4ED8}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171A1F;--card:#21252C;--ink:#E8EAED;--soft:#9AA3AF;--line:#343A44;--accent:#FF8A47;--accent-pale:#4A2C18;--green:#6FD08C;--green-pale:#1E3A28;--blue-pale:#22364B;--blue:#8FB8E3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding:24px 16px}
+.wrap{max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:26px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0}
+.sub{color:var(--soft);margin:2px 0 0}
+.tela{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.tag{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);font-weight:700}
+.filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:3px}.field label{font-size:12px;color:var(--soft)}
+input,select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px 11px;cursor:pointer}
+.chip b{margin-left:4px;color:var(--soft)}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chip.on b{color:inherit}
+.chip.novo.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.note{font-size:12px;color:var(--soft)}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 6px;border-bottom:1px solid var(--line)}
+.row .meta{color:var(--soft);font-size:12px}
+.sel{display:inline-block;margin-left:6px;font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--accent-pale);color:var(--accent);text-transform:uppercase;letter-spacing:.04em}
+table{border-collapse:collapse;width:100%}th{font-size:11px;text-transform:uppercase;color:var(--soft);text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}td{padding:9px 6px;border-bottom:1px solid var(--line)}
+.vazio{padding:18px;text-align:center;color:var(--soft)}
+.legenda{background:var(--blue-pale);color:var(--blue);border-radius:8px;padding:10px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><h1>Filtro "Clientes novos"</h1><p class="sub">Novo = cadastrado (ou aprovado, no caso dos pré-cadastros dos representantes) nos últimos 30 dias. Cada tela segue o seu padrão. Os filtros abaixo funcionam com dados de exemplo.</p></div>
+  <div class="legenda">Hoje nos exemplos: 08/12/2026. A etiqueta laranja "Novo" aparece na linha de quem entrou nos últimos 30 dias, mesmo sem o filtro ligado.</div>
+
+  <section class="tela" id="t1">
+    <div class="tag">1 · Varejo (Clientes)</div>
+    <div class="filtros">
+      <div class="field" style="flex:1;min-width:200px"><label>Buscar</label><input id="q1" placeholder="Buscar por nome, estado ou cidade…"></div>
+      <div class="field"><label>Mostrar</label><select id="s1"><option value="">Todos os clientes</option><option value="novos">Clientes novos (30 dias)</option></select></div>
+      <div class="field"><label>Tags</label><select><option>Todas as tags</option></select></div>
+    </div>
+    <div class="note" id="c1"></div><div id="l1"></div>
+  </section>
+
+  <section class="tela" id="t2">
+    <div class="tag">2 · Sem Venda (Clientes)</div>
+    <input id="q2" placeholder="Buscar por nome, CNPJ, cidade ou contato…">
+    <div class="chips" id="ch2"></div>
+    <div class="note" id="c2"></div><div id="l2"></div>
+  </section>
+
+  <section class="tela" id="t3">
+    <div class="tag">3 · CRM Encomenda e CRM Atacado (Clientes)</div>
+    <div class="filtros">
+      <div class="field" style="flex:1;min-width:200px"><label>Buscar</label><input id="q3" placeholder="Nome do cliente, cidade ou contato…"></div>
+      <div class="field"><label>Situação</label><select id="s3"><option value="">Todos os clientes</option><option value="novos">Clientes novos (30 dias)</option><option value="atrasado">Follow-up atrasado</option><option value="sem30">Sem ligação há 30 dias ou mais</option><option value="semfat">Sem faturamento no mês</option></select></div>
+    </div>
+    <div class="note" id="c3"></div>
+    <table><thead><tr><th>Cliente</th><th>Entrou na carteira</th><th>Próximo follow-up</th></tr></thead><tbody id="l3"></tbody></table>
+  </section>
+</div>
+<script>
+const HOJE=new Date("2026-12-08");const dias=d=>Math.floor((HOJE-new Date(d))/864e5);
+const novo=d=>dias(d)<=30;
+const sel=()=>'<span class="sel">Novo</span>';
+const dados=[
+ {n:"Truck Center Transportes",c:"Timbó · SC",d:"2026-12-03",u:"ATACADO"},
+ {n:"Pneus Rota Sul",c:"Pelotas · RS",d:"2026-11-20",u:"ENCOMENDA"},
+ {n:"Auto Peças Horizonte",c:"Blumenau · SC",d:"2026-10-02",u:"ATACADO"},
+ {n:"Transp. Dois Irmãos",c:"Joinville · SC",d:"2026-12-07",u:"AMBOS"},
+ {n:"Borracharia do Zé",c:"Gaspar · SC",d:"2026-06-15",u:"ENCOMENDA"},
+ {n:"Frota Norte Logística",c:"Curitiba · PR",d:"2026-11-12",u:"ATACADO"}];
+const filtra=(q,f)=>dados.filter(x=>(!q||(x.n+x.c).toLowerCase().includes(q.toLowerCase()))&&f(x));
+function r1(){const q=q1.value,s=s1.value;const l=filtra(q,x=>s!=="novos"||novo(x.d));
+ c1.textContent=l.length+" de "+dados.length+" cliente(s)";
+ l1.innerHTML=l.length?l.map(x=>`<div class="row"><div><b>${x.n}</b>${novo(x.d)?sel():""}<div class="meta">${x.c}</div></div><div class="meta">cadastro ${x.d.split("-").reverse().join("/")}</div></div>`).join(""):'<div class="vazio">Nenhum cliente novo nos últimos 30 dias.</div>'}
+let un="",nv=false;
+function r2(){const base=filtra(q2.value,x=>!un||x.u===un);
+ const nN=dados.filter(x=>novo(x.d)).length;
+ ch2.innerHTML=[["","Todos",dados.length],["ATACADO","Atacado",dados.filter(x=>x.u==="ATACADO").length],["ENCOMENDA","Encomenda",dados.filter(x=>x.u==="ENCOMENDA").length],["AMBOS","Ambos",dados.filter(x=>x.u==="AMBOS").length]].map(([k,l,n])=>`<button class="chip ${k===un?"on":""}" data-u="${k}">${l}<b>${n}</b></button>`).join("")+`<button class="chip novo ${nv?"on":""}" data-novo="1">Novos (30 dias)<b>${nN}</b></button>`;
+ const l=base.filter(x=>!nv||novo(x.d));
+ c2.textContent=l.length+" de "+dados.length+" cliente(s)";
+ l2.innerHTML=l.length?l.map(x=>`<div class="row"><div><b>${x.n}</b>${novo(x.d)?sel():""}<div class="meta">${x.c}</div></div><div class="meta">${x.u}</div></div>`).join(""):'<div class="vazio">Nenhum cliente com esses filtros.</div>'}
+ch2.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.novo)nv=!nv;else un=b.dataset.u;r2()});
+function r3(){const q=q3.value,s=s3.value;const l=filtra(q,x=>s!=="novos"||novo(x.d));
+ c3.textContent=l.length+" cliente(s)";
+ l3.innerHTML=l.length?l.map((x,i)=>`<tr><td><b>${x.n}</b>${novo(x.d)?sel():""}<div class="meta note">${x.c}</div></td><td>${x.d.split("-").reverse().join("/")}</td><td>${["10/12","—","15/12","09/12","—","11/12"][i]}</td></tr>`).join(""):'<tr><td colspan="3" class="vazio">Nenhum cliente novo nos últimos 30 dias.</td></tr>'}
+[q1,s1].forEach(e=>e.addEventListener("input",r1));q2.addEventListener("input",r2);[q3,s3].forEach(e=>e.addEventListener("input",r3));
+r1();r2();r3();
+</script>
+</body>
+</html>

@@ -567,7 +567,8 @@ function crmItensFiltrados() {
       return [x.c.cliente, crmCidadeUF(x.c.cliente), ct.nome, x.c.executivoNome].join(" ").toLowerCase().includes(busca);
     });
   }
-  if (situacao === "atrasado") itens = itens.filter(x => x.r.fu && x.r.fu < hoje);
+  if (situacao === "novos") itens = itens.filter(x => clienteEhNovo(x.c.createdAt));
+  else if (situacao === "atrasado") itens = itens.filter(x => x.r.fu && x.r.fu < hoje);
   else if (situacao === "sem30") itens = itens.filter(x => !x.r.ultima || diasDesde(crmDiaLocal(x.r.ultima.createdAt)) >= 30);
   else if (situacao === "semfat" && crmState.fatDisponivel) itens = itens.filter(x => crmTipoDe(x.c.cliente) === "cliente" && crmFaturado(x.c, crmMesRel(0)) === 0);
   const porNome = (a, b) => a.c.cliente.localeCompare(b.c.cliente);
@@ -606,7 +607,7 @@ function crmLinhaCliente(x) {
   const ct = crmContatoRapido(c);
   return `
     <tr class="${crmEhMinha(c) ? "crm-minha" : ""}">
-      <td><button type="button" class="sv-link crm-nome" data-crmficha="${escapeAttr(c.id)}">${escapeHtml(c.cliente)}</button> ${crmTipoSelo(c.cliente)}
+      <td><button type="button" class="sv-link crm-nome" data-crmficha="${escapeAttr(c.id)}">${escapeHtml(c.cliente)}</button> ${crmTipoSelo(c.cliente)}${clienteEhNovo(c.createdAt) ? " " + CLIENTE_NOVO_SELO : ""}
         <div class="muted sv-sub">${escapeHtml(crmCidadeUF(c.cliente))}${r.total === 0 ? (crmEhProspect(c.cliente) ? " · sem ligação ainda" : " · cliente novo") : ""}</div></td>
       <td class="crm-col-exec">${crmEhMinha(c) ? '<span class="status-pill pill-normal">Eu</span>' : escapeHtml(c.executivoNome || "—")}</td>
       <td>${ct.nome ? escapeHtml(ct.nome) : '<span class="muted">—</span>'}<div class="muted sv-sub">${escapeHtml(ct.cargo)}</div></td>

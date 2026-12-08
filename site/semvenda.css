@@ -565,3 +565,6 @@ td.sv-num{font-family:'Space Mono',monospace;}
 .sv-prev-faixa{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--ink);color:#fff;border-radius:10px;padding:10px 12px;font-weight:800;margin:12px 0 4px;font-size:13px;}
 .sv-prev-faixa::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--orange);flex:0 0 auto;}
 .sv-prev-faixa span{font-weight:500;color:#ccc;}
+
+.sv-chip-novo.on{background:var(--orange);border-color:var(--orange);color:#fff;}
+.sv-chip-novo.on b{color:#fff;}
