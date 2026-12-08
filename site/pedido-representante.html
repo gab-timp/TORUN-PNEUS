@@ -259,6 +259,15 @@
           <div class="field"><label>Observações para impressão na NF</label><textarea id="repObsImpressaoNF" rows="2"></textarea></div>
         </div>
 
+        <div class="rep-precad-docs" id="repPedidoAnexos">
+          <h3>Anexos do pedido</h3>
+          <div class="note">Opcional. Pedido de compra do cliente, comprovante, planilha… PDF, imagem, Word ou Excel, até 10 MB cada.</div>
+          <div class="rep-precad-drop" id="repPedidoAnexosDrop">Arraste os arquivos aqui ou use o botão abaixo</div>
+          <div class="anexos-list" id="repPedidoAnexosPendentes"></div>
+          <input type="file" id="repPedidoAnexosInput" multiple style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+          <div><button type="button" class="btn small outline" id="btnRepPedidoAnexos">+ Anexar arquivos</button></div>
+        </div>
+
         <div class="rep-aviso-estoque" id="repAvisoEstoque" role="alert" style="display:none;">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
           <div>

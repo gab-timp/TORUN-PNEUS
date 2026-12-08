@@ -2421,7 +2421,70 @@ function buildPedidoPrintHtml(pedido) {
 
 /* ---------------- form ---------------- */
 
+// arquivos escolhidos no formulário do pedido/proposta, ainda não enviados (sobem junto com o lançamento)
+let pedidoArquivosPendentes = [];
+
+function adicionarArquivosPedidoRep(arquivos) {
+  const recusados = [];
+  arquivos.forEach(f => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!PRECAD_ANEXO_EXT.includes(ext)) recusados.push(f.name + " (tipo não aceito)");
+    else if (f.size > 10 * 1024 * 1024) recusados.push(f.name + " (acima de 10MB)");
+    else pedidoArquivosPendentes.push(f);
+  });
+  if (recusados.length) toast("Não anexado: " + recusados.join("; "), 6000);
+  renderArquivosPedidoRep();
+}
+
+function renderArquivosPedidoRep() {
+  document.getElementById("repPedidoAnexosPendentes").innerHTML = pedidoArquivosPendentes.map((f, i) => `
+    <div class="anexo-row">
+      <span class="anexo-nome" style="cursor:default;">${escapeHtml(f.name)}</span>
+      <span class="anexo-tamanho">${escapeHtml(formatFileSize(f.size))}</span>
+      <button type="button" class="rep-precad-rem" data-rem-pedanexo="${i}" aria-label="Remover ${escapeHtml(f.name)}">×</button>
+    </div>`).join("");
+}
+
+// sobe os arquivos do formulário para o pedido já salvo e grava a lista em entregas.anexos; devolve o que falhou
+async function subirAnexosPedidoRep(pedido, arquivos) {
+  const falhas = [];
+  const novos = [];
+  for (const file of arquivos) {
+    const path = `${pedido.id}/${Date.now()}-${sanitizarNomeArquivo(file.name)}`;
+    const { error } = await sb.storage.from(ANEXOS_BUCKET).upload(path, file);
+    if (error) { falhas.push(file.name); continue; }
+    novos.push({ nome: file.name, path, tamanho: file.size, criadoEm: new Date().toISOString(), criadoPor: currentUser.email });
+  }
+  if (novos.length) {
+    const todos = [...(pedido.anexos || []), ...novos];
+    const { error } = await sb.from("entregas").update({ anexos: todos }).eq("id", pedido.id);
+    if (error) falhas.push("(lista de anexos não salva: " + error.message + ")");
+    else pedido.anexos = todos;
+  }
+  return falhas;
+}
+
+function initAnexosPedidoRep() {
+  document.getElementById("btnRepPedidoAnexos").addEventListener("click", () => document.getElementById("repPedidoAnexosInput").click());
+  document.getElementById("repPedidoAnexosInput").addEventListener("change", (ev) => {
+    adicionarArquivosPedidoRep([...ev.target.files]);
+    ev.target.value = "";
+  });
+  const drop = document.getElementById("repPedidoAnexosDrop");
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, (ev) => { ev.preventDefault(); drop.classList.add("sobre"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, (ev) => { ev.preventDefault(); drop.classList.remove("sobre"); }));
+  drop.addEventListener("drop", (ev) => adicionarArquivosPedidoRep([...ev.dataTransfer.files]));
+  document.getElementById("repPedidoAnexosPendentes").addEventListener("click", (ev) => {
+    const x = ev.target.closest("[data-rem-pedanexo]");
+    if (!x) return;
+    pedidoArquivosPendentes.splice(Number(x.dataset.remPedanexo), 1);
+    renderArquivosPedidoRep();
+  });
+}
+
 function resetFormularioRep() {
+  pedidoArquivosPendentes = [];
+  renderArquivosPedidoRep();
   document.getElementById("formPedidoRepresentante").reset();
   document.getElementById("formPedidoRepresentante").style.display = "block";
   document.getElementById("repConfirmacao").style.display = "none";
@@ -2556,12 +2619,15 @@ async function salvarEdicaoPropostaRep(itens) {
     return;
   }
   Object.assign(e, patch);
+  const falhasAnexo = pedidoArquivosPendentes.length ? await subirAnexosPedidoRep(e, pedidoArquivosPendentes) : [];
   const numero = e.numero_pedido || "";
   const reservaEditada = !!reservaAtualRep;
   resetFormularioRep();
   if (reservaEditada) await recarregarPrevisoesRep();
   document.querySelector('#repSidebar [data-reptab="propostas"]').click();
-  toast(`Proposta ${numero} atualizada.`);
+  toast(falhasAnexo.length
+    ? `Proposta ${numero} atualizada, mas estes arquivos não subiram: ${falhasAnexo.join(", ")}. Anexe de novo pelo detalhe do pedido.`
+    : `Proposta ${numero} atualizada.`, falhasAnexo.length ? 8000 : undefined);
 }
 
 let formInitialized = false;
@@ -2599,6 +2665,7 @@ function initForm() {
       });
     });
   });
+  initAnexosPedidoRep();
   document.getElementById("btnNovoPedidoRep").addEventListener("click", resetFormularioRep);
   document.getElementById("btnImprimirPedidoRep").addEventListener("click", () => {
     if (!ultimoPedidoSalvo) return;
@@ -2714,6 +2781,12 @@ async function salvarPedidoRep() {
       : "Erro ao salvar: " + insertError.message, 6000);
     return;
   }
+
+  // anexos escolhidos no formulário sobem agora que o pedido existe; falha de arquivo não desfaz o pedido
+  const falhasAnexo = pedidoArquivosPendentes.length ? await subirAnexosPedidoRep(payload, pedidoArquivosPendentes) : [];
+  pedidoArquivosPendentes = [];
+  renderArquivosPedidoRep();
+  if (falhasAnexo.length) toast("Pedido salvo, mas estes arquivos não subiram: " + falhasAnexo.join(", ") + ". Anexe de novo pelo detalhe do pedido.", 8000);
 
   resetBotoes();
   // a proposta consumiu a reserva: o saldo mostrado no Estoque Previsto muda
