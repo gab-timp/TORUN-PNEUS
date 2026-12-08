@@ -2996,3 +2996,13 @@ tr.tre-det table{font-size:12px;}
 
 /* etiqueta "Novo" (clientes cadastrados nos últimos 30 dias) */
 .selo-novo{display:inline-block;margin-left:4px;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--orange-pale);color:var(--orange-deep);text-transform:uppercase;letter-spacing:.04em;vertical-align:middle;}
+
+/* Transferir estoque: bloco "marca inteira" */
+.tre-marca{border:1px dashed var(--orange); background:var(--tint-orange); border-radius:10px; padding:11px 12px; margin-bottom:12px;}
+.tre-marca-t{font-size:12px; font-weight:800; color:var(--orange-deep); text-transform:uppercase; letter-spacing:.05em; margin-bottom:8px;}
+.tre-marca-l{display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;}
+.tre-marca-l .field{margin-bottom:0; flex:1 1 260px;}
+.tre-marca-dica{font-size:11.5px; color:var(--ink-soft); margin-top:8px;}
+.tre-marca-info{font-size:11.5px; color:var(--warning); margin-top:4px;}
+.tre-marca-cab{display:flex; justify-content:space-between; align-items:center; gap:10px; margin:6px 0; font-size:12.5px;}
+.tre-modal #treLinhas .table-wrap{max-height:280px; overflow-y:auto;}

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transferir estoque por marca</title>
+<meta name="claude:search" content="Mockup da janela Transferir estoque com a opção de selecionar todas as medidas de uma marca e transferir a marca inteira de um sistema para o outro. Tema claro, destaque laranja.">
+<style>
+:root{--ink:#161616;--soft:#6B6B6B;--paper:#F7F7F5;--surface:#fff;--line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint:#FFF4EC;--good:#1E7B3A;--danger:#B42318;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#d9d7cf;color:var(--ink);font-family:Inter,system-ui,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;padding:24px 16px 48px}
+.nota{max-width:760px;margin:0 auto 14px;font-size:12px;color:#444}
+.nota b{color:var(--orange-deep)}
+button,select,textarea,input{font:inherit}
+.modal{max-width:760px;margin:0 auto;background:var(--surface);border-radius:14px;padding:22px 24px;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+h3{margin:0 0 6px;font-size:18px;font-weight:800}
+.note{margin:0 0 10px;color:var(--soft);font-size:12.5px}
+.fluxo{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:10px 0 12px;font-weight:800}
+.fluxo .seta{color:var(--orange-deep)}
+.btn{border:1px solid var(--line-strong);background:transparent;color:var(--ink);border-radius:7px;padding:8px 14px;font-weight:700;font-size:12.5px;cursor:pointer}
+.btn.small{padding:6px 11px;font-size:12px}
+.btn.pri{background:var(--orange);border-color:var(--orange);color:#000}
+.fluxo .btn{margin-left:auto}
+.marca{border:1px dashed var(--orange);background:var(--tint);border-radius:10px;padding:11px 12px;margin-bottom:12px}
+.marca .t{font-size:12px;font-weight:800;color:var(--orange-deep);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+.marca .l{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.field label{display:block;font-size:11.5px;font-weight:700;margin-bottom:4px}
+.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:8px;min-width:200px;font-size:13px}
+.field textarea{width:100%}
+.marca .dica{font-size:11.5px;color:var(--soft);margin-top:8px}
+.marca .dica b{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--paper);text-align:left;padding:8px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft)}
+td{padding:6px;border-bottom:1px solid var(--line)}
+.tab{border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:250px;overflow-y:auto}
+.tab th{position:sticky;top:0}
+.r{text-align:right;font-family:'Space Mono',monospace}
+.q{width:76px;text-align:right;border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:var(--paper);font-family:'Space Mono',monospace;font-size:12.5px}
+.x{border:0;background:none;color:var(--danger);font-weight:800;cursor:pointer;font-size:15px}
+.grupo td{background:var(--paper);font-weight:800;font-size:12px}
+.sub{font-size:11px;color:var(--soft)}
+.cab{display:flex;justify-content:space-between;align-items:center;margin:12px 0 6px;font-size:12.5px}
+.cab b{font-weight:800}
+.aviso{border:1px solid #E8C98B;background:#FFF7E3;color:#7A5200;border-radius:10px;padding:9px 12px;font-size:12px;margin:10px 0}
+.aviso ul{margin:4px 0 0;padding-left:18px}
+.quadro{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:10px}
+.quadro tr.total td{font-weight:800;background:var(--tint);border-top:1px solid var(--line-strong);border-bottom:0}
+.acoes{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:16px}
+.acoes .hint{margin-right:auto;font-size:11.5px;color:var(--soft)}
+.row2{display:flex;gap:14px;margin-top:14px}
+.row2 .grow{flex:1}
+</style>
+</head>
+<body>
+<div class="nota"><b>Mockup</b> · janela "Transferir estoque" (a mesma de hoje) com o bloco novo <b>"Transferir uma marca inteira"</b> no topo. Exemplo: Varejo → Sem Venda, marca ROADTRACK, depois de clicar em "Adicionar a marca".</div>
+
+<div class="modal">
+  <h3>Transferir estoque</h3>
+  <p class="note">Move saldo <b>livre</b>, que já está no galpão, de um sistema para o outro. O que está reservado ou vendido não sai. Para processo que ainda não chegou, use o botão da ficha do processo.</p>
+  <div class="fluxo"><span>Varejo</span><span class="seta">→</span><span>Sem Venda</span><button class="btn small">⇄ Inverter sentido</button></div>
+
+  <div class="marca">
+    <div class="t">Transferir uma marca inteira</div>
+    <div class="l">
+      <div class="field"><label>Marca</label>
+        <select><option>ROADTRACK · 18 medidas com saldo livre · 915 un.</option><option>ROADCRUZA · 9 medidas · 340 un.</option><option>SUNFULL · 4 medidas · 120 un.</option></select></div>
+      <button class="btn pri small">Adicionar a marca</button>
+    </div>
+    <div class="dica">Traz <b>todas as medidas da marca que têm saldo livre</b>, cada uma com a quantidade livre toda já preenchida. Você pode <b>tirar medidas</b> (✕) ou <b>ajustar a quantidade</b> antes de confirmar.</div>
+  </div>
+
+  <div class="cab"><span><b>ROADTRACK</b> · 18 medidas · <b>915 un.</b> no total</span><button class="btn small">Remover a marca</button></div>
+  <div class="tab">
+    <table>
+      <thead><tr><th>Produto</th><th class="r">Livre no Varejo</th><th class="r">Quantidade</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>100388 · 275/80R22.5<div class="sub">processo 3093-26</div></td><td class="r">100</td><td class="r"><input class="q" value="100"></td><td><button class="x">✕</button></td></tr>
+        <tr><td>100412 · 295/80R22.5<div class="sub">processo 3044-26</div></td><td class="r">50</td><td class="r"><input class="q" value="50"></td><td><button class="x">✕</button></td></tr>
+        <tr><td>100390 · 11R22.5<div class="sub">processo 3093-26</div></td><td class="r">72</td><td class="r"><input class="q" value="72"></td><td><button class="x">✕</button></td></tr>
+        <tr><td>100401 · 315/80R22.5<div class="sub">processo 3044-26</div></td><td class="r">64</td><td class="r"><input class="q" value="40"></td><td><button class="x">✕</button></td></tr>
+        <tr><td colspan="4" class="sub" style="text-align:center">… mais 14 medidas</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="row2">
+    <div class="field"><label>Armazém no Sem Venda *</label><select><option>Nguedes</option></select></div>
+    <div class="field grow"><label>Motivo *</label><textarea rows="2">Marca ROADTRACK passa a ser vendida pelo Sem Venda</textarea></div>
+  </div>
+
+  <div class="aviso">Atenção:<ul><li>2 medidas da marca ficaram de fora porque todo o saldo está reservado ou vendido (100455, 100460).</li></ul></div>
+
+  <div class="quadro">
+    <table>
+      <thead><tr><th>Marca</th><th class="r">Medidas</th><th class="r">Unidades</th><th>Efeito</th></tr></thead>
+      <tbody><tr><td>ROADTRACK</td><td class="r">18</td><td class="r">915</td><td>sai do Varejo → entra no Sem Venda (Nguedes), com o número do processo de origem</td></tr>
+      <tr class="total"><td>Total</td><td class="r">18</td><td class="r">915</td><td></td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="acoes"><span class="hint">Tudo é feito de uma vez só: se uma medida falhar, nenhuma é transferida.</span><button class="btn">Cancelar</button><button class="btn pri">Transferir estoque</button></div>
+</div>
+</body>
+</html>

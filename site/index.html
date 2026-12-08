@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=207">
+<link rel="stylesheet" href="styles.css?v=208">
 <link rel="stylesheet" href="semvenda.css?v=48">
 <link rel="stylesheet" href="crm.css?v=49">
 <link rel="stylesheet" href="usuarios.css?v=13">
@@ -5334,6 +5334,16 @@
     <h3 id="treTitulo">Transferir estoque</h3>
     <p class="note">Move saldo <b>livre</b>, que já está no galpão, de um sistema para o outro. O que está reservado ou vendido não sai. Para processo que ainda não chegou, use o botão da ficha do processo.</p>
     <div class="transf-fluxo" id="treFluxo"></div>
+    <div class="tre-marca" id="treMarcaBox">
+      <div class="tre-marca-t">Transferir uma marca inteira</div>
+      <div class="tre-marca-l">
+        <div class="field"><label>Marca</label><select id="treMarcaSel"></select></div>
+        <button type="button" class="btn small primary" id="treMarcaAdd">Adicionar a marca</button>
+      </div>
+      <div class="tre-marca-dica">Traz todas as medidas da marca que têm saldo livre, cada uma com a quantidade livre toda já preenchida. Você pode tirar medidas (×) ou ajustar a quantidade antes de confirmar.</div>
+      <div class="tre-marca-info" id="treMarcaInfo"></div>
+    </div>
+    <div id="treMarcasAdd"></div>
     <div id="treLinhas"></div>
     <button type="button" class="btn small outline" id="treAdd">+ Adicionar produto</button>
     <div class="form-row tre-campos">
@@ -5425,7 +5435,7 @@
 <script src="semvenda.js?v=84"></script>
 <script src="semvenda-relatorios.js?v=2"></script>
 <script src="transferir-processo.js?v=5"></script>
-<script src="transferir-estoque.js?v=4"></script>
+<script src="transferir-estoque.js?v=5"></script>
 <script src="crm.js?v=51"></script>
 <script src="crm-ligacoes.js?v=11"></script>
 <script src="crm-perfil.js?v=11"></script>

@@ -129,11 +129,102 @@ function treRenderJanela() {
     sel.innerHTML = `<option value="">Escolha o armazém</option>` + arms.map(a => `<option value="${escapeAttr(a)}">${treEsc(a)}</option>`).join("");
     sel.value = arms.includes(atual) ? atual : "";
   }
+  treRenderMarcaBox();
+  document.getElementById("treMarcaInfo").innerHTML = "";
   treRenderLinhas();
   treRenderResumo();
 }
 
+/* ---------- marca inteira ---------- */
+
+function treMarcaDe(codigo) { return String((getProduto(codigo) || svGetProduto(codigo) || {}).marca || "").trim(); }
+
+// linhas que a marca traria: uma por produto (Varejo) ou por produto+armazém (Sem Venda), com o saldo livre todo
+function treLinhasDaMarca(marca, sentido) {
+  const sv2v = sentido === "sv_para_varejo";
+  const out = [];
+  if (!sv2v) {
+    state.produtos.filter(p => String(p.marca || "").trim() === marca).forEach(p => {
+      const livre = treSaldoVarejo(p.codigo);
+      if (livre > 0) out.push({ codigo: p.codigo, armazem: "", livre });
+    });
+  } else {
+    treLinhasSv().forEach(l => {
+      if (treMarcaDe(l.codigo) !== marca) return;
+      const livre = l.chegou - l.reservado - l.vendido;
+      if (livre > 0 && l.armazem) out.push({ codigo: l.codigo, armazem: l.armazem, livre });
+    });
+  }
+  return out.sort((a, b) => a.codigo.localeCompare(b.codigo) || a.armazem.localeCompare(b.armazem));
+}
+
+// medidas da marca que existem no sistema de origem mas estão com todo o saldo reservado/vendido
+function treMedidasSemLivre(marca, sentido) {
+  if (sentido !== "sv_para_varejo") return [];
+  const com = new Set(treLinhasDaMarca(marca, sentido).map(l => l.codigo));
+  const sem = new Set();
+  treLinhasSv().forEach(l => { if (treMarcaDe(l.codigo) === marca && l.chegou > 0 && !com.has(l.codigo)) sem.add(l.codigo); });
+  return [...sem].sort();
+}
+
+function treRenderMarcaBox() {
+  const s = treEstado.sentido;
+  const por = new Map();
+  const fonte = s === "varejo_para_sv" ? state.produtos.map(p => p.codigo) : svState.produtos.map(p => p.codigo);
+  fonte.forEach(c => { const m = treMarcaDe(c); if (m && !por.has(m)) por.set(m, null); });
+  const marcas = [];
+  por.forEach((_, m) => { const ls = treLinhasDaMarca(m, s); if (ls.length) marcas.push({ m, medidas: new Set(ls.map(x => x.codigo)).size, un: ls.reduce((t, x) => t + x.livre, 0) }); });
+  marcas.sort((a, b) => a.m.localeCompare(b.m));
+  const sel = document.getElementById("treMarcaSel");
+  const atual = sel.value;
+  sel.innerHTML = marcas.length
+    ? marcas.map(x => `<option value="${escapeAttr(x.m)}">${treEsc(x.m)} · ${x.medidas} medida${x.medidas > 1 ? "s" : ""} · ${fmt(x.un)} un.</option>`).join("")
+    : `<option value="">Nenhuma marca com saldo livre</option>`;
+  if (marcas.some(x => x.m === atual)) sel.value = atual;
+  document.getElementById("treMarcaAdd").disabled = !marcas.length;
+  // o seletor-padrao.js embrulha o select: avisa que as opções mudaram
+  sel.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function treMarcaAdicionar() {
+  const marca = document.getElementById("treMarcaSel").value;
+  if (!marca) return;
+  const s = treEstado.sentido, sv2v = s === "sv_para_varejo";
+  // tira a linha em branco do começo (sem quantidade) para a marca ocupar o lugar dela
+  treEstado.linhas = treEstado.linhas.filter(l => l.codigo && parseInt(l.qtd, 10) > 0);
+  const chaveDe = l => l.codigo + (sv2v ? "|" + l.armazem : "");
+  const ja = new Set(treEstado.linhas.map(chaveDe));
+  let novas = 0, repetidas = 0;
+  treLinhasDaMarca(marca, s).forEach(x => {
+    if (ja.has(chaveDe(x))) { repetidas++; return; }
+    treEstado.linhas.push({ codigo: x.codigo, armazem: x.armazem, qtd: String(x.livre), marca });
+    novas++;
+  });
+  const info = [];
+  const sem = treMedidasSemLivre(marca, s);
+  if (sem.length) info.push(`${sem.length} medida${sem.length > 1 ? "s" : ""} da marca ficou de fora porque todo o saldo está reservado ou vendido (${sem.join(", ")}).`);
+  if (repetidas) info.push(`${repetidas} linha${repetidas > 1 ? "s já estavam" : " já estava"} na lista e foi mantida como está.`);
+  document.getElementById("treMarcaInfo").innerHTML = info.map(t => `<div>${treEsc(t)}</div>`).join("");
+  if (!treEstado.linhas.length) treEstado.linhas = [treNovaLinha(s)];
+  treRenderLinhas();
+  treRenderResumo();
+}
+
+function treRenderMarcasAdd() {
+  const por = new Map();
+  treEstado.linhas.forEach(l => { if (l.marca) { const p = por.get(l.marca) || { n: 0, un: 0 }; p.n++; p.un += parseInt(l.qtd, 10) || 0; por.set(l.marca, p); } });
+  const el = document.getElementById("treMarcasAdd");
+  el.innerHTML = [...por.entries()].map(([m, p]) => `<div class="tre-marca-cab"><span><b>${treEsc(m)}</b> · ${p.n} linha${p.n > 1 ? "s" : ""} · <b>${fmt(p.un)} un.</b></span><button type="button" class="btn small outline" data-tre-rmmarca="${escapeAttr(m)}">Remover a marca</button></div>`).join("");
+  el.querySelectorAll("[data-tre-rmmarca]").forEach(b => b.addEventListener("click", () => {
+    treEstado.linhas = treEstado.linhas.filter(l => l.marca !== b.dataset.treRmmarca);
+    if (!treEstado.linhas.length) treEstado.linhas = [treNovaLinha(treEstado.sentido)];
+    treRenderLinhas();
+    treRenderResumo();
+  }));
+}
+
 function treRenderLinhas() {
+  treRenderMarcasAdd();
   const s = treEstado.sentido;
   const sv2v = s === "sv_para_varejo";
   const mapa = treLinhasSv();
@@ -164,6 +255,8 @@ function treRenderLinhas() {
     el.addEventListener("change", () => {
       const l = treEstado.linhas[Number(el.dataset.treI)];
       l[el.dataset.treK] = el.value;
+      if (el.dataset.treK === "codigo") delete l.marca;
+      if (el.dataset.treK === "codigo") delete l.marca;
       if (el.dataset.treK === "codigo" && treEstado.sentido === "sv_para_varejo") l.armazem = treArmazensComSaldo(treLinhasSv(), l.codigo)[0] || "";
       treRenderLinhas();
       treRenderResumo();
@@ -418,6 +511,7 @@ function initTransferirEstoque() {
   document.getElementById("treOk").addEventListener("click", treConfirmar);
   document.getElementById("treMotivo").addEventListener("input", treRenderResumo);
   document.getElementById("treArmDestino").addEventListener("change", treRenderResumo);
+  document.getElementById("treMarcaAdd").addEventListener("click", treMarcaAdicionar);
   document.getElementById("treAdd").addEventListener("click", () => {
     treEstado.linhas.push(treNovaLinha(treEstado.sentido));
     treRenderLinhas();
