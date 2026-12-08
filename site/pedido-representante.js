@@ -600,12 +600,19 @@ function showLogin(message) {
 function initAuthUI() {
   document.getElementById("formLogin").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btnEntrar = e.target.querySelector('button[type="submit"]');
+    if (btnEntrar && btnEntrar.disabled) return;
+    if (btnEntrar) btnEntrar.disabled = true;
     const email = document.getElementById("loginEmail").value.trim();
     const senha = document.getElementById("loginSenha").value;
-    const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
-    if (error) { showLogin("E-mail ou senha inválidos."); return; }
-    currentUser = data.user;
-    await afterLogin();
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email, password: senha });
+      if (error) { showLogin("E-mail ou senha inválidos."); return; }
+      currentUser = data.user;
+      await afterLogin();
+    } finally {
+      if (btnEntrar) btnEntrar.disabled = false;
+    }
   });
   document.getElementById("btnLogoutRep").addEventListener("click", async () => {
     await sb.auth.signOut();
@@ -641,7 +648,12 @@ async function recarregarPrevisoesRep() {
   if (document.getElementById("repTabEstoquePrevisto").style.display !== "none") renderRepEstoquePrevisto();
 }
 
+// afterLogin() liga os ouvintes de TODOS os formulários do portal. Se rodasse duas vezes (login enviado em
+// duplicidade: Enter + clique, duplo clique), cada clique em "Enviar" disparava dois envios e criava registro em dobro.
+let afterLoginIniciado = false;
 async function afterLogin() {
+  if (afterLoginIniciado) return;
+  afterLoginIniciado = true;
   document.getElementById("loginScreen").style.display = "none";
   document.getElementById("loadingScreen").style.display = "flex";
 
@@ -659,6 +671,7 @@ async function afterLogin() {
   }
 
   if (!acessoPortal) {
+    afterLoginIniciado = false;
     await sb.auth.signOut();
     showLogin("Este acesso é exclusivo para representantes.");
     return;
@@ -3859,6 +3872,7 @@ function renderRepClientes() {
 
 // arquivos escolhidos no formulário, ainda não enviados (sobem junto com o pré-cadastro)
 let preCadArquivosPendentes = [];
+let preCadEnviando = false;
 const PRECAD_ANEXO_EXT = ["pdf", "jpg", "jpeg", "png", "doc", "docx", "xls", "xlsx"];
 
 function mostrarErroDocsPreCad(mostrar) {
@@ -3916,7 +3930,22 @@ function initPreCadastroForm() {
     if (!document.getElementById("preCadFormaPagamento").value) { toast("Escolha a forma de pagamento do cliente."); return; }
     if (!preCadArquivosPendentes.length) { mostrarErroDocsPreCad(true); toast("Anexe pelo menos 1 documento do cliente."); return; }
     const btnEnviar = e.target.querySelector('button[type="submit"]');
+    // trava de reentrada: um segundo "submit" enquanto o primeiro ainda está em andamento não cria outro registro
+    if (preCadEnviando || btnEnviar.disabled) return;
+    preCadEnviando = true;
     btnEnviar.disabled = true;
+    try {
+    // já existe cliente ou pré-cadastro com esse nome / CNPJ? (o banco também barra, ver sql/precadastro_trava_duplicado.sql)
+    const normNome = s => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+    const normDoc = s => String(s || "").replace(/\D/g, "");
+    const docDigitado = normDoc(document.getElementById("preCadDocumento").value);
+    const { data: clientesExistentes } = await carregarClientesBusca(true);
+    const jaExiste = [...(clientesExistentes || []), ...meusPreCadastros.filter(p => p.status !== "rejeitado")].find(c =>
+      normNome(c.nome) === normNome(nome) || (docDigitado && normDoc(c.documento) === docDigitado));
+    if (jaExiste) {
+      toast("Já existe um cliente ou pré-cadastro com esse nome ou CNPJ/CPF (\"" + jaExiste.nome + "\"). Confira antes de enviar de novo.", 7000);
+      return;
+    }
 
     const payload = {
       nome,
@@ -3938,20 +3967,33 @@ function initPreCadastroForm() {
     };
 
     const { data: inserido, error } = await sb.from("clientes_pendentes").insert(payload).select();
-    if (error) { btnEnviar.disabled = false; toast("Erro ao enviar pré-cadastro: " + error.message); return; }
+    if (error) { toast("Erro ao enviar pré-cadastro: " + error.message); return; }
 
+    // o registro já existe: limpa o formulário AGORA (antes dos uploads, que podem demorar), pra não parecer que
+    // travou e ninguém preencher e enviar de novo
     const novo = inserido[0];
     meusPreCadastros.unshift(novo);
-    const falhas = await subirArquivosPreCadastro(novo, preCadArquivosPendentes);
-    btnEnviar.disabled = false;
+    const arquivos = preCadArquivosPendentes;
     e.target.reset();
     preCadArquivosPendentes = [];
     renderArquivosPendentesPreCad();
     document.getElementById("repPreCadAviso").style.display = "none";
     renderMeusPreCadastros();
+    toast("Pré-cadastro enviado. Enviando os documentos, aguarde…", 6000);
+    let falhas = [];
+    try {
+      falhas = await subirArquivosPreCadastro(novo, arquivos);
+    } catch (err) {
+      falhas = ["(erro de conexão no envio dos arquivos)"];
+    }
+    renderMeusPreCadastros();
     toast(falhas.length
       ? "Pré-cadastro enviado, mas estes arquivos não subiram: " + falhas.join(", ") + ". Clique no envio em Meus envios para anexar de novo."
       : "Pré-cadastro enviado. Aguarde a aprovação do escritório.", falhas.length ? 8000 : undefined);
+    } finally {
+      preCadEnviando = false;
+      btnEnviar.disabled = false;
+    }
   });
 
   document.getElementById("btnRepPreCadDocs").addEventListener("click", () => document.getElementById("repPreCadDocsInput").click());
