@@ -8090,7 +8090,7 @@ function openClienteModal(nome) {
           <span class="badge">${escapeHtml(ETAPA_LABEL[e.etapa] || e.etapa)}</span>
         </div>
       `).join("")
-    : `<div class="muted" style="font-size:12.5px;">Nenhum pedido em Entregas para este cliente.</div>`;
+    : `<div class="muted" style="font-size:12.5px;">Nenhum pedido em Status do Pedido para este cliente.</div>`;
 
   renderClienteTags();
   renderClienteNotas();
@@ -8296,7 +8296,7 @@ async function excluirClienteAtual() {
   // pedido com um nome de cliente que não existe mais (achado em revisão).
   const temEntrega = state.entregas.some(e => e.cliente === nome);
   if (temEntrega) {
-    toast("Não é possível excluir: esse cliente já tem pedido em Entregas.");
+    toast("Não é possível excluir: esse cliente já tem pedido em Status do Pedido.");
     return;
   }
   const reservasSV = await reservasSemVendaDosClientes([nome]);
@@ -12104,7 +12104,7 @@ function initDashPdfButtons() {
 
 const LOG_TABELA_LABEL = {
   movimentos: "Movimentações", produtos: "Produtos", fretes: "Fretes",
-  clientes: "Clientes", vendas: "Vendas", previsoes: "Estoque previsto", entregas: "Entregas",
+  clientes: "Clientes", vendas: "Vendas", previsoes: "Estoque previsto", entregas: "Status do Pedido",
   romaneios: "Coleta", rastreio_eventos: "Rastreio"
 };
 const LOG_ACAO_LABEL = { edicao: "Edição", exclusao: "Exclusão" };
@@ -12827,7 +12827,7 @@ const ADMIN_VIEW_DEFS = [
   { key: "catalogo", label: "Catálogo" },
   { key: "fretes", label: "Fretes" },
   { key: "coleta", label: "Coleta" },
-  { key: "entregas", label: "Entregas" },
+  { key: "entregas", label: "Status do Pedido" },
   { key: "relatorios", label: "Relatórios" },
   { key: "historico", label: "Histórico" }
 ];
