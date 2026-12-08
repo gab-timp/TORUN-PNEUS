@@ -210,7 +210,9 @@
       </g>
       <g id="i-close" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></g>
       <g id="i-clip" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.3 9.7 16.1a4.2 4.2 0 0 1-6-6l7-7a2.8 2.8 0 0 1 4 4l-7 7a1.4 1.4 0 0 1-2-2l6.4-6.4"/></g>
-      <g id="i-upload" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14V4m0 0L6 8m4-4 4 4M4 16h12"/></g>
+      <g id="i-download" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v10m0 0-4-4m4 4 4-4M4 16h12"/></g>
+      <g id="i-mail" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="m3 6 7 5 7-5"/></g>
+      <g id="i-upload"stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14V4m0 0L6 8m4-4 4 4M4 16h12"/></g>
       <g id="i-camera" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h2.4L7 4.5h6L14.6 7H17a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="10" cy="11" r="3"/></g>
       <g id="i-user" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="6.7" r="3.2"/><path d="M3.3 16.5c.7-3.5 2.9-5.3 6.7-5.3s6 1.8 6.7 5.3"/></g>
       <g id="i-lock" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></g>
@@ -3017,6 +3019,7 @@
               <span class="cli-tp-selo" id="clienteModalTipoPessoa" style="display:none;"></span>
             </div>
             <div class="cliente-modal-head-actions">
+              <button type="button" class="btn small outline" id="btnEmailCliente" title="Abre o Gmail com a solicitação de análise de crédito pronta"><svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-mail"/></svg> E-mail</button>
               <button type="button" class="btn small outline" id="btnArquivosCliente"><svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-clip"/></svg> Arquivos <span class="cli-arq-count" id="clienteArquivosCount" style="display:none;"></span></button>
               <button type="button" class="btn small outline write-ui" id="btnEditarCliente">✎ Editar dados</button>
               <button type="button" class="btn small danger write-ui" id="btnExcluirCliente">🗑 Excluir</button>
@@ -4745,6 +4748,10 @@
       <button type="button" class="drawer-simple-close" id="clienteArquivosClose" title="Fechar" aria-label="Fechar">
         <svg class="ic" viewBox="0 0 20 20"><use href="#i-close"/></svg>
       </button>
+    </div>
+    <div class="cli-arq-barra" id="clienteArquivosBaixarBarra" style="display:none;">
+      <button type="button" class="btn outline" id="btnClienteArquivosBaixar"><svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-download"/></svg> <span id="clienteArquivosBaixarTxt">Baixar todos</span></button>
+      <span class="cli-arq-dica">Cada arquivo baixa separado, sem zip</span>
     </div>
     <div class="write-ui">
       <div class="cli-arq-barra">

@@ -8249,6 +8249,54 @@ function renderArquivosCliente() {
   document.getElementById("clienteArquivosResumo").textContent =
     `${clienteArquivosLista.length} arquivo${clienteArquivosLista.length === 1 ? "" : "s"} · ${tamanhoArquivoBR(total)}`;
   if (clienteArquivosNome === currentClienteModalNome) mostrarContagemArquivosCliente(clienteArquivosLista.length);
+  const barraBaixar = document.getElementById("clienteArquivosBaixarBarra");
+  barraBaixar.style.display = clienteArquivosLista.length ? "" : "none";
+  document.getElementById("clienteArquivosBaixarTxt").textContent = `Baixar todos (${clienteArquivosLista.length})`;
+}
+
+// baixa cada arquivo da pasta separado (sem zip): link assinado com Content-Disposition de download, um por vez
+// com uma pausa, senão o navegador descarta os downloads simultâneos
+let clienteArquivosBaixando = false;
+async function baixarTodosArquivosCliente() {
+  if (clienteArquivosBaixando || !clienteArquivosLista.length) return;
+  clienteArquivosBaixando = true;
+  const btn = document.getElementById("btnClienteArquivosBaixar");
+  btn.disabled = true;
+  const lista = clienteArquivosLista.slice();
+  let ok = 0;
+  const falhas = [];
+  for (const arq of lista) {
+    const { data, error } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).createSignedUrl(arq.path, 120, { download: arq.nome });
+    if (error) { falhas.push(arq.nome); continue; }
+    const a = document.createElement("a");
+    a.href = data.signedUrl;
+    a.download = arq.nome;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    ok++;
+    await new Promise(r => setTimeout(r, 600));
+  }
+  btn.disabled = false;
+  clienteArquivosBaixando = false;
+  if (falhas.length) toast(`${ok} baixado(s). Não foi possível baixar: ${falhas.join(", ")}.`);
+  else toast(ok === 1 ? "1 arquivo baixado." : `${ok} arquivos baixados.`);
+}
+
+// abre o Gmail com a solicitação de análise de crédito pronta, na conta de quem está logado (mesma lógica do CRM)
+const EMAIL_CREDITO_DESTINO = "credito@timptrade.com.br";
+function abrirEmailCreditoCliente() {
+  const nome = currentClienteModalNome;
+  if (!nome) return;
+  const assunto = `SOLICITAÇÃO DE ANALISE DE CRÉDITO - ${nome}`;
+  const corpo = "Prezada, bom dia.\nSegue em anexo as documentações referente à análise de crédito do cliente.\nFico no aguardo de seu retorno. Caso precise de mais alguma informação ou documento, estou à disposição.";
+  const gmail = "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(EMAIL_CREDITO_DESTINO) +
+    "&su=" + encodeURIComponent(assunto) + "&body=" + encodeURIComponent(corpo);
+  const href = currentUser && currentUser.email
+    ? "https://accounts.google.com/AccountChooser?Email=" + encodeURIComponent(currentUser.email) + "&continue=" + encodeURIComponent(gmail)
+    : gmail;
+  window.open(href, "_blank", "noopener");
 }
 
 function mostrarAvisosArquivosCliente(avisos) {
@@ -12669,6 +12717,8 @@ async function init() {
   initTipoPessoa("cli");
   initTipoPessoa("clienteEdit");
   document.getElementById("btnArquivosCliente").addEventListener("click", abrirArquivosCliente);
+  document.getElementById("btnEmailCliente").addEventListener("click", abrirEmailCreditoCliente);
+  document.getElementById("btnClienteArquivosBaixar").addEventListener("click", baixarTodosArquivosCliente);
   document.getElementById("precadArquivosClose").addEventListener("click", fecharArquivosPreCadastro);
   document.getElementById("precadArquivosFechar").addEventListener("click", fecharArquivosPreCadastro);
   document.getElementById("precadArquivosOverlay").addEventListener("click", (e) => {
