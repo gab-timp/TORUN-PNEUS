@@ -7179,8 +7179,7 @@ function renderClientes() {
 
   // kpis
   const totalClientes = state.clientes.length;
-  const inicioMes = todayISO().slice(0, 7) + "-01";
-  const novosNoMes = state.clientes.filter(c => (c.createdAt || "") >= inicioMes).length;
+  const novosNoMes = state.clientes.filter(c => clienteEhNovo(c.createdAt)).length;
   const inativos = state.clientes.filter(c => statusAtividadeCliente((resumo[c.nome] || {}).ultimaCompra) === "inativo").length;
   const comCompra = state.clientes.filter(c => (resumo[c.nome] || {}).faturamento > 0);
   const faturamentoMedio = comCompra.length
@@ -7188,7 +7187,7 @@ function renderClientes() {
     : 0;
   document.getElementById("cliKpis").innerHTML = [
     { lbl: "Total de clientes", val: fmt(totalClientes), accent: true },
-    { lbl: "Novos no mês", val: fmt(novosNoMes) },
+    { lbl: "Novos (24h)", val: fmt(novosNoMes) },
     { lbl: "Inativos (120+ dias)", val: fmt(inativos) },
     { lbl: "Faturamento médio / cliente", val: formatMoney(faturamentoMedio) }
   ].map(k => `

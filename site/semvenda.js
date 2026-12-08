@@ -3798,12 +3798,11 @@ function svRenderClientes() {
     if (r.data && (!ultimaPorNome[r.cliente] || r.data > ultimaPorNome[r.cliente])) ultimaPorNome[r.cliente] = r.data;
   });
 
-  const inicioMes = todayISO().slice(0, 7) + "-01";
   const parados = svClientes.filter(c => { const d = svDiasDesde(ultimaPorNome[c.nome]); return d === null || d >= 90; }).length;
   document.getElementById("svCliKpis").innerHTML = [
     { lbl: "Total de clientes", val: fmt(svClientes.length), accent: true },
     { lbl: "Com reserva ativa", val: fmt(svClientes.filter(c => ativasPorNome[c.nome]).length) },
-    { lbl: "Novos no mês", val: fmt(svClientes.filter(c => (c.createdAt || "") >= inicioMes).length) },
+    { lbl: "Novos (24h)", val: fmt(svClientes.filter(c => clienteEhNovo(c.createdAt)).length) },
     { lbl: "Sem reserva há 90+ dias", val: fmt(parados) }
   ].map(k => `<div class="kpi ${k.accent ? "accent" : ""}"><div class="lbl">${k.lbl}</div><div class="val" style="font-size:19px;">${k.val}</div></div>`).join("");
 
