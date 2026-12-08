@@ -2998,7 +2998,7 @@ tr.tre-det td{background:var(--paper); padding:10px 12px 14px;}
 tr.tre-det table{font-size:12px;}
 .tre-btn-linha{width:30px; height:28px; font-size:14px; color:var(--ink);}
 
-/* etiqueta "Novo" (clientes cadastrados nos últimos 30 dias) */
+/* etiqueta "Novo" (clientes cadastrados nas últimas 24 horas) */
 .selo-novo{display:inline-block;margin-left:4px;font-size:10px;font-weight:800;padding:1px 7px;border-radius:999px;background:var(--orange-pale);color:var(--orange-deep);text-transform:uppercase;letter-spacing:.04em;vertical-align:middle;}
 
 /* Transferir estoque: bloco "marca inteira" */

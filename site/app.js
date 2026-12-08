@@ -95,14 +95,16 @@ function todayISO() {
 // Os dois lados são só data (sem hora), então a virada é à meia-noite. A conta antiga, `new Date() - new Date(data)`,
 // comparava "agora" com a meia-noite UTC da data: depois das 9h em Brasília o resultado ganhava um dia, e os cortes
 // de 60 e 120 dias (selo do cliente), "vencida" da análise de crédito e a faixa de atraso viravam no meio da manhã.
-// "cliente novo" = cadastrado/aprovado nos últimos 30 dias (filtro e etiqueta das telas de Clientes)
-const CLIENTE_NOVO_DIAS = 30;
+// "cliente novo" = cadastrado/aprovado nas últimas 24 horas (filtro e etiqueta das telas de Clientes)
+const CLIENTE_NOVO_HORAS = 24;
 function clienteEhNovo(createdAt) {
   if (!createdAt) return false;
-  const d = diasDesde(createdAt);
-  return d >= 0 && d <= CLIENTE_NOVO_DIAS;
+  const t = Date.parse(createdAt);
+  if (isNaN(t)) return false;
+  const h = (Date.now() - t) / 3600000;
+  return h >= 0 && h <= CLIENTE_NOVO_HORAS;
 }
-const CLIENTE_NOVO_SELO = '<span class="selo-novo" title="Cadastrado nos últimos 30 dias">Novo</span>';
+const CLIENTE_NOVO_SELO = '<span class="selo-novo" title="Cadastrado nas últimas 24 horas">Novo</span>';
 
 function diasDesde(dataISO) {
   return Math.round((Date.parse(todayISO()) - Date.parse(String(dataISO || "").slice(0, 10))) / 86400000);

@@ -3812,7 +3812,7 @@ function svRenderClientes() {
     `<button type="button" class="sv-chip${k === svCliUnidadeAtual ? " on" : ""}" data-svcliun="${k}" aria-pressed="${k === svCliUnidadeAtual}">${escapeHtml(l)} <b>${fmt(n)}</b></button>`).join("");
 
   const nNovos = svClientes.filter(c => clienteEhNovo(c.createdAt)).length;
-  document.getElementById("svCliChips").innerHTML += `<button type="button" class="sv-chip sv-chip-novo${svCliSoNovos ? " on" : ""}" data-svclinovos="1" aria-pressed="${svCliSoNovos}">Novos (30 dias) <b>${fmt(nNovos)}</b></button>`;
+  document.getElementById("svCliChips").innerHTML += `<button type="button" class="sv-chip sv-chip-novo${svCliSoNovos ? " on" : ""}" data-svclinovos="1" aria-pressed="${svCliSoNovos}">Novos (24h) <b>${fmt(nNovos)}</b></button>`;
 
   const busca = (document.getElementById("svCliSearch").value || "").trim().toLowerCase();
   let rows = svClientes.slice();

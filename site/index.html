@@ -1231,7 +1231,7 @@
             <select id="crmCliTipo"><option value="">Todos</option><option value="cliente">Clientes efetivos</option><option value="prospect">Prospects</option><option value="representante">Representantes</option></select></div>
           <div class="field" id="crmCliRepresentanteCampo" style="display:none;"><label for="crmCliRepresentante">Representante</label><select id="crmCliRepresentante"></select></div>
           <div class="field"><label for="crmCliSituacao">Situação</label>
-            <select id="crmCliSituacao"><option value="">Todos os clientes</option><option value="novos">Clientes novos (30 dias)</option><option value="atrasado">Follow-up atrasado</option><option value="sem30">Sem ligação há 30 dias ou mais</option><option value="semfat">Sem faturamento no mês</option></select></div>
+            <select id="crmCliSituacao"><option value="">Todos os clientes</option><option value="novos">Clientes novos (24h)</option><option value="atrasado">Follow-up atrasado</option><option value="sem30">Sem ligação há 30 dias ou mais</option><option value="semfat">Sem faturamento no mês</option></select></div>
           <div class="field"><label for="crmCliOrdem">Ordenar por</label>
             <select id="crmCliOrdem"><option value="followup">Próximo follow-up</option><option value="fat">Faturamento do mês</option><option value="semligar">Sem ligar há mais tempo</option><option value="nome">Nome</option></select></div>
         </div>
@@ -3001,7 +3001,7 @@
         <div class="split-lista">
           <div class="split-lista-head">
             <input type="text" id="cliSearch" placeholder="Buscar por nome, CNPJ/CPF, estado ou cidade…">
-            <select id="cliFiltroNovos" aria-label="Mostrar"><option value="">Todos os clientes</option><option value="novos">Clientes novos (30 dias)</option></select>
+            <select id="cliFiltroNovos" aria-label="Mostrar"><option value="">Todos os clientes</option><option value="novos">Clientes novos (24h)</option></select>
             <select id="cliFiltroTag"><option value="">Todas as tags</option></select>
             <button type="button" class="btn outline write-ui" id="btnMesclarClientes" style="display:none;">🔗 Mesclar selecionados (<span id="cliSelecionadosCount">0</span>)</button>
             <div class="note" id="cliCount" style="margin-top:6px;"></div>
