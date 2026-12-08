@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Permissão Transferir Estoque</title>
+<meta name="claude:search" content="Mockup da tela Editar acesso de um usuário, aba Avançado, com a nova permissão para transferir estoque entre Varejo e Sem Venda. Chave liga e desliga, linhas de configuração, tema claro com destaque laranja.">
+<style>
+/* Mesmo layout do "Editar acesso" do sistema: abas sublinhadas, linhas de configuração (título à esquerda, controle à direita). */
+:root{--ink:#161616;--soft:#6B6B6B;--paper:#F7F7F5;--surface:#fff;--line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint:#FFF4EC;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;padding:20px max(16px,env(safe-area-inset-right,0px)) 40px}
+.wrap{max-width:900px;margin:0 auto}
+.exemplo{font-size:12px;color:var(--soft);margin-bottom:16px}
+button{font:inherit;cursor:pointer}
+.cam{font-size:12px;color:var(--soft);margin-bottom:10px}.cam b{color:var(--orange-deep);font-weight:600;text-decoration:underline}
+.cab{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em;padding-left:12px;border-left:4px solid var(--orange)}
+.cab .soft{padding-left:16px;margin-top:2px;color:var(--soft);font-size:12px}
+.btn{border:1px solid var(--line-strong);background:transparent;color:var(--ink);border-radius:7px;padding:9px 16px;font-weight:700;font-size:12.5px}
+.btn.pri{background:var(--orange);color:#000;border-color:var(--orange)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.acoes{display:flex;gap:8px}
+.abas{display:flex;gap:26px;border-bottom:1px solid var(--line-strong);overflow-x:auto}
+.abas button{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:10px 0;font-weight:600;color:var(--soft);white-space:nowrap}
+.abas button[aria-selected="true"]{color:var(--orange-deep);border-bottom:3px solid var(--orange)}
+.painel{background:var(--surface);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px}
+.linha{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;padding:20px 24px;border-top:1px solid var(--line)}
+.linha:first-child{border-top:0}
+.linha h2{margin:0;font-size:13px;font-weight:700}
+.linha p{margin:3px 0 0;color:var(--soft);font-size:12px;line-height:1.45}
+.novo{display:inline-block;margin-left:8px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--orange-deep);background:var(--orange-pale);border-radius:99px;padding:1px 8px;vertical-align:1px}
+.sw{display:inline-flex;align-items:center;gap:10px;cursor:pointer;font-weight:600}
+.sw input{position:absolute;opacity:0}
+.sw .tr{width:38px;height:22px;border-radius:99px;background:#9a9a9a;position:relative;transition:background .15s;flex:0 0 auto}
+.sw .tr::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked+.tr{background:var(--orange)}.sw input:checked+.tr::after{left:19px}
+.sw input:focus-visible+.tr{outline:2px solid var(--orange);outline-offset:2px}
+.sub{font-size:11px;color:var(--soft);font-weight:400;margin-top:6px;display:block}
+.rodape{display:flex;align-items:center;margin-top:14px;min-height:34px}
+.status:not(:empty){color:var(--orange-deep);font-weight:600;background:var(--tint);border:1px solid var(--orange-pale);border-radius:8px;padding:7px 12px;font-size:12px}
+.notas{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.notas h3{margin:0 0 8px;font-size:14px}
+.notas ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13px}
+@media (max-width:760px){.linha{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="exemplo">Exemplo da tela Administração, Usuários e acessos, aba Avançado. A linha nova é a de baixo de "Exportar backup". Clique na chave para ver o rodapé mudar.</div>
+  <div class="cam"><b>Usuários e acessos</b> / Editar acesso</div>
+  <div class="cab">
+    <div><h1>Bruna Souza</h1><div class="soft">Editor · Varejo e Sem Venda</div></div>
+    <div class="acoes"><button class="btn">Descartar</button><button class="btn pri" id="salvar" disabled>Salvar acesso</button></div>
+  </div>
+  <div class="abas" role="tablist">
+    <button role="tab" aria-selected="false">Geral</button>
+    <button role="tab" aria-selected="false">Torun</button>
+    <button role="tab" aria-selected="false">Sem Venda</button>
+    <button role="tab" aria-selected="false">Atacado e Encomenda</button>
+    <button role="tab" aria-selected="true">Avançado</button>
+  </div>
+  <div class="painel">
+    <div class="linha"><div><h2>Administrador</h2><p>Acessa a Administração e vê tudo, inclusive os acessos de todos os usuários.</p></div>
+      <div><label class="sw"><input type="checkbox" role="switch" disabled><span class="tr"></span><span>Desligado</span></label></div></div>
+    <div class="linha"><div><h2>Autorização de Gerência</h2><p>Pode tirar pedidos da etapa Autorização de Gerência.</p></div>
+      <div><label class="sw"><input type="checkbox" role="switch"><span class="tr"></span><span>Desligado</span></label></div></div>
+    <div class="linha"><div><h2>Exportar backup</h2><p>Pode baixar o backup (JSON).</p></div>
+      <div><label class="sw"><input type="checkbox" role="switch"><span class="tr"></span><span>Desligado</span></label></div></div>
+    <div class="linha"><div><h2>Transferir estoque<span class="novo">novo</span></h2><p>Pode passar saldo do Varejo para o Sem Venda e do Sem Venda para o Varejo. Desfazer uma transferência continua só com o administrador.</p></div>
+      <div><label class="sw"><input type="checkbox" role="switch" id="chave"><span class="tr"></span><span id="txt">Desligado</span></label>
+        <span class="sub" id="aviso">Precisa também do papel Editor e do acesso ao Sem Venda (esta pessoa já tem os dois).</span></div></div>
+  </div>
+  <div class="rodape"><span class="status" id="status"></span></div>
+
+  <section class="notas">
+    <h3>Como eu proponho que funcione</h3>
+    <ul>
+      <li>Fica na aba <b>Avançado</b>, junto de Autorização de Gerência e Exportar backup, porque é uma permissão que mexe em estoque dos dois sistemas.</li>
+      <li>Nasce <b>desligada</b> para todo mundo. Administrador sempre pode. Hoje, no ar, qualquer editor com acesso ao Sem Venda já vê o botão; depois desta mudança só vê quem estiver com a chave ligada.</li>
+      <li>Vale no banco, não só na tela: sem a chave, a função recusa a transferência mesmo que alguém tente chamar por fora.</li>
+      <li>Quem não tem a chave não vê o botão de transferir nem o ícone ⇄ nas linhas. O histórico continua visível para quem tem acesso ao Sem Venda.</li>
+    </ul>
+  </section>
+</div>
+<script>
+var c=document.getElementById("chave");
+c.addEventListener("change",function(){
+  document.getElementById("txt").textContent=c.checked?"Ligado":"Desligado";
+  document.getElementById("status").textContent=c.checked?"1 alteração não salva: Transferir estoque":"";
+  document.getElementById("salvar").disabled=!c.checked;
+});
+</script>
+</body>
+</html>

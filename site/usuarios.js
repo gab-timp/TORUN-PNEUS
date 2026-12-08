@@ -38,7 +38,7 @@ const USR_BASE = {
   telas_sem_venda: null, telas_crm: null,
   tipos_pneu_liberados: null,
   role: "editor", is_admin: false, pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_acessar_sem_venda: false,
-  pode_acessar_portal_representante: false, pode_reservar_processos: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
+  pode_acessar_portal_representante: false, pode_reservar_processos: false, pode_transferir_estoque: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
 };
 
 // Perfis prontos da janela "Novo usuário". Executivo entra no Torun só com o Dashboard (visible_views = ["dashboard"]).
@@ -661,7 +661,7 @@ function usrAbrirAcesso(userId) {
   usrUi.form = { nome: row.nome || "", ...usrValoresDe(row) };
   usrUi.original = JSON.parse(JSON.stringify(usrUi.form));
   usrUi.aba = "geral";
-  usrUi.avancadoAberto = !!(row.is_admin || row.pode_autorizar_gerencia || row.pode_exportar_backup || row.pode_acessar_portal_representante);
+  usrUi.avancadoAberto = !!(row.is_admin || row.pode_autorizar_gerencia || row.pode_exportar_backup || row.pode_acessar_portal_representante || row.pode_transferir_estoque);
   setView("usuario-acesso");
   document.querySelectorAll('.nav-item[data-view="administracao"]').forEach(b => b.classList.toggle("active", b.dataset.admsec === "usu" || b.dataset.admsec === undefined));
 }
@@ -683,6 +683,7 @@ function usrDiferencas() {
   if (f.is_admin !== o.is_admin) itens.push(["Administrador", sim(o.is_admin), sim(f.is_admin)]);
   if (f.pode_autorizar_gerencia !== o.pode_autorizar_gerencia) itens.push(["Autorizar Gerência", sim(o.pode_autorizar_gerencia), sim(f.pode_autorizar_gerencia)]);
   if (f.pode_exportar_backup !== o.pode_exportar_backup) itens.push(["Exportar backup", sim(o.pode_exportar_backup), sim(f.pode_exportar_backup)]);
+  if (f.pode_transferir_estoque !== o.pode_transferir_estoque) itens.push(["Transferir estoque", sim(o.pode_transferir_estoque), sim(f.pode_transferir_estoque)]);
   if (f.pode_reservar_processos !== o.pode_reservar_processos) itens.push(["Reservar processos", sim(o.pode_reservar_processos), sim(f.pode_reservar_processos)]);
   if (f.pode_acessar_portal_representante !== o.pode_acessar_portal_representante) itens.push(["Portal do representante", sim(o.pode_acessar_portal_representante), sim(f.pode_acessar_portal_representante)]);
   if (!igual(f.tipos_pneu_liberados, o.tipos_pneu_liberados)) itens.push(["Tipos de pneu no portal", usrTextoTipos(o.tipos_pneu_liberados), usrTextoTipos(f.tipos_pneu_liberados)]);
@@ -785,6 +786,7 @@ function usrAbaAvancado(f, row, colunas, eu) {
   return usrCfg("Administrador", "Acessa a Administração e vê tudo, inclusive os acessos de todos os usuários.", usrChave("is_admin", !!eu, eu ? "(você não pode mudar o seu próprio acesso de administrador)" : "")) +
     usrCfg("Autorização de Gerência", "Pode tirar pedidos da etapa Autorização de Gerência.", usrChave("pode_autorizar_gerencia", false, "")) +
     usrCfg("Exportar backup", "Pode baixar o backup (JSON).", usrChave("pode_exportar_backup", false, "")) +
+    (colunas.has("pode_transferir_estoque") ? usrCfg("Transferir estoque", "Pode passar saldo do Varejo para o Sem Venda e do Sem Venda para o Varejo. Desfazer uma transferência continua só com o administrador.", usrChave("pode_transferir_estoque", !!row.is_admin, row.is_admin ? "(administrador sempre pode)" : (f.role === "editor" && f.pode_acessar_sem_venda ? "" : "Precisa também do papel Editor e do acesso ao Sem Venda."))) : "") +
     (colunas.has("pode_acessar_portal_representante") ? usrCfg("Portal do representante", "Abre o portal de pedidos com o mesmo login.", usrChave("pode_acessar_portal_representante", false, "")) : "") +
     (colunas.has("pode_reservar_processos") && (f.role === "representante" || f.pode_acessar_portal_representante)
       ? usrCfg("Pode reservar processos", "No Estoque Previsto do portal, reserva parte das quantidades dos processos vinculados a ele e gera proposta a partir da reserva.", usrChave("pode_reservar_processos", false, "")) : "") +
@@ -892,6 +894,7 @@ async function usrSalvarAcesso() {
   if (colunas.has("pode_acessar_portal_representante") && mudou("pode_acessar_portal_representante")) payload.pode_acessar_portal_representante = f.pode_acessar_portal_representante;
   Object.keys(USR_TELAS_EXTRA).forEach(campo => { if (colunas.has(campo) && mudou(campo)) payload[campo] = f[campo]; });
   if (colunas.has("tipos_pneu_liberados") && mudou("tipos_pneu_liberados")) payload.tipos_pneu_liberados = f.tipos_pneu_liberados;
+  if (colunas.has("pode_transferir_estoque") && mudou("pode_transferir_estoque")) payload.pode_transferir_estoque = f.pode_transferir_estoque;
   if (colunas.has("pode_reservar_processos") && mudou("pode_reservar_processos")) payload.pode_reservar_processos = f.pode_reservar_processos;
   if (colunas.has("crm_tem_carteira") && mudou("crm_tem_carteira")) payload.crm_tem_carteira = f.crm_tem_carteira;
   if (colunas.has("pode_acessar_varejo") && mudou("pode_acessar_varejo")) payload.pode_acessar_varejo = f.pode_acessar_varejo;

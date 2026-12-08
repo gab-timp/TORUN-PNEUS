@@ -229,6 +229,20 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------- permissão (liberada em Usuários e acessos > Avançado)
+alter table user_roles add column if not exists pode_transferir_estoque boolean not null default false;
+
+create or replace function current_user_pode_transferir_estoque()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select is_admin or pode_transferir_estoque from user_roles where user_id = auth.uid()), false);
+$$;
+grant execute on function current_user_pode_transferir_estoque() to authenticated;
+
 -- ---------------------------------------------------------------- transferir
 create or replace function transferir_estoque(p_sentido text, p_itens jsonb, p_motivo text)
 returns jsonb
@@ -237,8 +251,8 @@ security definer
 set search_path = public
 as $$
 begin
-  if not (current_user_role() = 'editor' and current_user_pode_acessar_sem_venda()) then
-    raise exception 'Sem permissão para transferir estoque (precisa editar e ter acesso ao Sem Venda).' using errcode = '42501';
+  if not (current_user_role() = 'editor' and current_user_pode_acessar_sem_venda() and current_user_pode_transferir_estoque()) then
+    raise exception 'Sem permissão para transferir estoque (peça ao administrador para liberar em Usuários e acessos).' using errcode = '42501';
   end if;
   return _transferir_estoque_core(p_sentido, p_itens, p_motivo, null);
 end;

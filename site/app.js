@@ -670,6 +670,8 @@ async function loadState() {
   currentUserPodeExportarBackup = !!(roleRes.data && roleRes.data.pode_exportar_backup);
   currentUserPodeAcessarSemVenda = !!(roleRes.data && roleRes.data.pode_acessar_sem_venda);
   crmDefinirPerfil(!crmRes.error ? crmRes.data : null);
+  // permissão de transferir estoque (sql/permissao_transferir_estoque.sql): vem do select("*") do CRM, que não quebra se a coluna ainda não existe
+  currentUserPodeTransferirEstoque = !!(!crmRes.error && crmRes.data && crmRes.data.pode_transferir_estoque);
   currentUserEditableTables = (roleRes.data && roleRes.data.editable_tables) || null;
   currentUserNome = (roleRes.data && roleRes.data.nome) || currentUser.email;
   currentUserTelefone = (roleRes.data && roleRes.data.telefone) || "";

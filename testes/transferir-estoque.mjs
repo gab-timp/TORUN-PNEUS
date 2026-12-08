@@ -15,8 +15,8 @@ insert into ctx values ('editor', true, true);
 create function current_user_role() returns text language sql as $$ select papel from ctx $$;
 create function current_user_is_admin() returns boolean language sql as $$ select admin from ctx $$;
 create function current_user_pode_acessar_sem_venda() returns boolean language sql as $$ select sv from ctx $$;
-create table user_roles (user_id uuid, email text, nome text);
-insert into user_roles values ('11111111-1111-1111-1111-111111111111', 'a@x.com', 'Angela');
+create table user_roles (user_id uuid, email text, nome text, is_admin boolean default true, pode_transferir_estoque boolean not null default false);
+insert into user_roles (user_id, email, nome) values ('11111111-1111-1111-1111-111111111111', 'a@x.com', 'Angela');
 create table produtos (codigo text primary key, medida text, marca text, modelo text, categoria text, carcaca text, situacao text, ic_iv text, pr text, cap_carga text);
 create table sv_produtos (codigo text primary key, medida text not null, marca text, modelo text, categoria text, carcaca text, situacao text not null default 'ATIVO', ic_iv text, pr text, cap_carga text, created_by uuid);
 create table movimentos (id text primary key, data date, tipo text, codigo text, quantidade numeric, numero text, pedido text, processo text, obs text, created_by uuid, created_at timestamptz default now());
@@ -107,9 +107,21 @@ const hist = await q(`select id from transferencias_estoque where sentido='varej
 e = await erro(() => q(`select desfazer_transferencia_estoque($1::uuid, 'x')`, [hist[0].id]));
 ok(e && e.includes("administrador"), "editor que não é administrador não desfaz");
 
+console.log("6b. Permissão 'Transferir estoque' (liberada pelo administrador)");
+await db.exec(`update ctx set papel='editor', admin=false; update user_roles set is_admin=false, pode_transferir_estoque=false`);
+e = await erro(() => transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]));
+ok(e && e.includes("liberar em Usuários e acessos"), "editor sem a chave é recusado: " + e);
+await db.exec(`update user_roles set pode_transferir_estoque=true`);
+await transferir("varejo_para_sv", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]);
+ok(true, "editor com a chave consegue transferir");
+await db.exec(`update user_roles set pode_transferir_estoque=false, is_admin=true`);
+await transferir("sv_para_varejo", [{ codigo: "100388", quantidade: 1, armazem: "ZF" }]);
+ok(true, "administrador transfere mesmo sem a chave");
+await db.exec(`update ctx set admin=false`);
+
 console.log("7. Desfazer (administrador)");
 await db.exec(`update ctx set admin=true`);
-const ultima = (await q(`select id, total_unidades from transferencias_estoque where sentido='sv_para_varejo' and itens @> '[{"codigo":"100388"}]' order by created_at desc limit 1`))[0];
+const ultima = (await q(`select id, total_unidades from transferencias_estoque where sentido='sv_para_varejo' and total_unidades=25 and itens @> '[{"codigo":"100388"}]' order by created_at desc limit 1`))[0];
 const antesV = await saldoV("100388");
 await q(`select desfazer_transferencia_estoque($1::uuid, 'lancei errado')`, [ultima.id]);
 ok(await saldoV("100388") === antesV - 25, "desfazer a volta de 25 un. tira 25 do Varejo de novo");

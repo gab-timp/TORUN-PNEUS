@@ -13,8 +13,11 @@ let treHistErro = "";
 let treHistCarregando = null;
 const treDetalhesAbertos = new Set();
 
+// liberada pelo administrador em Usuários e acessos > Avançado (user_roles.pode_transferir_estoque); administrador sempre pode
+let currentUserPodeTransferirEstoque = false;
+
 function trePode() {
-  return currentUserRole === "editor" && temAcessoSemVenda()
+  return (currentUserIsAdmin || currentUserPodeTransferirEstoque) && currentUserRole === "editor" && temAcessoSemVenda()
     && (!currentUserEditableTables || currentUserEditableTables.includes("movimentos"));
 }
 
