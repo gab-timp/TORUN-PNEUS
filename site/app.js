@@ -8265,23 +8265,40 @@ async function baixarTodosArquivosCliente() {
   const lista = clienteArquivosLista.slice();
   let ok = 0;
   const falhas = [];
-  for (const arq of lista) {
-    const { data, error } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).createSignedUrl(arq.path, 120, { download: arq.nome });
-    if (error) { falhas.push(arq.nome); continue; }
-    const a = document.createElement("a");
-    a.href = data.signedUrl;
-    a.download = arq.nome;
-    a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    ok++;
-    await new Promise(r => setTimeout(r, 600));
+  const txt = document.getElementById("clienteArquivosBaixarTxt");
+  const rotulo = txt.textContent;
+  for (let i = 0; i < lista.length; i++) {
+    const arq = lista[i];
+    txt.textContent = `Baixando ${i + 1} de ${lista.length}…`;
+    try {
+      // o arquivo vem para a memória primeiro: assim cada um é confirmado e o download sai de um link local,
+      // que o navegador trata melhor do que dezenas de links externos seguidos
+      const { data, error } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).createSignedUrl(arq.path, 120);
+      if (error) throw error;
+      const resp = await fetch(data.signedUrl);
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = arq.nome;
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      ok++;
+    } catch (e) {
+      console.warn("Falha ao baixar", arq.nome, e);
+      falhas.push(arq.nome);
+    }
+    await new Promise(r => setTimeout(r, 1000));
   }
+  txt.textContent = rotulo;
   btn.disabled = false;
   clienteArquivosBaixando = false;
-  if (falhas.length) toast(`${ok} baixado(s). Não foi possível baixar: ${falhas.join(", ")}.`);
-  else toast(ok === 1 ? "1 arquivo baixado." : `${ok} arquivos baixados.`);
+  if (falhas.length) toast(`${ok} de ${lista.length} baixado(s). Não foi possível baixar: ${falhas.join(", ")}.`);
+  else toast(`${ok} de ${lista.length} arquivo${ok === 1 ? "" : "s"} enviado${ok === 1 ? "" : "s"} para download. Se o Chrome baixou menos, clique no ícone de download na barra de endereço e escolha "Permitir downloads automáticos" para este site.`);
 }
 
 // abre o Gmail com a solicitação de análise de crédito pronta, na conta de quem está logado (mesma lógica do CRM)
