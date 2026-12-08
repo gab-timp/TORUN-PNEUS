@@ -7176,12 +7176,16 @@ function renderPreCadastrosClientes() {
       <td>${escapeHtml(p.enviado_por || "—")}</td>
       <td class="mono">${formatDateBR((p.created_at || "").slice(0, 10))}</td>
       <td>
+        <button class="btn small outline" data-arquivosprecad="${escapeAttr(p.id)}" title="Ver os documentos anexados pelo representante"><svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-clip"/></svg> Arquivos${(p.anexos || []).length ? ` <span class="cli-arq-count">${(p.anexos || []).length}</span>` : ""}</button>
         <button class="btn small primary write-ui" data-aprovarprecad="${escapeAttr(p.id)}">Aprovar</button>
         <button class="btn small danger write-ui" data-rejeitarprecad="${escapeAttr(p.id)}">Rejeitar</button>
       </td>
     </tr>
   `).join("");
 
+  document.querySelectorAll("[data-arquivosprecad]").forEach(btn => {
+    btn.addEventListener("click", () => abrirArquivosPreCadastro(btn.dataset.arquivosprecad));
+  });
   document.querySelectorAll("[data-aprovarprecad]").forEach(btn => {
     btn.addEventListener("click", () => aprovarPreCadastro(btn.dataset.aprovarprecad));
   });
@@ -7214,7 +7218,14 @@ async function aprovarPreCadastro(id) {
   const { data: inserido, error: errInsert } = await sb.from("clientes").insert(clienteToRow(novoCliente)).select();
   if (errInsert) { toast("Erro ao aprovar: " + errInsert.message); return; }
 
+  // os documentos que o representante anexou passam para o Arquivos do cliente novo
+  const { copiados, falhas } = await copiarAnexosPreCadastroParaCliente(p, novoCliente.nome);
+
   const { error: errDelete } = await sb.from("clientes_pendentes").delete().eq("id", id);
+  if (!errDelete && copiados.length) {
+    // só apaga do armazenamento do pré-cadastro o que já foi copiado (melhor esforço)
+    sb.storage.from(PRECAD_ANEXOS_BUCKET).remove(copiados).then(({ error }) => { if (error) console.warn("Anexos do pré-cadastro ficaram no armazenamento:", error.message); });
+  }
   guardarNoEstado("clientes", "nome", clienteFromRow(inserido[0]));
   if (errDelete) {
     // Não tira do estado local se a limpeza falhou -- senão esse card some da
@@ -7233,7 +7244,86 @@ async function aprovarPreCadastro(id) {
   renderPreCadastrosClientes();
   renderClientes();
   renderClienteSelect();
-  toast(`Cliente "${p.nome}" aprovado.`);
+  if (falhas.length) toast(`Cliente "${p.nome}" aprovado, mas ${falhas.length === 1 ? "este arquivo não foi copiado" : "estes arquivos não foram copiados"}: ${falhas.join(", ")}. Peça ao representante para enviar de novo e anexe no botão Arquivos do cliente.`);
+  else if (copiados.length) toast(`Cliente "${p.nome}" aprovado. ${copiados.length === 1 ? "1 arquivo copiado" : copiados.length + " arquivos copiados"} para o Arquivos do cliente.`);
+  else toast(`Cliente "${p.nome}" aprovado.`);
+}
+
+/* ---------------- arquivos do pré-cadastro (escritório) ---------------- */
+// O representante anexa documentos ao pré-cadastro (bucket privado clientes-pendentes-anexos, lista em
+// clientes_pendentes.anexos). O botão "Arquivos" da tabela de pré-cadastros só mostra e abre; ao aprovar, os
+// arquivos são copiados para o Arquivos do cliente (cliente_arquivos).
+const PRECAD_ANEXOS_BUCKET = "clientes-pendentes-anexos";
+let precadArquivosId = null;
+
+function abrirArquivosPreCadastro(id) {
+  const p = (state.clientesPendentes || []).find(x => x.id === id);
+  if (!p) return;
+  precadArquivosId = id;
+  const anexos = p.anexos || [];
+  document.getElementById("precadArquivosSub").textContent = p.nome + (p.enviado_por ? ` · enviado por ${p.enviado_por}` : "");
+  document.getElementById("precadArquivosLista").innerHTML = anexos.length
+    ? anexos.map(a => {
+        const d = a.criadoEm ? new Date(a.criadoEm) : null;
+        const quando = d && !isNaN(d) ? `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "";
+        return `
+    <div class="cli-arq-item">
+      ${iconeArquivoCliente(a.nome)}
+      <div class="cli-arq-corpo">
+        <button type="button" class="cli-arq-nome" data-abrirprecadarq="${escapeAttr(a.path)}" title="${escapeAttr(a.nome)}">${escapeHtml(a.nome)}</button>
+        <div class="cli-arq-meta">${tamanhoArquivoBR(a.tamanho || 0)}${quando ? ` · ${quando}` : ""}</div>
+      </div>
+    </div>`;
+      }).join("")
+    : `<div class="cli-arq-vazio">O representante não anexou nenhum arquivo neste pré-cadastro.</div>`;
+  const total = anexos.reduce((s, a) => s + (a.tamanho || 0), 0);
+  document.getElementById("precadArquivosResumo").textContent = `${anexos.length} arquivo${anexos.length === 1 ? "" : "s"} · ${tamanhoArquivoBR(total)}`;
+  document.querySelectorAll("#precadArquivosLista [data-abrirprecadarq]").forEach(el => el.addEventListener("click", () => abrirAnexoPreCadastro(el.dataset.abrirprecadarq)));
+  document.getElementById("precadArquivosOverlay").classList.add("show");
+}
+
+function fecharArquivosPreCadastro() {
+  document.getElementById("precadArquivosOverlay").classList.remove("show");
+  precadArquivosId = null;
+}
+
+async function abrirAnexoPreCadastro(path) {
+  const { data, error } = await sb.storage.from(PRECAD_ANEXOS_BUCKET).createSignedUrl(path, 60);
+  if (error) { toast("Erro ao abrir o arquivo: " + error.message); return; }
+  window.open(data.signedUrl, "_blank");
+}
+
+// Copia cada anexo do pré-cadastro para o bucket clientes-arquivos + linha em cliente_arquivos.
+// Devolve os paths de origem já copiados (para limpar depois) e os nomes que falharam.
+async function copiarAnexosPreCadastroParaCliente(p, nomeCliente) {
+  const copiados = [];
+  const falhas = [];
+  for (const a of (Array.isArray(p.anexos) ? p.anexos : [])) {
+    if (!a || !a.path) continue;
+    const nomeArq = a.nome || "arquivo";
+    try {
+      const { data: blob, error: erroBaixar } = await sb.storage.from(PRECAD_ANEXOS_BUCKET).download(a.path);
+      if (erroBaixar || !blob) throw new Error(erroBaixar ? erroBaixar.message : "arquivo não encontrado");
+      const pasta = sanitizarNomeArquivo(nomeCliente).slice(0, 60) || "cliente";
+      const destino = `${pasta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizarNomeArquivo(nomeArq)}`;
+      const { error: erroUpload } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).upload(destino, blob, { contentType: blob.type || undefined });
+      if (erroUpload) throw new Error(erroUpload.message);
+      const { error: erroLinha } = await sb.from("cliente_arquivos").insert({
+        cliente: nomeCliente, nome: nomeArq, path: destino, tamanho: a.tamanho || blob.size, tipo: blob.type || null,
+        criado_por: a.criadoPor || p.enviado_por || (currentUser ? currentUser.email : null)
+      });
+      if (erroLinha) {
+        await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).remove([destino]); // não deixa arquivo solto
+        throw new Error(erroLinha.message);
+      }
+      copiados.push(a.path);
+    } catch (e) {
+      console.warn("Não copiou o anexo do pré-cadastro:", nomeArq, e.message);
+      falhas.push(nomeArq);
+    }
+  }
+  if (copiados.length) await registrarLog("clientes", nomeCliente, "edicao", "Ação automática", `${copiados.length} arquivo(s) do pré-cadastro copiado(s) para o cliente ${nomeCliente}`);
+  return { copiados, falhas };
 }
 
 async function rejeitarPreCadastro(id) {
@@ -12417,6 +12507,11 @@ async function init() {
   initTipoPessoa("cli");
   initTipoPessoa("clienteEdit");
   document.getElementById("btnArquivosCliente").addEventListener("click", abrirArquivosCliente);
+  document.getElementById("precadArquivosClose").addEventListener("click", fecharArquivosPreCadastro);
+  document.getElementById("precadArquivosFechar").addEventListener("click", fecharArquivosPreCadastro);
+  document.getElementById("precadArquivosOverlay").addEventListener("click", (e) => {
+    if (e.target.id === "precadArquivosOverlay") fecharArquivosPreCadastro();
+  });
   document.getElementById("clienteArquivosClose").addEventListener("click", fecharArquivosCliente);
   document.getElementById("clienteArquivosFechar").addEventListener("click", fecharArquivosCliente);
   document.getElementById("clienteArquivosOverlay").addEventListener("click", (e) => {
