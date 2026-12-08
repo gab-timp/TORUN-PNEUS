@@ -8116,6 +8116,7 @@ function openClienteModal(nome) {
     ["Documento", c.documento], ["Tipo de pessoa", TIPO_PESSOA_LABEL[c.tipoPessoa]], ["Razão social", c.razaoSocial], ["Telefone", c.telefone], ["E-mail", c.email],
     ["Endereço", c.endereco], ["Cidade/UF", [c.cidade, c.estado].filter(Boolean).join(" / ")],
     ["Contato responsável", c.contato], ["Tipo de cliente", TIPO_CLIENTE_LABEL[c.tipoCliente] || c.tipoCliente],
+    ["Forma de pagamento", c.formaPagamento],
     ["Limite de crédito", c.limiteCredito != null ? formatMoney(c.limiteCredito) : null],
     ["Validade da análise de crédito", c.validadeAnaliseCredito ? formatDateBR(c.validadeAnaliseCredito) : null]
   ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("");
