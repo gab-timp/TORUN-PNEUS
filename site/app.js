@@ -335,8 +335,16 @@ function clienteToRow(c) {
     validade_analise_credito: c.validadeAnaliseCredito || null,
     tipo_pessoa: c.tipoPessoa || null,
     // só quando preenchida: não exige a coluna nova (sql/cliente_inscricao_estadual.sql) para salvar cliente sem inscrição
-    ...(c.inscricaoEstadual ? { inscricao_estadual: c.inscricaoEstadual } : {})
+    ...(c.inscricaoEstadual ? { inscricao_estadual: c.inscricaoEstadual } : {}),
+    // idem: só quando preenchida (sql/cliente_forma_pagamento.sql)
+    ...(c.formaPagamento ? { forma_pagamento: c.formaPagamento } : {})
   };
+}
+// Cliente que paga em PIX ou DINHEIRO não passa pela análise de crédito: some da tela Limite de Crédito,
+// dos KPIs e do relatório de vencimento do crédito.
+const FORMAS_SEM_ANALISE_CREDITO = ["PIX", "DINHEIRO"];
+function clienteDispensadoAnaliseCredito(c) {
+  return !!c && FORMAS_SEM_ANALISE_CREDITO.includes(c.formaPagamento);
 }
 function clienteFromRow(r) {
   return {
@@ -347,7 +355,8 @@ function clienteFromRow(r) {
     limiteCredito: r.limite_credito != null ? Number(r.limite_credito) : null,
     validadeAnaliseCredito: r.validade_analise_credito || "",
     tipoPessoa: r.tipo_pessoa || "",
-    inscricaoEstadual: r.inscricao_estadual || ""
+    inscricaoEstadual: r.inscricao_estadual || "",
+    formaPagamento: r.forma_pagamento || ""
   };
 }
 
@@ -7174,6 +7183,7 @@ function renderPreCadastrosClientes() {
       <td class="mono">${escapeHtml(p.documento || "—")}</td>
       <td>${escapeHtml([p.cidade, p.estado].filter(Boolean).join(" / ") || "—")}</td>
       <td>${escapeHtml(TIPO_CLIENTE_LABEL[p.tipo_cliente] || "—")}</td>
+      <td>${escapeHtml(p.forma_pagamento || "—")}</td>
       <td>${escapeHtml(p.enviado_por || "—")}</td>
       <td class="mono">${formatDateBR((p.created_at || "").slice(0, 10))}</td>
       <td>
@@ -7214,6 +7224,7 @@ async function aprovarPreCadastro(id) {
     documento: p.documento || "", razaoSocial: p.razao_social || "", inscricaoEstadual: p.inscricao_estadual || "",
     telefone: p.telefone || "", email: p.email || "", endereco: p.endereco || "", contato: p.contato || "",
     tipoCliente: p.tipo_cliente || null,
+    formaPagamento: p.forma_pagamento || "",
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento
   };
   const { data: inserido, error: errInsert } = await sb.from("clientes").insert(clienteToRow(novoCliente)).select();
@@ -8385,6 +8396,7 @@ function abrirEdicaoCliente() {
   document.getElementById("clienteEditEndereco").value = c.endereco || "";
   document.getElementById("clienteEditCep").value = c.cep || "";
   document.getElementById("clienteEditTipoCliente").value = c.tipoCliente || "";
+  document.getElementById("clienteEditFormaPagamento").value = c.formaPagamento || "";
   document.getElementById("clienteModalInfo").style.display = "none";
   document.getElementById("formEditarCliente").style.display = "block";
 }
@@ -8425,6 +8437,9 @@ async function salvarEdicaoCliente() {
     tipo_cliente: document.getElementById("clienteEditTipoCliente").value || null,
     tipo_pessoa: tipoPessoaMarcado("clienteEditTipoPessoa") || null
   };
+  // só envia quando mudou: assim editar outros dados não depende da coluna nova do banco
+  const formaPagEditada = document.getElementById("clienteEditFormaPagamento").value;
+  if (formaPagEditada !== (c.formaPagamento || "")) dados.forma_pagamento = formaPagEditada || null;
 
   const { error } = await sb.from("clientes").update(dados).eq("nome", nomeOriginal);
   if (error) { toast("Erro ao salvar cliente: " + error.message); return; }
@@ -8455,6 +8470,7 @@ async function salvarEdicaoCliente() {
   c.cep = dados.cep;
   c.tipoCliente = dados.tipo_cliente || "";
   c.tipoPessoa = dados.tipo_pessoa || "";
+  c.formaPagamento = formaPagEditada;
 
   await registrarLog("clientes", novoNome, "edicao", "Ação automática",
     `Cadastro do cliente atualizado${renomeou ? ` (renomeado de "${nomeOriginal}")` : ""}`);
@@ -8540,7 +8556,8 @@ function renderLimiteCredito() {
   const search = (document.getElementById("limCredSearch").value || "").trim().toLowerCase();
   const filtroStatus = document.getElementById("limCredFiltroStatus").value;
 
-  let rows = state.clientes.map(c => {
+  const clientesAnalise = state.clientes.filter(c => !clienteDispensadoAnaliseCredito(c));
+  let rows = clientesAnalise.map(c => {
     const stats = getClienteStats(c.nome);
     const limite = c.limiteCredito != null ? c.limiteCredito : null;
     return {
@@ -8556,7 +8573,7 @@ function renderLimiteCredito() {
   if (filtroStatus) rows = rows.filter(r => r.status === filtroStatus);
   rows.sort((a, b) => a.nome.localeCompare(b.nome));
 
-  document.getElementById("limCredCount").textContent = `${rows.length} de ${state.clientes.length} clientes`;
+  document.getElementById("limCredCount").textContent = `${rows.length} de ${clientesAnalise.length} clientes`;
   document.getElementById("limCredEmpty").style.display = rows.length ? "none" : "block";
 
   document.getElementById("limCredTbody").innerHTML = rows.map(r => `
@@ -8572,10 +8589,10 @@ function renderLimiteCredito() {
   `).join("");
 
   document.getElementById("limCredKpis").innerHTML = [
-    { lbl: "Total de limite concedido", val: formatMoney(state.clientes.reduce((a, c) => a + (c.limiteCredito || 0), 0)), accent: true },
-    { lbl: "Total em aberto", val: formatMoney(state.clientes.reduce((a, c) => a + getClienteStats(c.nome).saldoEmAberto, 0)) },
-    { lbl: "Análise vencida", val: fmt(state.clientes.filter(c => statusCreditoCliente(c.limiteCredito, c.validadeAnaliseCredito) === "vencida").length) + " clientes" },
-    { lbl: "Sem limite definido", val: fmt(state.clientes.filter(c => c.limiteCredito == null).length) + " clientes" }
+    { lbl: "Total de limite concedido", val: formatMoney(clientesAnalise.reduce((a, c) => a + (c.limiteCredito || 0), 0)), accent: true },
+    { lbl: "Total em aberto", val: formatMoney(clientesAnalise.reduce((a, c) => a + getClienteStats(c.nome).saldoEmAberto, 0)) },
+    { lbl: "Análise vencida", val: fmt(clientesAnalise.filter(c => statusCreditoCliente(c.limiteCredito, c.validadeAnaliseCredito) === "vencida").length) + " clientes" },
+    { lbl: "Sem limite definido", val: fmt(clientesAnalise.filter(c => c.limiteCredito == null).length) + " clientes" }
   ].map(k => `<div class="kpi ${k.accent ? "accent" : ""}"><div class="lbl">${k.lbl}</div><div class="val" style="font-size:19px;">${k.val}</div></div>`).join("");
 }
 
@@ -11108,7 +11125,7 @@ const REPORT_DEFS = {
     // filtro3 = só quem tem saldo em aberto (caixa de seleção, vem como true/false)
     build(de, ate, filtro, codigos, agrupar, filtro2, filtro3) {
       const sit = CREDITO_SITUACAO_REL[filtro] || CREDITO_SITUACAO_REL[""];
-      let lista = state.clientes.map(c => {
+      let lista = state.clientes.filter(c => !clienteDispensadoAnaliseCredito(c)).map(c => {
         const limite = c.limiteCredito != null ? c.limiteCredito : null;
         const validade = c.validadeAnaliseCredito || null;
         return { c, limite, validade, saldo: getClienteStats(c.nome).saldoEmAberto, status: statusCreditoCliente(limite, validade) };

@@ -2975,7 +2975,7 @@
         <div class="note" style="margin-bottom:10px;">Cadastros enviados por representantes, aguardando aprovação.</div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Nome</th><th>CNPJ/CPF</th><th>Cidade/UF</th><th>Tipo</th><th>Enviado por</th><th>Data</th><th></th></tr></thead>
+            <thead><tr><th>Nome</th><th>CNPJ/CPF</th><th>Cidade/UF</th><th>Tipo</th><th>Pagamento</th><th>Enviado por</th><th>Data</th><th></th></tr></thead>
             <tbody id="preCadTbody"></tbody>
           </table>
         </div>
@@ -3070,6 +3070,16 @@
               <div class="field">
                 <label>Tipo de cliente</label>
                 <select id="clienteEditTipoCliente" required></select>
+              </div>
+              <div class="field">
+                <label>Forma de pagamento</label>
+                <select id="clienteEditFormaPagamento">
+                  <option value="">Não informada</option>
+                  <option value="PIX">PIX</option>
+                  <option value="CARTÃO">CARTÃO</option>
+                  <option value="BOLETO">BOLETO</option>
+                  <option value="DINHEIRO">DINHEIRO</option>
+                </select>
               </div>
             </div>
             <div class="note" style="margin:-4px 0 10px;">Limite de crédito e validade da análise agora ficam na tela "Limite de Crédito" (menu Financeiro).</div>

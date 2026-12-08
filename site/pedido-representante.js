@@ -3825,6 +3825,7 @@ function initPreCadastroForm() {
     e.preventDefault();
     const nome = document.getElementById("preCadNome").value.trim();
     if (!nome) { toast("Informe o nome do cliente."); return; }
+    if (!document.getElementById("preCadFormaPagamento").value) { toast("Escolha a forma de pagamento do cliente."); return; }
     if (!preCadArquivosPendentes.length) { mostrarErroDocsPreCad(true); toast("Anexe pelo menos 1 documento do cliente."); return; }
     const btnEnviar = e.target.querySelector('button[type="submit"]');
     btnEnviar.disabled = true;
@@ -3842,6 +3843,7 @@ function initPreCadastroForm() {
       cidade: document.getElementById("preCadCidade").value.trim() || null,
       endereco: document.getElementById("preCadEndereco").value.trim() || null,
       tipo_cliente: document.getElementById("preCadTipoCliente").value || null,
+      forma_pagamento: document.getElementById("preCadFormaPagamento").value,
       status: "pendente",
       created_by: currentUser.id,
       enviado_por: currentUserNome
