@@ -7099,6 +7099,12 @@ function clientesDuplicadosPorDocumento() {
   return Object.values(porDoc).filter(g => g.length > 1);
 }
 
+// Busca por CNPJ/CPF digitado com ou sem pontuação ("12345678" acha "12.345.678/0001-90"). Exige 3+ dígitos pra não casar à toa.
+function documentoBateBusca(documento, busca) {
+  const b = String(busca || "").replace(/\D/g, "");
+  return b.length >= 3 && String(documento || "").replace(/\D/g, "").includes(b);
+}
+
 function renderClientes() {
   const search = (document.getElementById("cliSearch").value || "").trim().toLowerCase();
 
@@ -7123,7 +7129,7 @@ function renderClientes() {
 
   let rows = state.clientes.slice();
   if (document.getElementById("cliFiltroNovos").value === "novos") rows = rows.filter(c => clienteEhNovo(c.createdAt));
-  if (search) rows = rows.filter(c => [c.nome, c.estado, c.cidade].join(" ").toLowerCase().includes(search));
+  if (search) rows = rows.filter(c => [c.nome, c.estado, c.cidade, c.documento].join(" ").toLowerCase().includes(search) || documentoBateBusca(c.documento, search));
   if (tagFiltro) rows = rows.filter(c => (c.tags || []).includes(tagFiltro));
   rows.sort((a, b) => a.nome.localeCompare(b.nome));
 
@@ -7530,7 +7536,7 @@ function buscaGeralResultados(query) {
     .filter(p => p.codigo.toLowerCase().includes(q) || p.medida.toLowerCase().includes(q))
     .slice(0, 4);
   const clientes = state.clientes
-    .filter(c => c.nome.toLowerCase().includes(q) || (c.documento || "").toLowerCase().includes(q))
+    .filter(c => c.nome.toLowerCase().includes(q) || (c.documento || "").toLowerCase().includes(q) || documentoBateBusca(c.documento, q))
     .slice(0, 4);
   const entregas = state.entregas
     .filter(e => etapaVisivel(e.etapa)) // etapas restritas: pedido de outra etapa nem aparece na busca

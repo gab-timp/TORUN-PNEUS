@@ -3763,7 +3763,9 @@ function renderRepClientesLista() {
   if (search) {
     nomes = nomes.filter(nome => {
       const d = clientesDetalhadosRep.find(c => c.nome === nome) || {};
-      return [nome, d.cidade, d.estado].join(" ").toLowerCase().includes(search);
+      const digitos = search.replace(/\D/g, ""); // CNPJ/CPF com ou sem pontuação, 3+ dígitos
+      return [nome, d.cidade, d.estado, d.documento].join(" ").toLowerCase().includes(search)
+        || (digitos.length >= 3 && String(d.documento || "").replace(/\D/g, "").includes(digitos));
     });
   }
   nomes.sort((a, b) => a.localeCompare(b));

@@ -564,7 +564,8 @@ function crmItensFiltrados() {
   if (busca) {
     itens = itens.filter(x => {
       const ct = crmContatoRapido(x.c);
-      return [x.c.cliente, crmCidadeUF(x.c.cliente), ct.nome, x.c.executivoNome].join(" ").toLowerCase().includes(busca);
+      const doc = crmInfoCliente(x.c.cliente).documento || "";
+      return [x.c.cliente, crmCidadeUF(x.c.cliente), ct.nome, x.c.executivoNome, doc].join(" ").toLowerCase().includes(busca) || documentoBateBusca(doc, busca);
     });
   }
   if (situacao === "novos") itens = itens.filter(x => clienteEhNovo(x.c.createdAt));

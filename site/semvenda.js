@@ -3818,7 +3818,7 @@ function svRenderClientes() {
   let rows = svClientes.slice();
   if (svCliSoNovos) rows = rows.filter(c => clienteEhNovo(c.createdAt));
   if (svCliUnidadeAtual) rows = rows.filter(c => c.unidadeNegocio === svCliUnidadeAtual);
-  if (busca) rows = rows.filter(c => [c.nome, c.documento, c.cidade, c.estado, c.contato].join(" ").toLowerCase().includes(busca));
+  if (busca) rows = rows.filter(c => [c.nome, c.documento, c.cidade, c.estado, c.contato].join(" ").toLowerCase().includes(busca) || documentoBateBusca(c.documento, busca));
   document.getElementById("svCliCount").textContent = `${rows.length} de ${svClientes.length} cliente(s)`;
 
   if (svCliSelecionadoId && !svClientes.some(c => c.id === svCliSelecionadoId)) svCliSelecionadoId = null;
