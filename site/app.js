@@ -7956,6 +7956,23 @@ function botaoPagamentoVendaHtml(v) {
   return v.statusPagamento === "pago" ? "" : `<button class="btn small outline" data-marcarpago="${v.id}">Marcar como pago</button>`;
 }
 
+// Pedidos de BOLETO já lançados (etapa Pedido em diante) que ainda não viraram venda: consomem o limite
+// de crédito do cliente desde que são colocados. Mesma regra de sql/credito_boleto_pedido_representante.sql
+// (pedidos_boleto_nao_faturados) -- um pedido deixa de contar quando existe venda do mesmo cliente com o
+// mesmo nº de NF ou de pedido (só dígitos, sem zeros à esquerda), ou quando está finalizado.
+function pedidosBoletoNaoFaturadosDoCliente(vendasDoCliente, entregasDoCliente) {
+  const nfs = new Set(vendasDoCliente.map(v => soDigitosSemZeros(v.numeroNFVenda)).filter(Boolean));
+  const peds = new Set(vendasDoCliente.map(v => soDigitosSemZeros(v.numeroPedido)).filter(Boolean));
+  return entregasDoCliente
+    .filter(e => !e.cancelado
+      && !["PRE_VENDA", "DECLINADA", "FINALIZADOS", "FINANCEIRO"].includes(e.etapa)
+      && /^BOLETO/i.test(String(e.formaPagamento || "").trim())
+      && !nfs.has(soDigitosSemZeros(e.numeroNF))
+      && !peds.has(soDigitosSemZeros(e.numeroPedido)))
+    .reduce((a, e) => a + (e.itens || []).reduce((s, it) =>
+      s + (Number(it.valorTotal) || (Number(it.quantidade) * Number(it.valorUnitario)) || 0), 0), 0);
+}
+
 function getClienteStats(nome) {
   const vendas = state.vendas.filter(v => v.cliente === nome).sort((a, b) => (b.data || "").localeCompare(a.data || ""));
   const totalFaturado = vendas.reduce((a, v) => a + v.valorVenda, 0);
@@ -7965,7 +7982,8 @@ function getClienteStats(nome) {
   const saldoEmAberto = vendas.reduce((a, v) => a + saldoEmAbertoDaVenda(v), 0);
   const { media: mediaParcelas, qtd: qtdParcelasInformadas } = mediaParcelasDe(vendas);
   const entregas = state.entregas.filter(e => e.cliente === nome).sort((a, b) => (b.data || "").localeCompare(a.data || ""));
-  return { vendas, totalFaturado, totalPneus, ticketMedio, ultimaCompra, saldoEmAberto, mediaParcelas, qtdParcelasInformadas, entregas };
+  const pedidosNaoFaturados = pedidosBoletoNaoFaturadosDoCliente(vendas, entregas);
+  return { vendas, totalFaturado, totalPneus, ticketMedio, ultimaCompra, saldoEmAberto, pedidosNaoFaturados, mediaParcelas, qtdParcelasInformadas, entregas };
 }
 
 let currentClienteModalNome = null;
@@ -8122,7 +8140,7 @@ function openClienteModal(nome) {
     ["Validade da análise de crédito", c.validadeAnaliseCredito ? formatDateBR(c.validadeAnaliseCredito) : null]
   ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("");
 
-  const disponivel = c.limiteCredito != null ? c.limiteCredito - stats.saldoEmAberto : null;
+  const disponivel = c.limiteCredito != null ? c.limiteCredito - stats.saldoEmAberto - stats.pedidosNaoFaturados : null;
   const mediaParcelasVal = stats.mediaParcelas != null
     ? `${stats.mediaParcelas.toFixed(1).replace(".", ",")}x`
     : "—";
@@ -8131,7 +8149,7 @@ function openClienteModal(nome) {
     { lbl: "Ticket médio", val: formatMoney(stats.ticketMedio) },
     { lbl: "Pneus comprados", val: fmt(stats.totalPneus) + " un." },
     { lbl: "Última compra", val: stats.ultimaCompra ? formatDateBR(stats.ultimaCompra) : "—" },
-    { lbl: "Disponível (limite - em aberto)", val: disponivel != null ? formatMoney(disponivel) : "—", accent: disponivel != null && disponivel < 0 },
+    { lbl: "Disponível (limite - em aberto - pedidos de boleto sem venda)", val: disponivel != null ? formatMoney(disponivel) : "—", accent: disponivel != null && disponivel < 0 },
     // só entre as vendas com parcelas informadas -- PIX e campo em branco ficam de
     // fora (não dá pra saber se foi à vista ou esqueceram de preencher)
     { lbl: "Média de parcelas", val: mediaParcelasVal,
@@ -8691,7 +8709,7 @@ function renderLimiteCredito() {
     return {
       nome: c.nome, cidade: c.cidade, estado: c.estado, limite,
       saldoEmAberto: stats.saldoEmAberto,
-      disponivel: limite != null ? limite - stats.saldoEmAberto : null,
+      disponivel: limite != null ? limite - stats.saldoEmAberto - stats.pedidosNaoFaturados : null,
       validade: c.validadeAnaliseCredito || null,
       status: statusCreditoCliente(limite, c.validadeAnaliseCredito || null)
     };
@@ -11357,7 +11375,8 @@ const REPORT_DEFS = {
       let lista = state.clientes.filter(c => !clienteDispensadoAnaliseCredito(c)).map(c => {
         const limite = c.limiteCredito != null ? c.limiteCredito : null;
         const validade = c.validadeAnaliseCredito || null;
-        return { c, limite, validade, saldo: getClienteStats(c.nome).saldoEmAberto, status: statusCreditoCliente(limite, validade) };
+        const stats = getClienteStats(c.nome);
+        return { c, limite, validade, saldo: stats.saldoEmAberto, ped: stats.pedidosNaoFaturados, status: statusCreditoCliente(limite, validade) };
       }).filter(r => sit.status.includes(r.status));
       if (filtro2) lista = lista.filter(r => r.c.estado === filtro2);
       if (filtro3) lista = lista.filter(r => r.saldo > 0);
@@ -11379,7 +11398,7 @@ const REPORT_DEFS = {
         local: [r.c.cidade, r.c.estado].filter(Boolean).join("/") || "—",
         limite: r.limite,
         aberto: r.saldo,
-        disponivel: r.limite != null ? r.limite - r.saldo : null,
+        disponivel: r.limite != null ? r.limite - r.saldo - r.ped : null,
         validade: r.validade ? formatDateBR(r.validade) : "—",
         situacao: textoSituacaoCredito(r.status, r.validade)
       }));

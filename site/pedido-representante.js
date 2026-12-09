@@ -2385,32 +2385,45 @@ let creditoBoletoSeq = 0;
 
 function ehBoletoRep(forma) { return /^BOLETO/i.test(String(forma || "").trim()); }
 
-async function buscarCreditoBoletoRep(nome, excluirEntregaId) {
-  const { data, error } = await sb.rpc("credito_boleto_cliente", { p_cliente: nome, p_excluir_entrega: excluirEntregaId || null });
+// Dos clientes de outros representantes o banco devolve só o veredito (sem_limite / vencida / acima do
+// valor informado), sem os números: limite, em_aberto, pedidos_nao_faturados, disponivel e validade vêm null.
+async function buscarCreditoBoletoRep(nome, excluirEntregaId, valor) {
+  const { data, error } = await sb.rpc("credito_boleto_cliente", { p_cliente: nome, p_excluir_entrega: excluirEntregaId || null, p_valor: Number(valor) || 0 });
   if (error) return { erro: error.message || "erro" };
   const d = Array.isArray(data) ? data[0] : data;
   // cliente sem linha em "clientes" = sem limite cadastrado
-  if (!d) return { dados: { limite: null, validade: null, em_aberto: 0, pedidos_nao_faturados: 0, disponivel: 0, sem_limite: true, vencida: false } };
+  if (!d) return { dados: { limite: null, validade: null, em_aberto: 0, pedidos_nao_faturados: 0, disponivel: 0, sem_limite: true, vencida: false, acima: false, meu_cliente: true, valor: Number(valor) || 0 } };
+  const num = x => x != null ? Number(x) : null;
   return { dados: {
-    limite: d.limite != null ? Number(d.limite) : null,
+    limite: num(d.limite),
     validade: d.validade || null,
-    em_aberto: Number(d.em_aberto || 0),
-    pedidos_nao_faturados: Number(d.pedidos_nao_faturados || 0),
-    disponivel: Number(d.disponivel || 0),
+    em_aberto: num(d.em_aberto),
+    pedidos_nao_faturados: num(d.pedidos_nao_faturados),
+    disponivel: num(d.disponivel),
     sem_limite: !!d.sem_limite,
-    vencida: !!d.vencida
+    vencida: !!d.vencida,
+    acima: !!d.acima,
+    meu_cliente: d.meu_cliente !== false,
+    valor: Number(valor) || 0
   } };
 }
 
 // devolve null quando o boleto passa; senão { motivo, selo, titulo, texto }
 function avaliarCreditoBoletoRep(d, total) {
   if (!d) return null;
+  if (!d.meu_cliente && !d.sem_limite && !d.vencida) {
+    // sem os números do cliente de outro representante: o "acima" vem pronto do banco, calculado com o valor enviado
+    return d.acima
+      ? { motivo: "acima", selo: "Acima do disponível", titulo: "O pedido passa do limite disponível deste cliente.",
+          texto: "Boleto não pode ser usado. Reduza os itens, escolha outra condição de pagamento ou peça aumento de limite ao financeiro." }
+      : null;
+  }
   if (d.sem_limite) {
     return { motivo: "sem_limite", selo: "Sem limite", titulo: "Este cliente não tem limite de crédito liberado.",
       texto: "Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro." };
   }
   if (d.vencida) {
-    return { motivo: "vencida", selo: "Análise vencida", titulo: `A análise de crédito venceu em ${formatDateBR(d.validade)}.`,
+    return { motivo: "vencida", selo: "Análise vencida", titulo: d.validade ? `A análise de crédito venceu em ${formatDateBR(d.validade)}.` : "A análise de crédito deste cliente está vencida.",
       texto: "Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou peça a renovação." };
   }
   if (total > d.disponivel + 0.004) {
@@ -2426,11 +2439,26 @@ async function carregarCreditoBoletoRep() {
   const seq = ++creditoBoletoSeq;
   creditoBoletoCarregando = true;
   atualizarPainelCreditoRep();
-  const r = await buscarCreditoBoletoRep(nome);
+  const r = await buscarCreditoBoletoRep(nome, null, totalFormularioRep);
   if (seq !== creditoBoletoSeq) return;
   creditoBoletoCarregando = false;
   creditoBoletoRep = { cliente: nome, ...r };
   atualizarPainelCreditoRep();
+}
+
+let reconsultaCreditoTimer = null;
+function agendarReconsultaCreditoRep() {
+  clearTimeout(reconsultaCreditoTimer);
+  reconsultaCreditoTimer = setTimeout(async () => {
+    if (!clienteAtual || creditoBoletoCarregando) return;
+    const nome = clienteAtual.nome, seq = ++creditoBoletoSeq;
+    creditoBoletoCarregando = true;
+    const r = await buscarCreditoBoletoRep(nome, null, totalFormularioRep);
+    creditoBoletoCarregando = false;
+    if (seq !== creditoBoletoSeq || !clienteAtual || clienteAtual.nome !== nome) return;
+    creditoBoletoRep = { cliente: nome, ...r };
+    atualizarPainelCreditoRep();
+  }, 500);
 }
 
 function atualizarPainelCreditoRep() {
@@ -2470,16 +2498,23 @@ function atualizarPainelCreditoRep() {
   }
 
   const d = creditoBoletoRep.dados;
+  // cliente de outro representante: o banco não manda os valores, então o "acima" vale pro total enviado;
+  // se o total mudou desde a consulta, consulta de novo (sem piscar a tela)
+  if (!d.meu_cliente && Math.abs((d.valor || 0) - totalFormularioRep) > 0.004) agendarReconsultaCreditoRep();
   const av = avaliarCreditoBoletoRep(d, totalFormularioRep);
-  const comprometido = d.em_aberto + d.pedidos_nao_faturados;
-  nums.innerHTML = [
-    ["Limite liberado", d.sem_limite ? "Não liberado" : formatMoney(d.limite)],
-    ["Já comprometido", d.sem_limite ? "—" : formatMoney(comprometido)],
-    ["Disponível", d.sem_limite ? "—" : formatMoney(d.disponivel)],
-    ["Análise vale até", d.validade ? escapeHtml(formatDateBR(d.validade)) + (d.vencida ? " (vencida)" : "") : "—"]
-  ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+  const comprometido = (d.em_aberto || 0) + (d.pedidos_nao_faturados || 0);
+  if (d.meu_cliente) {
+    nums.innerHTML = [
+      ["Limite liberado", d.sem_limite ? "Não liberado" : formatMoney(d.limite)],
+      ["Já comprometido", d.sem_limite ? "—" : formatMoney(comprometido)],
+      ["Disponível", d.sem_limite ? "—" : formatMoney(d.disponivel)],
+      ["Análise vale até", d.validade ? escapeHtml(formatDateBR(d.validade)) + (d.vencida ? " (vencida)" : "") : "—"]
+    ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+  } else {
+    nums.innerHTML = `<div class="note" style="grid-column:1/-1;">Os valores de crédito deste cliente só aparecem para o representante dele. A conferência do boleto funciona do mesmo jeito.</div>`;
+  }
 
-  if (!d.sem_limite && d.limite > 0) {
+  if (d.meu_cliente && !d.sem_limite && d.limite > 0) {
     const pUsado = Math.min(100, Math.max(0, comprometido) / d.limite * 100);
     const resto = 100 - pUsado;
     const pPedido = Math.min(resto, totalFormularioRep / d.limite * 100);
@@ -2497,7 +2532,9 @@ function atualizarPainelCreditoRep() {
   } else {
     box.className = "rep-credito ok";
     selo.className = "status-pill pill-normal"; selo.textContent = "Dentro do limite";
-    msg.innerHTML = ehPedido
+    msg.innerHTML = ehPedido && !d.meu_cliente
+      ? "O boleto está dentro do limite deste cliente."
+      : ehPedido
       ? `Ao lançar, ${formatMoney(totalFormularioRep)} ficam comprometidos no limite do cliente. Sobram ${formatMoney(d.disponivel - totalFormularioRep)}.`
       : "Proposta não consome limite. O boleto é conferido de novo quando você confirma a venda.";
   }
@@ -2887,10 +2924,10 @@ async function salvarPedidoRep() {
   // Trava de crédito: boleto só passa com limite liberado, análise em dia e valor dentro do disponível.
   // Confere de novo agora (número fresco do banco), não confia no painel; o banco também barra ao gravar.
   if (ehPedidoDireto && ehBoletoRep(document.getElementById("repFormaPagamento").value)) {
-    const r = await buscarCreditoBoletoRep(clienteAtual.nome);
+    const totalPedido = itens.reduce((a, it) => a + it.valorTotal, 0);
+    const r = await buscarCreditoBoletoRep(clienteAtual.nome, null, totalPedido);
     creditoBoletoRep = { cliente: clienteAtual.nome, ...r };
     atualizarPainelCreditoRep();
-    const totalPedido = itens.reduce((a, it) => a + it.valorTotal, 0);
     const av = r.erro ? null : avaliarCreditoBoletoRep(r.dados, totalPedido);
     if (r.erro || av) {
       document.getElementById("repCredito").scrollIntoView({ block: "center", behavior: "smooth" });
@@ -4393,9 +4430,10 @@ async function confirmarVendaRep(id) {
   }
   // proposta com boleto: o crédito do cliente é conferido agora, que é quando ela passa a consumir limite
   if (ehBoletoRep(pedido.forma_pagamento)) {
-    const r = await buscarCreditoBoletoRep(pedido.cliente, pedido.id);
+    const totalProposta = totalItensRep(pedido);
+    const r = await buscarCreditoBoletoRep(pedido.cliente, pedido.id, totalProposta);
     if (r.erro) { toast("Não consegui conferir o crédito do cliente para o boleto. Tente de novo.", 7000); return; }
-    const av = avaliarCreditoBoletoRep(r.dados, totalItensRep(pedido));
+    const av = avaliarCreditoBoletoRep(r.dados, totalProposta);
     if (av) { toast(`Não foi possível confirmar. ${av.titulo} ${av.texto}`, 9000); return; }
   }
   const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai para a etapa "Pedido", o estoque é baixado agora e o escritório dá sequência ao processo.');

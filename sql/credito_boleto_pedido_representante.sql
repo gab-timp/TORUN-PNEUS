@@ -21,7 +21,11 @@
 -- A trava no banco vale só para o login de representante (igual à trava de estoque): escritório e scripts
 -- do SQL Editor não são barrados.
 --
--- RODE ANTES de publicar o site (a tela chama credito_boleto_cliente).
+-- Representante só vê os valores de crédito (limite, em aberto, disponível, validade) dos SEUS clientes;
+-- dos clientes de outros representantes a tela recebe só o veredito, sem números.
+--
+-- RODE ANTES de publicar o site (a tela chama credito_boleto_cliente). Pode rodar de novo à vontade
+-- (se uma versão anterior deste arquivo já rodou, esta substitui a função).
 -- Não faz UPDATE em nenhuma linha existente, então nenhuma trigger de dados dispara.
 
 begin;
@@ -66,8 +70,9 @@ $$;
 
 grant execute on function pedidos_boleto_nao_faturados(text[], text) to authenticated;
 
--- 2) situação de crédito de um cliente (só números agregados, nunca linha de venda) -----
-create or replace function credito_boleto_cliente(p_cliente text, p_excluir_entrega text default null)
+-- 2) situação de crédito de um cliente -------------------------------------------------
+-- 2a) versão completa, só para uso interno (a trava do banco). Ninguém de fora chama.
+create or replace function credito_boleto_cliente_bruto(p_cliente text, p_excluir_entrega text default null)
 returns table(
   limite numeric, validade date, em_aberto numeric, pedidos_nao_faturados numeric,
   disponivel numeric, sem_limite boolean, vencida boolean
@@ -91,7 +96,69 @@ as $$
   from base;
 $$;
 
-grant execute on function credito_boleto_cliente(text, text) to authenticated;
+revoke all on function credito_boleto_cliente_bruto(text, text) from public, anon, authenticated;
+
+-- 2b) versão da tela. Representante só vê os números dos SEUS clientes (cliente com venda ou pedido
+-- dele, ou em que ele é sub-representante). Dos clientes de outros representantes ele recebe só o
+-- veredito: sem limite / vencida / acima do disponível para o valor informado (p_valor), sem nenhum valor.
+-- Quem não é representante (escritório) vê tudo.
+-- A versão antiga (2 parâmetros, outro formato de retorno) sai do caminho.
+drop function if exists credito_boleto_cliente(text, text);
+
+create or replace function credito_boleto_cliente(p_cliente text, p_excluir_entrega text default null, p_valor numeric default 0)
+returns table(
+  limite numeric, validade date, em_aberto numeric, pedidos_nao_faturados numeric,
+  disponivel numeric, sem_limite boolean, vencida boolean, acima boolean, meu_cliente boolean
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with b as (select * from credito_boleto_cliente_bruto(p_cliente, p_excluir_entrega)),
+  m as (
+    select (
+      coalesce(current_user_role(), '') <> 'representante'
+      or exists (
+        select 1 from user_roles ur
+        where ur.user_id = auth.uid()
+          and (
+            exists (
+              select 1 from vendas v
+              where v.cliente = p_cliente
+                and (
+                  lower(trim(both from ur.nome)) = lower(trim(both from v.vendedor))
+                  or exists (
+                    select 1
+                    from jsonb_array_elements(
+                      case when jsonb_typeof(v.sub_representantes) = 'array' then v.sub_representantes else '[]'::jsonb end
+                    ) s
+                    where lower(trim(both from ur.nome)) = lower(trim(both from s->>'nome'))
+                  )
+                )
+            )
+            or exists (
+              select 1 from entregas e
+              where e.cliente = p_cliente
+                and (e.created_by = auth.uid() or lower(trim(both from ur.nome)) = lower(trim(both from e.vendedor)))
+            )
+          )
+      )
+    ) as meu
+  )
+  select case when m.meu then b.limite end,
+         case when m.meu then b.validade end,
+         case when m.meu then b.em_aberto end,
+         case when m.meu then b.pedidos_nao_faturados end,
+         case when m.meu then b.disponivel end,
+         b.sem_limite,
+         b.vencida,
+         (not b.sem_limite and coalesce(p_valor, 0) > b.disponivel),
+         m.meu
+  from b cross join m;
+$$;
+
+grant execute on function credito_boleto_cliente(text, text, numeric) to authenticated;
 
 -- 3) trava no banco, só para o login de representante ---------------------------------
 create or replace function travar_boleto_credito_representante()
@@ -123,7 +190,7 @@ begin
     into v_valor
     from jsonb_array_elements(coalesce(NEW.itens, '[]'::jsonb)) i;
 
-  select * into c from credito_boleto_cliente(NEW.cliente, NEW.id);
+  select * into c from credito_boleto_cliente_bruto(NEW.cliente, NEW.id);
 
   if not found or c.sem_limite then
     raise exception 'Crédito: este cliente não tem limite de crédito liberado. Boleto não pode ser usado.';
@@ -150,7 +217,7 @@ commit;
 
 -- CONFERENCIA (rode depois, uma consulta por vez no Supabase) ---------------------------
 -- a) as duas funções e a trigger existem:
---   select proname from pg_proc where proname in ('pedidos_boleto_nao_faturados','credito_boleto_cliente','travar_boleto_credito_representante');
+--   select proname from pg_proc where proname in ('pedidos_boleto_nao_faturados','credito_boleto_cliente','credito_boleto_cliente_bruto','travar_boleto_credito_representante');
 --   select tgname, tgenabled from pg_trigger where tgname = 'trg_travar_boleto_credito_representante';
 -- b) situação de um cliente (troque o nome):
 --   select * from credito_boleto_cliente('NOME DO CLIENTE');
