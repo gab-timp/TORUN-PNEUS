@@ -1243,8 +1243,6 @@ async function svSalvarPrevistoDados(e) {
   const quantidadeContainers = contRaw === "" ? null : Number(contRaw);
   if (quantidadeContainers !== null && (!Number.isInteger(quantidadeContainers) || quantidadeContainers < 1)) { toast("A quantidade de contêineres precisa ser um número inteiro de 1 em diante (ou deixe em branco)."); return; }
   if (!numeroProcesso) { toast("Informe o número do processo."); return; }
-  // data de chegada de um dia que já passou só vale para processo que já chegou (FINALIZADO/FATURADO)
-  if (dataChegada && dataChegada < todayISO() && !svStatusChegou(status)) { toast("A data de chegada não pode ser de um dia que já passou. Corrija a data (ou finalize o processo se ele já chegou)."); return; }
   if (svStatusChegou(status) && !armazem) { toast("Escolha o armazém de destino para finalizar o processo."); return; }
 
   const itens = [];

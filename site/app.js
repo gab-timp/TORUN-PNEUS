@@ -10236,11 +10236,6 @@ function initForms() {
     const obs = document.getElementById("prevObs").value.trim();
     const representantes = prevRepSelecionados();
     if (!numeroProcesso) { toast("Informe o número do processo."); return; }
-    // data de chegada de um dia que já passou só vale para processo FINALIZADO (que já chegou)
-    if (dataChegada && dataChegada < todayISO() && status !== "FINALIZADO") {
-      toast("A data de chegada não pode ser de um dia que já passou. Corrija a data (ou finalize o processo se ele já chegou).");
-      return;
-    }
     // Number() e não parseInt: "2.5" tem que ser barrado, não virar 2 em silêncio (o campo já bloqueia
     // pelo navegador; isto cobre quem burla)
     const quantidadeContainers = Number(document.getElementById("prevContainers").value);
