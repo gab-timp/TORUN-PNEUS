@@ -5175,7 +5175,7 @@ function openPedidoModal(id) {
     document.getElementById("pedData").value = e.data || "";
     document.getElementById("pedCliente").value = e.cliente || "";
     preencherVendedorSelect(document.getElementById("pedVendedor"), e.vendedor || "");
-    document.getElementById("pedDestino").value = e.destino || "";
+    document.getElementById("pedDestino").value = e.destino || ""; delete document.getElementById("pedDestino").dataset.auto;
     document.getElementById("pedTransportadora").value = e.transportadora || "";
     document.getElementById("pedEtapa").value = e.etapa;
     document.getElementById("pedDataPrevista").value = e.dataPrevista || "";
@@ -5227,6 +5227,7 @@ function openPedidoModal(id) {
     editingPedidoUpdatedAt = null;
     document.getElementById("pedidoModalTitle").textContent = "Novo pedido";
     document.getElementById("formPedido").reset();
+    delete document.getElementById("pedDestino").dataset.auto;
     preencherVendedorSelect(document.getElementById("pedVendedor"), "");
     document.getElementById("pedData").value = todayISO();
     document.getElementById("pedEtapa").value = "ENTRADA";
@@ -5854,6 +5855,22 @@ function initKanbanColumnsCollapse() {
 function getCliente(nome) {
   return state.clientes.find(c => c.nome === nome);
 }
+
+// Destino do pedido acompanha a cidade/UF do cadastro do cliente. Só sobrescreve se estiver vazio ou se o valor
+// ainda for o que o próprio sistema preencheu (dataset.auto); o que a pessoa digitou à mão é respeitado.
+(function ligarDestinoAutomatico() {
+  const cli = document.getElementById("pedCliente"), dest = document.getElementById("pedDestino");
+  if (!cli || !dest) return;
+  cli.addEventListener("change", () => {
+    const c = getCliente(cli.value.trim());
+    if (!c) return;
+    const cidadeUf = [c.cidade, c.estado].filter(Boolean).join("/");
+    if (!cidadeUf) return;
+    if (dest.value.trim() && dest.value !== dest.dataset.auto) return;
+    dest.value = cidadeUf;
+    dest.dataset.auto = cidadeUf;
+  });
+})();
 
 // Regra única de duplicidade (cliente novo, edição e aprovação de pré-cadastro): mesmo nome, sem diferenciar
 // maiúscula/minúscula nem espaços nas pontas, ou mesmo CNPJ/CPF (só os dígitos). "ignorarNome" é o próprio cliente,
