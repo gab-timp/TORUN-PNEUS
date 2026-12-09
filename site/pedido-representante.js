@@ -2423,11 +2423,11 @@ async function buscarCreditoBoletoRep(nome, excluirEntregaId, valor) {
   } };
 }
 
-// Pedido acima do disponível NÃO é barrado: vai para a etapa Análise de Crédito e o financeiro responde pelo portal e por e-mail
+// Pedido acima do disponível NÃO é barrado: vai para a etapa Análise de Crédito e o financeiro responde pelo portal
 // (sql/credito_analise_pedido.sql). Só sem limite e análise vencida barram (bloqueia: true).
 function avisoAnaliseCreditoRep() {
   return { motivo: "acima", selo: "Vai para análise", titulo: "Este pedido será enviado para análise de crédito.",
-    texto: "A resposta volta pelo portal e por e-mail.", bloqueia: false };
+    texto: "A resposta volta pelo portal.", bloqueia: false };
 }
 
 // devolve null quando o boleto passa; senão { motivo, selo, titulo, texto, bloqueia }
@@ -2583,7 +2583,7 @@ function creditoMensagemRep(e) {
   const n = escapeHtml(e.numero_pedido || "—");
   const quem = e.credito_decidido_por ? ` Decidido por ${escapeHtml(e.credito_decidido_por)}${e.credito_decidido_em ? " em " + formatDateBR(e.credito_decidido_em.slice(0, 10)) : ""}.` : "";
   if (e.credito_status === "em_analise") {
-    return `<b>Pedido ${n} está em análise de crédito.</b>O financeiro foi avisado. A resposta volta aqui e por e-mail.${e.credito_excede ? ` O pedido passa ${formatMoney(e.credito_excede)} do limite disponível.` : ""}`;
+    return `<b>Pedido ${n} está em análise de crédito.</b>O financeiro foi avisado. A resposta volta aqui no portal.${e.credito_excede ? ` O pedido passa ${formatMoney(e.credito_excede)} do limite disponível.` : ""}`;
   }
   if (e.credito_status === "aprovado") {
     return `<b>Crédito aprovado: pedido ${n} seguiu para confirmação.</b>O limite do cliente não mudou.${quem}`;
@@ -3007,7 +3007,7 @@ async function salvarEdicaoPropostaRep(itens) {
     resetFormularioRep();
     document.querySelector('#repSidebar [data-reptab="entregas"]').click();
     toast(e.credito_status === "em_analise"
-      ? `Pedido ${e.numero_pedido || ""} ainda passa do limite e voltou para análise de crédito. A resposta volta pelo portal e por e-mail.`
+      ? `Pedido ${e.numero_pedido || ""} ainda passa do limite e voltou para análise de crédito. A resposta volta pelo portal.`
       : `Pedido ${e.numero_pedido || ""} ajustado e liberado: o crédito está dentro do limite.`, 7000);
     renderRepEntregas();
     return;
@@ -3223,7 +3223,7 @@ async function salvarPedidoRep() {
   const avisoConf = document.getElementById("repConfirmacaoReserva");
   avisoConf.textContent = ehPedidoDireto
     ? (foiParaAnalise
-      ? "O pedido foi enviado para análise de crédito. A resposta volta pelo portal e por e-mail. Acompanhe em Status do Pedido."
+      ? "O pedido foi enviado para análise de crédito. A resposta volta pelo portal. Acompanhe em Status do Pedido."
       : "O pedido foi para a etapa Pedido e o estoque já foi baixado. Acompanhe em Status do Pedido.")
     : "A proposta está em Pré-venda e não baixa estoque. Confirme ou decline em Minhas Propostas.";
   avisoConf.style.display = "block";
@@ -4669,7 +4669,7 @@ async function confirmarVendaRep(id) {
     var vaiParaAnalise = !!av; // acima do disponível: confirma e o pedido vai para análise de crédito
   }
   const ok = window.confirm(vaiParaAnalise
-    ? 'Confirmar essa proposta como venda? O valor passa do limite disponível do cliente: o pedido será enviado para análise de crédito e o estoque é baixado agora. A resposta volta pelo portal e por e-mail.'
+    ? 'Confirmar essa proposta como venda? O valor passa do limite disponível do cliente: o pedido será enviado para análise de crédito e o estoque é baixado agora. A resposta volta pelo portal.'
     : 'Confirmar essa proposta como venda? O pedido vai para a etapa "Pedido", o estoque é baixado agora e o escritório dá sequência ao processo.');
   if (!ok) return;
   const agora = new Date().toISOString();
@@ -4684,7 +4684,7 @@ async function confirmarVendaRep(id) {
   Object.assign(pedido, { etapa: gravado.etapa, credito_status: gravado.credito_status || null, credito_excede: gravado.credito_excede || null, nasceu_proposta: true, confirmada_em: agora });
   await recarregarMovimentosRep();
   toast(gravado.credito_status === "em_analise"
-    ? "Venda confirmada e enviada para análise de crédito. A resposta volta pelo portal e por e-mail."
+    ? "Venda confirmada e enviada para análise de crédito. A resposta volta pelo portal."
     : "Venda confirmada — pedido avançou para Pedido e o estoque foi baixado.");
   document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
   renderRepEntregas();

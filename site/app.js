@@ -5265,7 +5265,7 @@ function openPedidoModal(id) {
 /* ---------------- análise de crédito do pedido (decisão do financeiro) ---------------- */
 // Pedido de boleto do representante acima do disponível cai em ANALISE_CREDITO (trava do banco,
 // sql/credito_analise_pedido.sql). Aqui o financeiro aprova, aprova majorando o limite, ou nega com motivo.
-// A decisão é uma função do banco (decidir_credito_pedido) e o aviso por e-mail ao representante é a função avisar-credito.
+// A decisão é uma função do banco (decidir_credito_pedido).
 
 const CREDITO_MOTIVOS_NEGA = ["Limite insuficiente para o histórico do cliente", "Títulos em atraso", "Documentação incompleta", "Outro"];
 const CREDITO_EVENTO_ROTULO = { enviado: "Enviado para análise", aprovado: "Crédito aprovado", majorado: "Limite majorado e pedido aprovado", negado: "Crédito negado, pedido devolvido" };
@@ -5296,7 +5296,7 @@ function renderCreditoPedidoModal(e) {
   decisao.style.display = podeDecidir ? "flex" : "none";
   const resumo = document.getElementById("pedCreditoResumo");
   resumo.textContent = pendente
-    ? (podeDecidir ? "O representante está aguardando a resposta. Ele é avisado no portal e por e-mail." : "Aguardando a decisão de quem edita pedidos.")
+    ? (podeDecidir ? "O representante está aguardando a resposta. Ele é avisado no portal." : "Aguardando a decisão de quem edita pedidos.")
     : (e.creditoDecididoPor ? `Decidido por ${e.creditoDecididoPor}${e.creditoDecididoEm ? " em " + new Date(e.creditoDecididoEm).toLocaleString("pt-BR") : ""}.` : "");
   if (podeDecidir) {
     document.querySelector('input[name="pedCredDec"][value="aprovado"]').checked = true;
@@ -5366,14 +5366,7 @@ async function confirmarDecisaoCredito() {
   if (typeof renderLimiteCredito === "function") renderLimiteCredito();
   const texto = { aprovado: "Crédito aprovado. O pedido seguiu para Pedido confirmado.", majorado: "Limite majorado e pedido aprovado.", negado: "Crédito negado. O pedido voltou para o representante." }[dec];
 
-  // e-mail ao representante: a decisão já está gravada, então falha de e-mail só avisa
-  let aviso = "";
-  try {
-    const { data: r, error: errMail } = await sb.functions.invoke("avisar-credito", { body: { entrega_id: e.id } });
-    if (errMail) aviso = " O e-mail ao representante não saiu (a função avisar-credito não está publicada ou falhou). Ele vê a resposta no portal.";
-    else if (r && r.enviado === false) aviso = r.motivo ? " E-mail não enviado: " + r.motivo : "";
-  } catch (_) { aviso = " O e-mail ao representante não saiu. Ele vê a resposta no portal."; }
-  toast(texto + aviso, aviso ? 9000 : 5000);
+  toast(texto, 5000);
 }
 
 function initCreditoPedidoModal() {
