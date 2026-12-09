@@ -10255,8 +10255,6 @@ function initForms() {
     }
 
     if (editingPrevistoId) {
-      const motivo = await motivoModal("Motivo da edição", "Descreva o motivo da alteração deste processo previsto.");
-      if (!motivo) return;
       const p = state.previsoes.find(x => x.id === editingPrevistoId);
       const { conflict, error, row } = await updateWithConflictCheck(
         "previsoes", editingPrevistoId, editingPrevistoUpdatedAt,
@@ -10269,7 +10267,7 @@ function initForms() {
         toast(CONFLITO_MSG);
         return;
       }
-      await registrarLog("previsoes", editingPrevistoId, "edicao", motivo, `Processo ${numeroProcesso}`);
+      await registrarLog("previsoes", editingPrevistoId, "edicao", "Ação automática", `Processo ${numeroProcesso}`);
       if (p) Object.assign(p, previstoFromRow(row));
       cancelEditPrevisto();
       renderPrevistos();
