@@ -70,6 +70,15 @@ grant execute on function vincular_cliente_representante(text, uuid, text) to au
 -- Representante = papel 'representante' ou portal liberado. Casa pelo nome (user_roles.nome = vendedor),
 -- também nas vendas em que ele é sub-representante. Só vale o NOME no campo vendedor: pedido apenas criado
 -- pelo login da pessoa (created_by) não vincula (decidido em 09/12/2026). Pedido cancelado não conta.
+-- Apelidos: outros nomes com que o representante aparece no campo vendedor (ex.: o login se chamava "Fran" e as
+-- vendas antigas estão como "FRANCIANE"). Só as funções leem esta tabela (RLS ligado, sem política de acesso).
+create table if not exists representantes_apelidos (
+  user_id uuid not null,
+  apelido text not null,
+  primary key (user_id, apelido)
+);
+alter table representantes_apelidos enable row level security;
+
 create or replace function clientes_representantes_historico()
 returns table(cliente text, user_id uuid)
 language sql
@@ -80,6 +89,11 @@ as $$
   with reps as (
     select ur.user_id, lower(trim(both from ur.nome)) as nome
     from user_roles ur
+    where ur.role = 'representante' or ur.pode_acessar_portal_representante
+    union
+    select ra.user_id, lower(trim(both from ra.apelido))
+    from representantes_apelidos ra
+    join user_roles ur on ur.user_id = ra.user_id
     where ur.role = 'representante' or ur.pode_acessar_portal_representante
   ),
   achados as (
@@ -108,6 +122,12 @@ commit;
 
 -- conferência do bloco 1 (rode sozinha):
 --   select tablename, rowsecurity from pg_tables where tablename = 'clientes_representantes';
+
+-- ============================== BLOCO 1b: apelido da FRANCIANE ("Fran") ==============================
+-- O login do varejo@ se chamava "Fran" (vendas e pedidos lançados nessa época ficaram com vendedor "Fran").
+--   insert into representantes_apelidos (user_id, apelido)
+--   select user_id, 'Fran' from user_roles where email = 'varejo@timptrade.com.br'
+--   on conflict do nothing;
 
 -- ============================== BLOCO 2: PRÉVIA do vínculo pelo histórico (só consulta) ==============================
 -- Quantos clientes cada representante ganharia. Rode sozinha e confira os números antes do bloco 3:
