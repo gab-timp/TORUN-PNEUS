@@ -68,7 +68,8 @@ grant execute on function vincular_cliente_representante(text, uuid, text) to au
 
 -- clientes que já têm venda ou pedido de um representante (só para o backfill; ninguém de fora chama).
 -- Representante = papel 'representante' ou portal liberado. Casa pelo nome (user_roles.nome = vendedor),
--- também nas vendas em que ele é sub-representante, e pelo usuário que criou o pedido. Pedido cancelado não conta.
+-- também nas vendas em que ele é sub-representante. Só vale o NOME no campo vendedor: pedido apenas criado
+-- pelo login da pessoa (created_by) não vincula (decidido em 09/12/2026). Pedido cancelado não conta.
 create or replace function clientes_representantes_historico()
 returns table(cliente text, user_id uuid)
 language sql
@@ -94,10 +95,6 @@ as $$
     union
     select e.cliente, r.user_id
     from entregas e join reps r on r.nome = lower(trim(both from e.vendedor))
-    where not coalesce(e.cancelado, false)
-    union
-    select e.cliente, r.user_id
-    from entregas e join reps r on r.user_id = e.created_by
     where not coalesce(e.cancelado, false)
   )
   select a.cliente, a.user_id
@@ -138,6 +135,21 @@ commit;
 --   select h.cliente, h.user_id, 'historico'
 --   from clientes_representantes_historico() h
 --   on conflict do nothing;
+
+-- ============================== BLOCO 3b: limpar vínculos que a regra nova não gera ==============================
+-- Só se o bloco 3 JÁ rodou com a regra antiga (que também contava pedido criado pelo login). Rode DEPOIS de
+-- recriar a função (bloco 1). Mexe só em linhas de origem 'historico'; pré-cadastro e manual nunca são tocados.
+-- Prévia (só consulta, rode antes e confira os números):
+--   select ur.nome as representante, count(*) as vinculos_que_saem
+--   from clientes_representantes cr
+--   join user_roles ur on ur.user_id = cr.user_id
+--   where cr.origem = 'historico'
+--     and not exists (select 1 from clientes_representantes_historico() h where h.cliente = cr.cliente and h.user_id = cr.user_id)
+--   group by ur.nome;
+-- Remoção (só depois de conferir a prévia):
+--   delete from clientes_representantes cr
+--   where cr.origem = 'historico'
+--     and not exists (select 1 from clientes_representantes_historico() h where h.cliente = cr.cliente and h.user_id = cr.user_id);
 
 -- ============================== BLOCO 4: conferência ==============================
 --   select ur.nome as representante, count(*) as clientes
