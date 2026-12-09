@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vínculo representante e vendedor</title>
+<meta name="claude:search" content="Mockup de uma tela de administração em que um representante com login é vinculado a um vendedor interno. O vendedor aponta para um usuário e a carteira dele define quais clientes o representante vê e reserva. Tem abas, tabelas, formulário e uma prévia do que o representante enxerga. Parece um painel de configuração de um sistema de estoque.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#161616;--ink-soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--paper-2:#EFEEEA;--line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--good:#15803D;--good-pale:#DFF3E6;--warn:#B45309;--warn-pale:#FEF3C7;--btn-bg:#000;--btn-fg:#fff;--shadow-card:0 1px 2px rgba(0,0,0,.04),0 10px 24px -14px rgba(0,0,0,.14)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--orange-pale:#3A2314;--orange-deep:#FF9A5C;--good:#4ADE80;--good-pale:#14301F;--warn:#FBBF24;--warn-pale:#3A2E0F;--btn-bg:#EDEDED;--btn-fg:#101010;--shadow-card:0 1px 2px rgba(0,0,0,.4),0 10px 24px -14px rgba(0,0,0,.6)}}
+:root[data-theme="dark"]{color-scheme:dark;--ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--paper-2:#1A1A1A;--line:#2C2C2C;--line-strong:#D8D8D8;--orange-pale:#3A2314;--orange-deep:#FF9A5C;--good:#4ADE80;--good-pale:#14301F;--warn:#FBBF24;--warn-pale:#3A2E0F;--btn-bg:#EDEDED;--btn-fg:#101010;--shadow-card:0 1px 2px rgba(0,0,0,.4),0 10px 24px -14px rgba(0,0,0,.6)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'Inter',sans-serif;font-size:14px;padding:16px;-webkit-font-smoothing:antialiased}
+h1{font-size:18px;margin:0 0 4px}p.s{color:var(--ink-soft);margin:0 0 14px;max-width:820px;font-size:13px}
+.tema{position:fixed;top:12px;right:12px;z-index:10;display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface);box-shadow:var(--shadow-card)}
+.tema button{border:0;background:transparent;color:var(--ink);font:inherit;font-size:11.5px;font-weight:700;padding:6px 11px;cursor:pointer}.tema button.on{background:var(--orange);color:#000}
+.wrap{max-width:980px}
+.abas{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+.abas button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;padding:7px 13px;border-radius:9px;cursor:pointer}
+.abas button.on{background:var(--btn-bg);color:var(--btn-fg);border-color:var(--btn-bg)}
+.abas button .novo{font-size:9px;background:var(--orange);color:#000;border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-card);padding:16px;margin-bottom:14px}
+.cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.cab h2{margin:0;font-size:15px}
+.tag{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;background:var(--paper-2);border:1px solid var(--line-strong);border-radius:5px;padding:2px 6px}
+.note{font-size:12.5px;color:var(--ink-soft);margin-bottom:12px;max-width:780px}
+.fr{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.fr .f{flex:1;min-width:200px}.fr label{display:block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);margin-bottom:4px}
+select,input[type=text]{width:100%;border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit;font-size:13px;background:var(--surface);color:var(--ink)}
+.btn{background:var(--btn-bg);color:var(--btn-fg);border:1px solid var(--btn-bg);padding:8px 14px;border-radius:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.lnk{background:none;border:0;color:var(--ink);text-decoration:underline;font:inherit;font-size:12.5px;cursor:pointer;padding:0}
+.tb{width:100%;border-collapse:collapse}
+.tb th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);padding:7px 8px;border-bottom:1px solid var(--line-strong)}
+.tb td{padding:9px 8px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}.tb tr:last-child td{border-bottom:0}
+.tb td select{max-width:290px}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px}
+.pill.ok{background:var(--good-pale);color:var(--good)}.pill.av{background:var(--warn-pale);color:var(--warn)}
+.aviso{background:var(--warn-pale);color:var(--warn);border-radius:9px;padding:8px 12px;font-size:12.5px;font-weight:600;margin:0 0 12px}
+.vazio{padding:20px;text-align:center;color:var(--ink-soft);font-size:13px}
+h3.opc{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:22px 0 8px}
+.prev{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.pc{border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--paper);font-size:12.5px}
+.pc b{display:block}.pc small{color:var(--ink-soft)}.pc.fora{opacity:.7}
+.pc .st{float:right;font-size:10.5px;font-weight:700}.pc .st.sim{color:var(--good)}.pc .st.nao{color:var(--ink-soft)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--btn-bg);color:var(--btn-fg);padding:9px 16px;border-radius:9px;font-size:12.5px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s}.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="tema" id="tema"><button type="button" data-t="auto" class="on">Auto</button><button type="button" data-t="light">Claro</button><button type="button" data-t="dark">Escuro</button></div>
+<div class="wrap">
+<h1>Administração: vínculo de representante com vendedor interno</h1>
+<p class="s">Mockup de duas telas dentro de Administração, na seção do Sem Venda. A 1ª diz de quem é a carteira de cada vendedor interno. A 2ª (aba nova) liga um representante a um vendedor. Os dados são de exemplo e os campos funcionam.</p>
+
+<div class="abas" id="abas">
+ <button type="button" data-a="vend" class="on">Vendedores internos</button>
+ <button type="button" data-a="rep">Representantes</button>
+ <button type="button" data-a="transp">Transportadoras</button>
+ <button type="button" data-a="vinc">Vínculos de representantes<span class="novo">NOVO</span></button>
+</div>
+
+<div id="t-vend">
+ <div class="card">
+  <div class="cab"><h2>Vendedores internos</h2><span class="tag">Sem Venda</span></div>
+  <div class="note">É a lista que aparece em "Vendedor interno" na Reserva. <b>Nova coluna "Usuário da carteira":</b> diz quem é essa pessoa no sistema. Os clientes dela são os da carteira CRM desse usuário, e é isso que o representante vinculado enxerga.</div>
+  <table class="tb"><thead><tr><th>Nome</th><th>Usuário da carteira</th><th>Clientes</th><th></th></tr></thead><tbody id="tbV"></tbody></table>
+ </div>
+</div>
+
+<div id="t-vinc" style="display:none">
+ <div class="card">
+  <div class="cab"><h2>Vínculos de representantes</h2><span class="tag">Sem Venda</span></div>
+  <div class="note">O representante vinculado <b>vê, reserva, edita, cancela e vende</b> só para os clientes da carteira do vendedor. Reservas dos outros clientes aparecem para ele como "Outro executivo" (produto e quantidade continuam visíveis, para o saldo bater). Um representante pode ter mais de um vendedor.</div>
+  <div class="fr">
+   <div class="f"><label>Representante (com login)</label><select id="selRep"></select></div>
+   <div class="f"><label>Vendedor interno</label><select id="selVend"></select></div>
+   <div><button type="button" class="btn" id="btnVinc">Vincular</button></div>
+  </div>
+  <div id="avisoSem" class="aviso" style="display:none"></div>
+  <table class="tb"><thead><tr><th>Representante</th><th>Vendedor interno</th><th>Carteira</th><th></th></tr></thead><tbody id="tbL"></tbody></table>
+  <div class="vazio" id="vz" style="display:none">Nenhum vínculo. Representantes sem vínculo não conseguem reservar no Sem Venda.</div>
+ </div>
+ <h3 class="opc">Como o representante enxerga o Sem Venda</h3>
+ <div class="card">
+  <div class="fr" style="margin-bottom:10px"><div class="f" style="max-width:300px"><label>Ver como</label><select id="selComo"></select></div></div>
+  <div class="prev" id="prev"></div>
+ </div>
+</div>
+
+<div id="t-rep" style="display:none"><div class="card"><div class="vazio">Aba atual, sem mudança.</div></div></div>
+<div id="t-transp" style="display:none"><div class="card"><div class="vazio">Aba atual, sem mudança.</div></div></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var USERS=[{id:"u1",n:"Angela",p:"gestão"},{id:"u2",n:"Maria Eduarda Fagundes",p:"executivo"},{id:"u3",n:"Rogério",p:"executivo"}];
+var CART={u1:["HOEPERS COMERCIO DE PNEUS LTDA","PNEUS SUL LTDA","RF LOGISTICA","CERRO COMERCIO DE PNEUS"],u2:["EVOLUTION PNEUS","DISTRIBUIDORA A E"],u3:["TIMP AUTO CENTER","ALFA PNEUS"]};
+var VEND=[{n:"Angela",u:"u1"},{n:"Maria Eduarda",u:"u2"},{n:"Rogério",u:""}];
+var REPS=["Caetano","André Cabral","Jonas"];
+var LIG=[{r:"Caetano",v:"Angela"}];
+function toast(m){var t=$("toast");t.textContent=m;t.className="toast on";clearTimeout(toast.h);toast.h=setTimeout(function(){t.className="toast"},1800)}
+function userOpts(sel){return '<option value="">— sem usuário —</option>'+USERS.map(function(u){return '<option value="'+u.id+'"'+(u.id===sel?" selected":"")+'>'+u.n+' ('+u.p+')</option>'}).join("")}
+function rVend(){
+ $("tbV").innerHTML=VEND.map(function(v,i){
+  var c=v.u?(CART[v.u]||[]).length:0;
+  return '<tr><td>'+v.n+'</td><td><select data-i="'+i+'">'+userOpts(v.u)+'</select></td><td>'+(v.u?'<span class="pill ok">'+c+' clientes</span>':'<span class="pill av">sem carteira</span>')+'</td><td><button class="lnk" type="button">Excluir</button></td></tr>';
+ }).join("");
+ $("tbV").querySelectorAll("select").forEach(function(s){s.onchange=function(){VEND[+s.dataset.i].u=s.value;rVend();rVinc();toast("Usuário do vendedor salvo.")}});
+}
+function vend(n){return VEND.filter(function(v){return v.n===n})[0]}
+function rVinc(){
+ $("selRep").innerHTML=REPS.map(function(r){return '<option>'+r+'</option>'}).join("");
+ $("selVend").innerHTML=VEND.map(function(v){return '<option>'+v.n+(v.u?'':' (sem usuário)')+'</option>'}).join("");
+ $("tbL").innerHTML=LIG.map(function(l,i){
+  var v=vend(l.v),c=v&&v.u?(CART[v.u]||[]).length:0;
+  return '<tr><td>'+l.r+'</td><td>'+l.v+'</td><td>'+(c?'<span class="pill ok">'+c+' clientes</span>':'<span class="pill av">vendedor sem usuário: ele não vê nenhum cliente</span>')+'</td><td><button class="lnk" data-d="'+i+'" type="button">Remover vínculo</button></td></tr>';
+ }).join("");
+ $("vz").style.display=LIG.length?"none":"block";
+ $("tbL").querySelectorAll("[data-d]").forEach(function(b){b.onclick=function(){LIG.splice(+b.dataset.d,1);rVinc();toast("Vínculo removido.")}});
+ var sem=VEND.filter(function(v){return !v.u&&LIG.some(function(l){return l.v===v.n})});
+ var av=$("avisoSem");av.style.display=sem.length?"block":"none";av.textContent=sem.length?'Atenção: "'+sem.map(function(v){return v.n}).join(", ")+'" não tem usuário da carteira (aba Vendedores internos). Enquanto isso o representante vinculado não vê cliente nenhum.':"";
+ var comoAtual=$("selComo").value;
+ $("selComo").innerHTML=REPS.map(function(r){return '<option'+(r===comoAtual?" selected":"")+'>'+r+'</option>'}).join("");
+ rPrev();
+}
+function rPrev(){
+ var r=$("selComo").value||REPS[0];
+ var meus={};
+ LIG.filter(function(l){return l.r===r}).forEach(function(l){var v=vend(l.v);if(v&&v.u)(CART[v.u]||[]).forEach(function(c){meus[c]=l.v})});
+ var todos=[];Object.keys(CART).forEach(function(u){CART[u].forEach(function(c){todos.push(c)})});
+ $("prev").innerHTML=todos.map(function(c){
+  return meus[c]?'<div class="pc"><span class="st sim">pode reservar</span><b>'+c+'</b><small>cliente do vendedor '+meus[c]+'</small></div>':'<div class="pc fora"><span class="st nao">não vê</span><b>Outro executivo</b><small>produto e quantidade aparecem; o cliente não</small></div>';
+ }).join("");
+}
+$("btnVinc").onclick=function(){
+ var r=$("selRep").value,v=$("selVend").value.replace(" (sem usuário)","");
+ if(LIG.some(function(l){return l.r===r&&l.v===v})){toast("Esse vínculo já existe.");return}
+ LIG.push({r:r,v:v});rVinc();toast("Vinculado: "+r+" → "+v+".");
+};
+$("selComo").onchange=rPrev;
+$("abas").onclick=function(e){var b=e.target.closest("button");if(!b)return;
+ [].forEach.call($("abas").children,function(x){x.classList.toggle("on",x===b)});
+ ["vend","vinc","rep","transp"].forEach(function(a){$("t-"+a).style.display=a===b.dataset.a?"block":"none"});
+};
+$("tema").onclick=function(e){var b=e.target.closest("button");if(!b)return;
+ [].forEach.call($("tema").children,function(x){x.classList.toggle("on",x===b)});
+ var t=b.dataset.t;if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t);
+};
+rVend();rVinc();
+})();
+</script>
+</body>
+</html>

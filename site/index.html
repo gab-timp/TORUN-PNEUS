@@ -3623,11 +3623,12 @@
       </div>
 
       <div class="adm-abas" id="admSvAbas" data-admsec="sv" style="display:none;" role="tablist">
-        <button type="button" class="on" role="tab" data-svtab="vend">Vendedores internos</button><button type="button" role="tab" data-svtab="rep">Representantes</button><button type="button" role="tab" data-svtab="transp">Transportadoras</button>
+        <button type="button" class="on" role="tab" data-svtab="vend">Vendedores internos</button><button type="button" role="tab" data-svtab="rep">Representantes</button><button type="button" role="tab" data-svtab="transp">Transportadoras</button><button type="button" role="tab" data-svtab="vinc">Vínculos de representantes</button>
       </div>
       <div class="card" id="svVendedoresCard" data-admsec="sv" data-svtab="vend" style="display:none;">
         <div class="card-head"><h2>Vendedores internos</h2><span class="sv-tag-sistema">Sem Venda</span></div>
         <div class="note">É a lista que aparece em "Vendedor interno" na Reserva do Sem Venda. Tirar um nome daqui não muda as reservas que já foram feitas com ele.</div>
+        <div class="note">"Usuário da carteira" diz quem é essa pessoa no sistema: os clientes dela são os da carteira desse usuário no CRM, e é isso que um representante vinculado a ela enxerga (aba Vínculos de representantes).</div>
         <form id="svFormVendedor" class="form-row sv-vend-form">
           <div class="field grow">
             <label>Nome do vendedor</label>
@@ -3640,7 +3641,7 @@
         <div class="note" id="svVendCount"></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Nome</th><th></th></tr></thead>
+            <thead><tr><th>Nome</th><th>Usuário da carteira</th><th>Clientes</th><th></th></tr></thead>
             <tbody id="svVendTbody"></tbody>
           </table>
         </div>
@@ -3689,6 +3690,46 @@
           </table>
         </div>
         <div class="empty-state" id="svTranspEmpty" style="display:none;">Nenhuma transportadora cadastrada ainda. Sem isso ninguém consegue reservar.</div>
+      </div>
+
+      <div class="card" id="svVinculosCard" data-admsec="sv" data-svtab="vinc" style="display:none;">
+        <div class="card-head"><h2>Vínculos de representantes</h2><span class="sv-tag-sistema">Sem Venda</span></div>
+        <div class="note">O representante vinculado a um vendedor interno vê, reserva, edita, cancela e vende só para os clientes da carteira desse vendedor. Reservas dos outros clientes aparecem para ele como "Outro executivo" (produto e quantidade continuam visíveis, para o saldo bater). Um representante pode ter mais de um vendedor. Representante sem vínculo não consegue reservar.</div>
+        <form id="svFormVinculo" class="form-row sv-vend-form">
+          <div class="field grow">
+            <label>Representante (com login)</label>
+            <select id="svVincRep"></select>
+          </div>
+          <div class="field grow">
+            <label>Vendedor interno</label>
+            <select id="svVincVend"></select>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="svBtnAddVinculo">Vincular</button>
+          </div>
+        </form>
+        <div class="note" id="svVincAviso" style="display:none;"></div>
+        <div class="note" id="svVincCount"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Representante</th><th>Vendedor interno</th><th>Carteira</th><th></th></tr></thead>
+            <tbody id="svVincTbody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="svVincEmpty" style="display:none;">Nenhum vínculo ainda. Representantes sem vínculo não conseguem reservar no Sem Venda.</div>
+        <h3 style="margin:18px 0 6px;font-size:14px;">Como o representante enxerga os clientes</h3>
+        <div class="form-row sv-vend-form">
+          <div class="field grow">
+            <label>Ver como</label>
+            <select id="svVincComo"></select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Cliente</th><th>Para o representante</th></tr></thead>
+            <tbody id="svVincPrevTbody"></tbody>
+          </table>
+        </div>
       </div>
 
     </section>
@@ -5463,7 +5504,7 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=85"></script>
+<script src="semvenda.js?v=86"></script>
 <script src="semvenda-relatorios.js?v=2"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="transferir-estoque.js?v=5"></script>

@@ -3546,7 +3546,7 @@ function svCarregarVendedores() {
       toast("Erro ao carregar os vendedores: " + error.message);
       return false;
     }
-    svVendedores = (data || []).map(v => ({ id: v.id, nome: v.nome })).sort((a, b) => a.nome.localeCompare(b.nome));
+    svVendedores = (data || []).map(v => ({ id: v.id, nome: v.nome, userId: v.user_id || "" })).sort((a, b) => a.nome.localeCompare(b.nome));
     return true;
   })().finally(() => { svVendedoresEmAndamento = null; });
   return svVendedoresEmAndamento;
@@ -3555,7 +3555,12 @@ function svCarregarVendedores() {
 // chamado pelo setView() do app.js quando a tela Administração abre (só admin chega lá)
 async function svAoAbrirAdministracao() {
   const tarefas = [];
-  if (document.getElementById("svVendedoresCard")) tarefas.push(svCarregarVendedores().then(ok => { if (ok) svRenderVendedoresAdmin(); }));
+  if (document.getElementById("svVendedoresCard")) {
+    // vendedores + usuários + carteiras + vínculos: a coluna "Usuário da carteira" e a aba de vínculos usam os quatro
+    tarefas.push(Promise.all([svCarregarVendedores(), svCarregarVinculos()]).then(([ok]) => {
+      if (ok) { svRenderVendedoresAdmin(); svRenderVinculosAdmin(); }
+    }));
+  }
   if (document.getElementById("svRepresentantesCard")) tarefas.push(svCarregarRepresentantes().then(() => svRenderRepresentantesAdmin()));
   if (document.getElementById("svTransportadorasCard")) tarefas.push(svCarregarTransportadoras().then(ok => { if (ok) svRenderTransportadorasAdmin(); }));
   await Promise.all(tarefas);
@@ -3566,14 +3571,178 @@ function svRenderVendedoresAdmin() {
   document.getElementById("svVendCount").textContent = n === 0 ? "" : `${n} ${n === 1 ? "vendedor cadastrado" : "vendedores cadastrados"}`;
   document.getElementById("svVendEmpty").style.display = n === 0 ? "block" : "none";
   const tbody = document.getElementById("svVendTbody");
-  tbody.innerHTML = svVendedores.map(v => `
+  tbody.innerHTML = svVendedores.map(v => {
+    const n = svClientesDoUsuario(v.userId);
+    const clientes = !v.userId ? "sem carteira" : n === null ? "" : `${n} ${n === 1 ? "cliente" : "clientes"}`;
+    return `
     <tr>
       <td>${escapeHtml(v.nome)}</td>
+      <td><select data-svvenduser="${escapeAttr(v.id)}">${svOpcoesUsuario(v.userId, () => true)}</select></td>
+      <td>${clientes}</td>
       <td class="sv-acoes"><button type="button" class="sv-link" data-svvenddel="${escapeAttr(v.id)}">Excluir</button></td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
   tbody.querySelectorAll("[data-svvenddel]").forEach(btn => {
     btn.addEventListener("click", () => svExcluirVendedor(btn.dataset.svvenddel));
   });
+  tbody.querySelectorAll("[data-svvenduser]").forEach(sel => {
+    sel.addEventListener("change", () => svSalvarUsuarioVendedor(sel.dataset.svvenduser, sel.value));
+  });
+}
+
+/* ---------- Vínculo representante x vendedor interno (Administração > Vínculos de representantes) ---------- */
+
+let svUsuarios = [];     // todos os usuários: { id, nome, role, papel }
+let svVinculos = [];     // { id, representanteId, vendedorId }
+let svCarteiraCli = null; // { userId: [clientes] }; null = não deu pra ler (sem a contagem)
+let svVinculosOk = true; // false = o SQL sql/sem_venda_vinculo_representante_vendedor.sql ainda não rodou
+
+async function svCarregarVinculos() {
+  const [u, l, c] = await Promise.all([
+    sb.from("user_roles").select("user_id, nome, email, role, crm_papel").order("nome"),
+    sb.from("sv_vinculos_representante").select("*"),
+    sb.from("crm_carteira").select("executivo_user_id, cliente")
+  ]);
+  svUsuarios = u.error ? [] : (u.data || []).map(x => ({ id: x.user_id, nome: x.nome || x.email || "(sem nome)", role: x.role, papel: x.crm_papel || "" }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  svVinculosOk = !l.error;
+  svVinculos = l.error ? [] : (l.data || []).map(x => ({ id: x.id, representanteId: x.representante_user_id, vendedorId: x.vendedor_id }));
+  if (c.error) svCarteiraCli = null;
+  else {
+    svCarteiraCli = {};
+    (c.data || []).forEach(x => { (svCarteiraCli[x.executivo_user_id] = svCarteiraCli[x.executivo_user_id] || new Set()).add(x.cliente); });
+  }
+  return true;
+}
+
+function svClientesDoUsuario(userId) {
+  if (!userId || !svCarteiraCli) return null;
+  return svCarteiraCli[userId] ? svCarteiraCli[userId].size : 0;
+}
+
+function svRotuloUsuario(u) {
+  const papel = u.papel || (u.role === "representante" ? "representante" : u.role);
+  return `${u.nome} (${papel})`;
+}
+
+function svOpcoesUsuario(selecionado, filtro) {
+  return `<option value="">— sem usuário —</option>` + svUsuarios.filter(filtro)
+    .map(u => `<option value="${escapeAttr(u.id)}"${u.id === selecionado ? " selected" : ""}>${escapeHtml(svRotuloUsuario(u))}</option>`).join("");
+}
+
+async function svSalvarUsuarioVendedor(vendedorId, userId) {
+  const v = svVendedores.find(x => x.id === vendedorId);
+  if (!v) return;
+  const { data, error } = await sb.from("sv_vendedores").update({ user_id: userId || null }).eq("id", vendedorId).select();
+  if (error) { toast("Erro ao salvar o usuário do vendedor: " + error.message + " (o SQL de vínculos já rodou?)"); svRenderVendedoresAdmin(); return; }
+  if (!data || data.length === 0) { toast("Não foi possível salvar (sem permissão)."); svRenderVendedoresAdmin(); return; }
+  v.userId = userId || "";
+  svRenderVendedoresAdmin();
+  svRenderVinculosAdmin();
+  toast("Usuário do vendedor salvo.");
+}
+
+function svRenderVinculosAdmin() {
+  const card = document.getElementById("svVinculosCard");
+  if (!card) return;
+  const reps = svUsuarios.filter(u => u.role === "representante");
+  const selRep = document.getElementById("svVincRep");
+  const selVend = document.getElementById("svVincVend");
+  const repAtual = selRep.value, vendAtual = selVend.value;
+  selRep.innerHTML = reps.length
+    ? reps.map(u => `<option value="${escapeAttr(u.id)}"${u.id === repAtual ? " selected" : ""}>${escapeHtml(u.nome)}</option>`).join("")
+    : `<option value="">Nenhum usuário com papel de representante</option>`;
+  selVend.innerHTML = svVendedores.length
+    ? svVendedores.map(v => `<option value="${escapeAttr(v.id)}"${v.id === vendAtual ? " selected" : ""}>${escapeHtml(v.nome)}${v.userId ? "" : " (sem usuário)"}</option>`).join("")
+    : `<option value="">Nenhum vendedor cadastrado</option>`;
+  document.getElementById("svBtnAddVinculo").disabled = !svVinculosOk || !reps.length || !svVendedores.length;
+
+  const aviso = document.getElementById("svVincAviso");
+  const semUsuario = svVendedores.filter(v => !v.userId && svVinculos.some(l => l.vendedorId === v.id));
+  if (!svVinculosOk) {
+    aviso.style.display = "block";
+    aviso.textContent = "A tabela de vínculos ainda não existe no banco (rode sql/sem_venda_vinculo_representante_vendedor.sql no Supabase).";
+  } else if (semUsuario.length) {
+    aviso.style.display = "block";
+    aviso.textContent = `Atenção: ${semUsuario.map(v => `"${v.nome}"`).join(", ")} não tem usuário da carteira (aba Vendedores internos). Enquanto isso, o representante vinculado a ele não vê cliente nenhum.`;
+  } else aviso.style.display = "none";
+
+  const n = svVinculos.length;
+  document.getElementById("svVincCount").textContent = n === 0 ? "" : `${n} ${n === 1 ? "vínculo" : "vínculos"}`;
+  document.getElementById("svVincEmpty").style.display = n === 0 ? "block" : "none";
+  const tbody = document.getElementById("svVincTbody");
+  tbody.innerHTML = svVinculos.map(l => {
+    const rep = svUsuarios.find(u => u.id === l.representanteId);
+    const v = svVendedores.find(x => x.id === l.vendedorId);
+    const c = v ? svClientesDoUsuario(v.userId) : null;
+    const cart = !v || !v.userId ? "vendedor sem usuário" : c === null ? "" : `${c} ${c === 1 ? "cliente" : "clientes"}`;
+    return `
+    <tr>
+      <td>${escapeHtml(rep ? rep.nome : "(usuário removido)")}</td>
+      <td>${escapeHtml(v ? v.nome : "(vendedor removido)")}</td>
+      <td>${cart}</td>
+      <td class="sv-acoes"><button type="button" class="sv-link" data-svvincdel="${escapeAttr(l.id)}">Remover vínculo</button></td>
+    </tr>`;
+  }).join("");
+  tbody.querySelectorAll("[data-svvincdel]").forEach(btn => {
+    btn.addEventListener("click", () => svRemoverVinculo(btn.dataset.svvincdel));
+  });
+
+  const selComo = document.getElementById("svVincComo");
+  const comoAtual = selComo.value;
+  selComo.innerHTML = reps.map(u => `<option value="${escapeAttr(u.id)}"${u.id === comoAtual ? " selected" : ""}>${escapeHtml(u.nome)}</option>`).join("");
+  svRenderPreviaVinculo();
+}
+
+// prévia: quais clientes o representante escolhido enxerga e quais viram "Outro executivo"
+function svRenderPreviaVinculo() {
+  const tbody = document.getElementById("svVincPrevTbody");
+  const repId = document.getElementById("svVincComo").value;
+  if (!svCarteiraCli) { tbody.innerHTML = `<tr><td colspan="2">Não foi possível ler as carteiras.</td></tr>`; return; }
+  const meus = {};
+  svVinculos.filter(l => l.representanteId === repId).forEach(l => {
+    const v = svVendedores.find(x => x.id === l.vendedorId);
+    if (v && v.userId && svCarteiraCli[v.userId]) svCarteiraCli[v.userId].forEach(c => { meus[c] = v.nome; });
+  });
+  const todos = [...new Set(Object.values(svCarteiraCli).flatMap(s => [...s]))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  tbody.innerHTML = todos.map(c => meus[c]
+    ? `<tr><td>${escapeHtml(c)}</td><td>Pode reservar (cliente de ${escapeHtml(meus[c])})</td></tr>`
+    : `<tr><td>${escapeHtml(c)}</td><td>Aparece como "Outro executivo"</td></tr>`).join("");
+}
+
+async function svAdicionarVinculo(e) {
+  e.preventDefault();
+  const botao = document.getElementById("svBtnAddVinculo");
+  if (botao.disabled) return;
+  botao.disabled = true;
+  try {
+    const representanteId = document.getElementById("svVincRep").value;
+    const vendedorId = document.getElementById("svVincVend").value;
+    if (!representanteId || !vendedorId) { toast("Escolha o representante e o vendedor."); return; }
+    if (svVinculos.some(l => l.representanteId === representanteId && l.vendedorId === vendedorId)) { toast("Esse vínculo já existe."); return; }
+    const { data, error } = await sb.from("sv_vinculos_representante")
+      .insert({ representante_user_id: representanteId, vendedor_id: vendedorId, created_by: currentUser ? currentUser.id : null }).select();
+    if (error) { toast("Erro ao vincular: " + error.message); return; }
+    if (!data || data.length === 0) { toast("Não foi possível vincular (sem permissão)."); return; }
+    svVinculos.push({ id: data[0].id, representanteId, vendedorId });
+    svRenderVinculosAdmin();
+    toast("Representante vinculado.");
+  } finally { botao.disabled = !svVinculosOk; }
+}
+
+async function svRemoverVinculo(id) {
+  const l = svVinculos.find(x => x.id === id);
+  if (!l) return;
+  const rep = svUsuarios.find(u => u.id === l.representanteId);
+  const v = svVendedores.find(x => x.id === l.vendedorId);
+  const ok = await confirmModal("Remover vínculo?", `${rep ? rep.nome : "O representante"} deixa de enxergar e reservar os clientes de ${v ? v.nome : "esse vendedor"}. As reservas que já foram feitas continuam como estão.`);
+  if (!ok) return;
+  const { data, error } = await sb.from("sv_vinculos_representante").delete().eq("id", id).select();
+  if (error) { toast("Erro ao remover o vínculo: " + error.message); return; }
+  if (!data || data.length === 0) { toast("Não foi possível remover (sem permissão ou já removido)."); return; }
+  svVinculos = svVinculos.filter(x => x.id !== id);
+  svRenderVinculosAdmin();
+  toast("Vínculo removido.");
 }
 
 async function svAdicionarVendedor(e) {
@@ -3589,10 +3758,11 @@ async function svAdicionarVendedor(e) {
     const { data, error } = await sb.from("sv_vendedores").insert({ id: uid("svven"), nome, created_by: currentUser ? currentUser.id : null }).select();
     if (error) { toast("Erro ao adicionar vendedor: " + error.message); return; }
     if (!data || data.length === 0) { toast("Não foi possível adicionar (sem permissão)."); return; }
-    svVendedores.push({ id: data[0].id, nome: data[0].nome });
+    svVendedores.push({ id: data[0].id, nome: data[0].nome, userId: data[0].user_id || "" });
     svVendedores.sort((a, b) => a.nome.localeCompare(b.nome));
     campo.value = "";
     svRenderVendedoresAdmin();
+    svRenderVinculosAdmin();
     toast("Vendedor adicionado.");
   } finally { botao.disabled = false; }
 }
@@ -3606,7 +3776,9 @@ async function svExcluirVendedor(id) {
   if (error) { toast("Erro ao excluir vendedor: " + error.message); return; }
   if (!data || data.length === 0) { toast("Não foi possível excluir (sem permissão ou já removido)."); return; }
   svVendedores = svVendedores.filter(x => x.id !== id);
+  svVinculos = svVinculos.filter(x => x.vendedorId !== id); // o banco apaga os vínculos junto (on delete cascade)
   svRenderVendedoresAdmin();
+  svRenderVinculosAdmin();
   toast("Vendedor removido.");
 }
 
@@ -4327,6 +4499,10 @@ function initSemVendaTelas() {
   document.getElementById("svFormVendedor").addEventListener("submit", svAdicionarVendedor);
   document.getElementById("svFormRepresentante").addEventListener("submit", svAdicionarRepresentante);
   document.getElementById("svFormTransportadora").addEventListener("submit", svAdicionarTransportadora);
+  if (document.getElementById("svFormVinculo")) { // HTML em cache antigo não derruba o sistema
+    document.getElementById("svFormVinculo").addEventListener("submit", svAdicionarVinculo);
+    document.getElementById("svVincComo").addEventListener("change", svRenderPreviaVinculo);
+  }
   svLigarReserva();
   if (document.getElementById("svEditResOverlay")) svLigarEdicaoReserva(); // se o HTML em cache for antigo, não derruba o sistema
   svLigarClientes();
