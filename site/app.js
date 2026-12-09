@@ -8619,7 +8619,8 @@ async function excluirClienteAtual() {
   // análise de crédito também impede excluir (o banco barra com erro cru de chave estrangeira): o histórico de
   // crédito não some com o cliente. Pra juntar com outro cadastro, a mesclagem leva as análises pro principal.
   const { count: qtdAnalises, error: erroAnalises } = await sb.from("credito_analises").select("id", { count: "exact", head: true }).eq("cliente", nome);
-  if (!erroAnalises && qtdAnalises) {
+  // administrador exclui mesmo assim: as análises são apagadas junto (sql/credito_analises_admin_exclui.sql)
+  if (!erroAnalises && qtdAnalises && !currentUserIsAdmin) {
     toast(`Não é possível excluir: esse cliente tem ${qtdAnalises} análise${qtdAnalises === 1 ? "" : "s"} de crédito registrada${qtdAnalises === 1 ? "" : "s"} (fica no Histórico de Crédito).`);
     return;
   }
@@ -8629,8 +8630,13 @@ async function excluirClienteAtual() {
     toast(`Não é possível excluir: esse cliente tem ${qtdArquivos} arquivo${qtdArquivos === 1 ? "" : "s"} anexado${qtdArquivos === 1 ? "" : "s"}. Peça a um administrador para remover os arquivos antes.`);
     return;
   }
-  const motivo = await motivoModal("Excluir cliente?", `Remover "${nome}" do cadastro? Informe o motivo da exclusão.`);
+  const apagaAnalises = !!(currentUserIsAdmin && !erroAnalises && qtdAnalises);
+  const motivo = await motivoModal("Excluir cliente?", `Remover "${nome}" do cadastro? Informe o motivo da exclusão.${apagaAnalises ? ` As ${qtdAnalises} análise${qtdAnalises === 1 ? "" : "s"} de crédito dele serão apagadas junto.` : ""}`);
   if (!motivo) return;
+  if (apagaAnalises) {
+    const { error: errAn } = await sb.from("credito_analises").delete().eq("cliente", nome);
+    if (errAn) { toast("Não consegui apagar as análises de crédito (falta rodar sql/credito_analises_admin_exclui.sql?): " + errAn.message, 7000); return; }
+  }
   const { error } = await sb.from("clientes").delete().eq("nome", nome);
   if (error) { toast("Erro ao excluir: " + error.message); return; }
   await registrarLog("clientes", nome, "exclusao", motivo, nome);
