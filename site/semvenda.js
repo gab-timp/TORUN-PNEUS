@@ -3556,7 +3556,7 @@ function svCarregarVendedores() {
 async function svAoAbrirAdministracao() {
   const tarefas = [];
   if (document.getElementById("svVendedoresCard")) {
-    // vendedores + usuários + carteiras + vínculos: a coluna "Usuário da carteira" e a aba de vínculos usam os quatro
+    // vendedores + usuários + carteiras + vínculos: a coluna "Usuário (dono da carteira)" e a aba de vínculos usam os quatro
     tarefas.push(Promise.all([svCarregarVendedores(), svCarregarVinculos()]).then(([ok]) => {
       if (ok) { svRenderVendedoresAdmin(); svRenderVinculosAdmin(); }
     }));

@@ -3628,7 +3628,7 @@
       <div class="card" id="svVendedoresCard" data-admsec="sv" data-svtab="vend" style="display:none;">
         <div class="card-head"><h2>Vendedores internos</h2><span class="sv-tag-sistema">Sem Venda</span></div>
         <div class="note">É a lista que aparece em "Vendedor interno" na Reserva do Sem Venda. Tirar um nome daqui não muda as reservas que já foram feitas com ele.</div>
-        <div class="note">"Usuário da carteira" diz quem é essa pessoa no sistema: os clientes dela são os da carteira desse usuário no CRM, e é isso que um representante vinculado a ela enxerga (aba Vínculos de representantes).</div>
+        <div class="note">"Usuário (dono da carteira)" diz quem é essa pessoa no sistema (o próprio vendedor, nunca o representante): os clientes dela são os da carteira desse usuário no CRM, e é isso que um representante vinculado a ela enxerga (aba Vínculos de representantes).</div>
         <form id="svFormVendedor" class="form-row sv-vend-form">
           <div class="field grow">
             <label>Nome do vendedor</label>
@@ -3641,7 +3641,7 @@
         <div class="note" id="svVendCount"></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Nome</th><th>Usuário da carteira</th><th>Clientes</th><th></th></tr></thead>
+            <thead><tr><th>Nome</th><th>Usuário (dono da carteira)</th><th>Clientes</th><th></th></tr></thead>
             <tbody id="svVendTbody"></tbody>
           </table>
         </div>
@@ -5505,7 +5505,7 @@
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
 <script src="semvenda.js?v=86"></script>
-<script src="semvenda-relatorios.js?v=3"></script>
+<script src="semvenda-relatorios.js?v=2"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="transferir-estoque.js?v=5"></script>
 <script src="crm.js?v=52"></script>
