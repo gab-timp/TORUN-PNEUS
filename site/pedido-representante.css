@@ -144,6 +144,13 @@
 .rep-credito-msg b{display:block; font-size:13.5px; font-weight:800; margin-bottom:2px;}
 .rep-credito.ruim .rep-credito-msg{color:var(--danger-deep);}
 .rep-credito.aviso .rep-credito-msg{color:var(--warning);}
+/* os fundos ok/aviso/ruim são claros nos dois temas: o texto precisa ser escuro, senão some no tema escuro */
+.rep-credito.ok, .rep-credito.aviso, .rep-credito.ruim{color:#161616;}
+.rep-credito.ok .rep-credito-topo, .rep-credito.aviso .rep-credito-topo, .rep-credito.ruim .rep-credito-topo,
+.rep-credito.ok .rep-credito-nums b, .rep-credito.aviso .rep-credito-nums b, .rep-credito.ruim .rep-credito-nums b{color:#161616;}
+.rep-credito.ok .rep-credito-nums small, .rep-credito.aviso .rep-credito-nums small, .rep-credito.ruim .rep-credito-nums small,
+.rep-credito.ok .rep-credito-legenda, .rep-credito.aviso .rep-credito-legenda, .rep-credito.ruim .rep-credito-legenda{color:#4A4A4A;}
+.rep-credito.ruim .rep-credito-msg b{color:var(--danger-deep);}
 
 .rep-doc-itens-box{padding:20px;}
 .rep-doc-itens-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;}
