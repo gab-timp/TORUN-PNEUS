@@ -10739,6 +10739,56 @@ function initForms() {
   freteInput.addEventListener("input", () => { delete freteInput.dataset.auto; mostrarHintFrete(""); });
   transpInput.addEventListener("input", () => { delete transpInput.dataset.auto; });
 
+  // Dados do pedido puxados pela NF de venda: o pedido (card de Entregas) que tem essa mesma NF
+  // preenche pedido, cliente, vendedor, quantidade, valor e forma de pagamento da venda.
+  // Só preenche campo VAZIO -- nunca sobrescreve o que foi digitado à mão.
+  const puxarDadosDoPedidoPelaNF = () => {
+    const nfRef = refDocCanonica(document.getElementById("venNF").value);
+    if (!nfRef) return;
+    const candidatos = state.entregas.filter(en => en.numeroNF && refDocCanonica(en.numeroNF) === nfRef);
+    const ped = candidatos.find(en => !en.cancelado) || candidatos[0];
+    if (!ped) return;
+    const vazio = (id) => !String(document.getElementById(id).value || "").trim();
+    const preenchidos = [];
+    if (vazio("venPedido") && ped.numeroPedido) {
+      document.getElementById("venPedido").value = ped.numeroPedido;
+      preenchidos.push("pedido");
+    }
+    if (vazio("venCliente") && ped.cliente) {
+      document.getElementById("venCliente").value = ped.cliente;
+      preenchidos.push("cliente");
+    }
+    if (vazio("venVendedor") && ped.vendedor) {
+      const sel = document.getElementById("venVendedor");
+      preencherVendedorSelect(sel, ped.vendedor);
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      preenchidos.push("vendedor");
+    }
+    const itens = ped.itens || [];
+    const qtd = itens.reduce((a, it) => a + (Number(it.quantidade) || 0), 0);
+    if (vazio("venQtd") && qtd > 0) {
+      document.getElementById("venQtd").value = qtd;
+      preenchidos.push("quantidade");
+    }
+    const temPreco = itens.some(it => it.valorUnitario != null);
+    const total = itens.reduce((a, it) => a + (Number(it.valorTotal) || 0), 0);
+    if (vazio("venValor") && temPreco && total > 0) {
+      const campo = document.getElementById("venValor");
+      campo.value = Math.round(total * 100) / 100;
+      campo.dispatchEvent(new Event("input", { bubbles: true })); // recalcula a comissão
+      preenchidos.push("valor");
+    }
+    const selForma = document.getElementById("venFormaPagamento");
+    if (!selForma.value && ped.formaPagamento && Array.from(selForma.options).some(o => o.value === ped.formaPagamento)) {
+      selForma.value = ped.formaPagamento;
+      selForma.dispatchEvent(new Event("change", { bubbles: true })); // abre parcelas etc.
+      preenchidos.push("forma de pagamento");
+    }
+    if (preenchidos.includes("pedido")) puxarFretePelaCotacao(); // o nº do pedido acabou de entrar: tenta o frete cotado por ele
+    if (preenchidos.length) toast(`Dados puxados do pedido da NF ${ped.numeroNF}: ${preenchidos.join(", ")}. Confira antes de salvar.`);
+  };
+  document.getElementById("venNF").addEventListener("change", puxarDadosDoPedidoPelaNF);
+
   // comissão sempre sai do valor da venda, nunca do valor recebido (Boleto Trademaster inclusive)
   const comissaoCampo = document.getElementById("venComissaoCalc");
   document.getElementById("venComissaoPct").addEventListener("input", () => {
