@@ -550,7 +550,7 @@ function rastreioEventoFromRow(r) {
   return { id: r.id, entregaId: r.entrega_id, texto: r.texto || "", ocorridoEm: r.ocorrido_em, createdAt: r.created_at, anexoPath: r.anexo_path || null, anexoNome: r.anexo_nome || null };
 }
 function precoFromRow(r) {
-  return { id: r.id, codigo: r.codigo, regiao: r.regiao, tipoCliente: r.tipo_cliente, condicaoPagamento: r.condicao_pagamento, preco: Number(r.preco) };
+  return { id: r.id, codigo: r.codigo, regiao: r.regiao, tipoCliente: r.tipo_cliente, condicaoPagamento: r.condicao_pagamento, frete: r.frete || FRETE_PADRAO, preco: Number(r.preco) };
 }
 function movimentoFromRow(r) {
   return {
@@ -749,6 +749,10 @@ const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
 const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
 const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA", "INDUSTRIA"];
 const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda TTD/Consumo Contribuinte", CONSUMO: "Consumo", INDUSTRIA: "Indústria" };
+// Cada preço é de uma tabela de frete: CIF (frete incluso) ou FOB (cliente retira / paga o frete).
+// As condições de pagamento e as regiões são as mesmas nas duas.
+const FRETE_OPCOES = ["CIF", "FOB"];
+const FRETE_PADRAO = "CIF";
 // Regiões da tabela Indústria (só pneu Cargas/TBR); as demais tabelas usam CATALOGO_REGIOES.
 const CATALOGO_REGIOES_INDUSTRIA = ["SC", "RS", "PR", "SP", "MG"];
 // união das regiões, para os seletores de região que não dependem de um tipo (filtros, pedido, relatório)
@@ -757,13 +761,15 @@ function regioesDoTipo(tipo) { return tipo === "INDUSTRIA" ? CATALOGO_REGIOES_IN
 
 const PRECO_ABA_LABEL = TIPO_CLIENTE_LABEL;
 
-function getPrecoProduto(codigo, regiao, tipoCliente, condicaoPagamento) {
-  const p = state.produtos_precos.find(x => x.codigo === codigo && x.regiao === regiao && x.tipoCliente === tipoCliente && x.condicaoPagamento === condicaoPagamento);
+function getPrecoProduto(codigo, regiao, tipoCliente, condicaoPagamento, frete) {
+  const f = frete || FRETE_PADRAO;
+  const p = state.produtos_precos.find(x => x.codigo === codigo && x.regiao === regiao && x.tipoCliente === tipoCliente && x.condicaoPagamento === condicaoPagamento && x.frete === f);
   return p ? p.preco : null;
 }
 
-function getPrecosDoProduto(codigo, tipoCliente) {
-  return state.produtos_precos.filter(p => p.codigo === codigo && (!tipoCliente || p.tipoCliente === tipoCliente));
+// `frete` vazio = as duas tabelas (CIF e FOB) juntas.
+function getPrecosDoProduto(codigo, tipoCliente, frete) {
+  return state.produtos_precos.filter(p => p.codigo === codigo && (!tipoCliente || p.tipoCliente === tipoCliente) && (!frete || p.frete === frete));
 }
 
 function fotoProdutoUrl(fotoPath) {
@@ -3023,10 +3029,11 @@ function populateCatalogoTipoCliente() {
   });
 }
 
-function buildPrecoMatrixHtml(codigo, tipoCliente) {
-  const precos = getPrecosDoProduto(codigo, tipoCliente);
+function buildPrecoMatrixHtml(codigo, tipoCliente, frete) {
+  const f = frete || FRETE_PADRAO;
+  const precos = getPrecosDoProduto(codigo, tipoCliente, f);
   if (precos.length === 0) {
-    return `<div class="muted" style="padding:8px 0;">Nenhum preço cadastrado para este produto (${escapeHtml(TIPO_CLIENTE_LABEL[tipoCliente] || tipoCliente)}) ainda.</div>`;
+    return `<div class="muted" style="padding:8px 0;">Nenhum preço ${f} cadastrado para este produto (${escapeHtml(TIPO_CLIENTE_LABEL[tipoCliente] || tipoCliente)}) ainda.</div>`;
   }
   const regs = regioesDoTipo(tipoCliente);
   const linhas = CATALOGO_CONDICOES.map(cond => {
@@ -3047,11 +3054,14 @@ function buildPrecoMatrixHtml(codigo, tipoCliente) {
 // as 3 de uma vez. `precosExistentes` = linhas de produtos_precos do produto
 // (array vazio quando é produto novo).
 function buildPrecoEditorHtml(precosExistentes) {
+  const fretes = FRETE_OPCOES.map((f, i) =>
+    `<button type="button" class="preco-editor-frete-btn${i === 0 ? " ativo" : ""}" data-frete="${escapeAttr(f)}"><b>${f}</b><small>${f === "CIF" ? "frete incluso" : "cliente paga o frete"}</small></button>`
+  ).join("");
   const tabs = TIPO_CLIENTE_OPCOES.map((tipo, i) =>
     `<button type="button" class="preco-editor-tab${i === 0 ? " ativo" : ""}" data-tipo="${escapeAttr(tipo)}">${escapeHtml(PRECO_ABA_LABEL[tipo])}</button>`
   ).join("");
-  const grades = TIPO_CLIENTE_OPCOES.map((tipo, i) => {
-    const precos = (precosExistentes || []).filter(p => p.tipoCliente === tipo);
+  const grades = FRETE_OPCOES.flatMap(frete => TIPO_CLIENTE_OPCOES.map((tipo, i) => {
+    const precos = (precosExistentes || []).filter(p => p.tipoCliente === tipo && p.frete === frete);
     const regs = regioesDoTipo(tipo);
     const linhas = CATALOGO_CONDICOES.map(cond => {
       const cells = regs.map(r => {
@@ -3060,14 +3070,16 @@ function buildPrecoEditorHtml(precosExistentes) {
       }).join("");
       return `<tr><td class="mono">${escapeHtml(cond)}</td>${cells}</tr>`;
     }).join("");
-    return `<div class="preco-editor-grade" data-tipo="${escapeAttr(tipo)}"${i === 0 ? "" : " hidden"}>
+    return `<div class="preco-editor-grade" data-frete="${escapeAttr(frete)}" data-tipo="${escapeAttr(tipo)}"${frete === FRETE_OPCOES[0] && i === 0 ? "" : " hidden"}>
       <div class="table-wrap"><table class="catalogo-preco-table catalogo-preco-table-edit">
         <thead><tr><th>Condição</th>${regs.map(r => `<th>${escapeHtml(r)}</th>`).join("")}</tr></thead>
         <tbody>${linhas}</tbody>
       </table></div>
     </div>`;
-  }).join("");
-  return `<div class="preco-editor-tabs">${tabs}</div>${grades}`;
+  })).join("");
+  return `<div class="preco-editor-frete" role="group" aria-label="Tabela de frete">${fretes}</div>
+    <div class="note preco-editor-frete-nota">Editando a tabela <b data-freteatual>${FRETE_OPCOES[0]}</b>. As condições de pagamento são as mesmas nas duas; o que muda é o preço.</div>
+    <div class="preco-editor-tabs">${tabs}</div>${grades}`;
 }
 
 // Esconde no editor as abas que não valem para a categoria do produto (Consumo = só Passeio, Indústria = só
@@ -3088,11 +3100,26 @@ function aplicarCategoriaPrecoEditor(container, categoria) {
 }
 
 function wirePrecoEditor(container) {
+  // mostra só a grade do frete + tipo de cliente ativos; as outras ficam no DOM com o que foi digitado
+  const atualizar = () => {
+    const fAtivo = container.querySelector(".preco-editor-frete-btn.ativo");
+    const tAtivo = container.querySelector(".preco-editor-tab.ativo");
+    const frete = fAtivo ? fAtivo.dataset.frete : FRETE_OPCOES[0];
+    const tipo = tAtivo ? tAtivo.dataset.tipo : TIPO_CLIENTE_OPCOES[0];
+    container.querySelectorAll(".preco-editor-grade").forEach(g => { g.hidden = g.dataset.frete !== frete || g.dataset.tipo !== tipo; });
+    const rotulo = container.querySelector("[data-freteatual]");
+    if (rotulo) rotulo.textContent = frete;
+  };
   container.querySelectorAll(".preco-editor-tab").forEach(tab => {
     tab.addEventListener("click", () => {
-      const tipo = tab.dataset.tipo;
       container.querySelectorAll(".preco-editor-tab").forEach(t => t.classList.toggle("ativo", t === tab));
-      container.querySelectorAll(".preco-editor-grade").forEach(g => { g.hidden = g.dataset.tipo !== tipo; });
+      atualizar();
+    });
+  });
+  container.querySelectorAll(".preco-editor-frete-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      container.querySelectorAll(".preco-editor-frete-btn").forEach(b => b.classList.toggle("ativo", b === btn));
+      atualizar();
     });
   });
 }
@@ -3110,24 +3137,24 @@ function coletarPrecosEditor(container, codigo) {
   const upserts = [];
   const remocoesIds = [];
   const invalidos = [];
-  TIPO_CLIENTE_OPCOES.forEach(tipo => {
-    const grade = container.querySelector(`.preco-editor-grade[data-tipo="${tipo}"]`);
+  FRETE_OPCOES.forEach(frete => TIPO_CLIENTE_OPCOES.forEach(tipo => {
+    const grade = container.querySelector(`.preco-editor-grade[data-frete="${frete}"][data-tipo="${tipo}"]`);
     if (!grade) return;
     const abaTipo = container.querySelector(`.preco-editor-tab[data-tipo="${tipo}"]`);
     if (abaTipo && abaTipo.style.display === "none") return; // aba escondida pela categoria: não mexe nesses preços
-    const existentes = getPrecosDoProduto(codigo, tipo);
+    const existentes = getPrecosDoProduto(codigo, tipo, frete);
     grade.querySelectorAll(".catalogo-preco-input").forEach(inp => {
       const regiao = inp.dataset.regiao, condicao = inp.dataset.condicao;
       const existente = existentes.find(x => x.regiao === regiao && x.condicaoPagamento === condicao);
       const raw = inp.value.trim();
       if (raw === "") { if (existente) remocoesIds.push(existente.id); return; }
       const valor = parseFloat(raw.replace(",", "."));
-      if (!(valor >= 0)) { invalidos.push(`${PRECO_ABA_LABEL[tipo]} · ${regiao} · ${condicao}`); return; }
+      if (!(valor >= 0)) { invalidos.push(`${frete} · ${PRECO_ABA_LABEL[tipo]} · ${regiao} · ${condicao}`); return; }
       if (!existente || existente.preco !== valor) {
-        upserts.push({ codigo, regiao, tipo_cliente: tipo, condicao_pagamento: condicao, preco: valor, atualizado_em: new Date().toISOString() });
+        upserts.push({ codigo, regiao, tipo_cliente: tipo, condicao_pagamento: condicao, frete, preco: valor, atualizado_em: new Date().toISOString() });
       }
     });
-  });
+  }));
   return { upserts, remocoesIds, invalidos };
 }
 
@@ -3139,7 +3166,7 @@ async function salvarPrecosProduto(container, codigo) {
   const { upserts, remocoesIds, invalidos } = coletarPrecosEditor(container, codigo);
   let mexeu = false;
   if (upserts.length) {
-    const { error } = await sb.from("produtos_precos").upsert(upserts, { onConflict: "codigo,regiao,tipo_cliente,condicao_pagamento" });
+    const { error } = await sb.from("produtos_precos").upsert(upserts, { onConflict: "codigo,regiao,tipo_cliente,condicao_pagamento,frete" });
     if (error) { toast("Erro ao salvar preços: " + error.message); return { ok: false, mexeu: false, invalidos }; }
     mexeu = true;
   }
@@ -3235,6 +3262,7 @@ function renderCatalogo() {
   const categoria = document.getElementById("catFiltroCategoria").value;
   const condicao = document.getElementById("catCondicao").value;
   const regiao = document.getElementById("catRegiao").value;
+  const frete = document.getElementById("catFrete").value || FRETE_PADRAO;
   const tipoSelecionado = document.getElementById("catTipoCliente").value || "CONSUMO";
   // "Todos os tipos": lista todos os pneus e o card mostra em quais tipos há preço, sem
   // valores. Nesse modo o tipo concreto abaixo nunca é usado pra ler preço (tipoFiltro = "").
@@ -3259,7 +3287,7 @@ function renderCatalogo() {
   const rowsAntesFiltroPreco = rows.length;
   rows = rows.filter(p => !codigosComPreco.has(p.codigo)
     ? (!condicao && !regiao)
-    : getPrecosDoProduto(p.codigo, tipoFiltro).some(x =>
+    : getPrecosDoProduto(p.codigo, tipoFiltro, frete).some(x =>
         (!condicao || x.condicaoPagamento === condicao) && (!regiao || x.regiao === regiao)
       ));
 
@@ -3274,7 +3302,7 @@ function renderCatalogo() {
   if (ocultos) {
     partesContador.push(`<span class="aviso-oculto">${condicao || regiao
       ? `${fmt(ocultos)} sem preço que bata com os filtros de preço`
-      : `${fmt(ocultos)} ${ocultos === 1 ? "tem" : "têm"} preço só de outro tipo de cliente — escolha "Todos os tipos" para ver`}</span>`);
+      : `${fmt(ocultos)} ${ocultos === 1 ? "tem" : "têm"} preço só de outro tipo de cliente ou da outra tabela de frete — escolha "Todos os tipos" para ver`}</span>`);
   }
   document.getElementById("catalogoContador").innerHTML = partesContador.map(t => `<span>${t}</span>`).join("");
 
@@ -3318,18 +3346,18 @@ function renderCatalogo() {
     // modo "Todos os tipos": um chip por tipo de cliente, marcado quando o pneu tem preço daquele
     // tipo (respeitando os filtros de condição/região, se ligados) -- igual à regra da lista.
     const chipsTipos = todosTipos ? TIPO_CLIENTE_OPCOES.filter(t => tipoValeParaCategoria(t, p.categoria)).map(t => {
-      const tem = getPrecosDoProduto(p.codigo, t).some(x =>
+      const tem = getPrecosDoProduto(p.codigo, t, frete).some(x =>
         (!condicao || x.condicaoPagamento === condicao) && (!regiao || x.regiao === regiao));
       return `<span class="cat-tipo-chip${tem ? " tem" : ""}">${tem ? "✓ " : "— "}${escapeHtml(TIPO_CLIENTE_LABEL[t])}</span>`;
     }).join("") : "";
-    const temPrecoNestaCondicao = getPrecosDoProduto(p.codigo, tipoCliente)
+    const temPrecoNestaCondicao = getPrecosDoProduto(p.codigo, tipoCliente, frete)
       .some(x => x.condicaoPagamento === condicaoAtual && (!regiao || x.regiao === regiao));
     // Card compacto: só as regiões COM preço pra essa condição (linha "—"
     // escondida, a pedido do usuário). Com região filtrada, mostra só ela.
     // A tabela "Ver todos os prazos" continua mostrando tudo, com "—".
     const precoPorRegiao = temPrecoNestaCondicao ? regioesDoTipo(tipoCliente)
       .filter(r => !regiao || r === regiao)
-      .map(r => ({ r, preco: getPrecoProduto(p.codigo, r, tipoCliente, condicaoAtual) }))
+      .map(r => ({ r, preco: getPrecoProduto(p.codigo, r, tipoCliente, condicaoAtual, frete) }))
       .filter(x => x.preco !== null)
       .map(({ r, preco }) => `<div class="catalogo-prazo-row">
         <span>${escapeHtml(r)}</span>
@@ -3376,14 +3404,14 @@ function renderCatalogo() {
         <div class="catalogo-preco-condicao">Preços cadastrados</div>
         <div class="cat-tipos">${chipsTipos}</div>
         <div class="cat-dica">Escolha um tipo de cliente acima para ver os valores.</div>` : `
-        <div class="catalogo-preco-condicao">Preço —${escapeHtml(TIPO_CLIENTE_LABEL[tipoCliente] || tipoCliente)} · ${escapeHtml(condicaoAtual)}${regiao ? ` · ${escapeHtml(regiao)}` : ""}</div>
+        <div class="catalogo-preco-condicao">Preço ${frete} —${escapeHtml(TIPO_CLIENTE_LABEL[tipoCliente] || tipoCliente)} · ${escapeHtml(condicaoAtual)}${regiao ? ` · ${escapeHtml(regiao)}` : ""}</div>
         ${temPrecoNestaCondicao
           ? `<div class="catalogo-prazos-lista aberto">${precoPorRegiao}</div>`
           : `<div class="catalogo-preco-aviso">Tem preço de ${escapeHtml(TIPO_CLIENTE_LABEL[tipoCliente] || tipoCliente)}, mas não pra "${escapeHtml(condicaoAtual)}"${regiao ? ` na região ${escapeHtml(regiao)}` : ""}. Veja "Ver todos os prazos" abaixo.</div>`}
 
         <button type="button" class="btn small outline" style="width:100%;margin-top:10px;" data-toggleprazos="${escapeAttr(p.codigo)}">${aberto ? "Ocultar todos os prazos" : "Ver todos os prazos"}</button>
         <div class="catalogo-prazos-matriz" data-prazoslista="${escapeAttr(p.codigo)}" style="display:${aberto ? "" : "none"};">
-          ${aberto ? buildPrecoMatrixHtml(p.codigo, tipoCliente) : ""}
+          ${aberto ? buildPrecoMatrixHtml(p.codigo, tipoCliente, frete) : ""}
         </div>`}
         </div>
       </div>
@@ -3816,7 +3844,8 @@ async function gerarCatalogoPdf(rotulos) {
 
 function renderCatalogoModalPrecos(codigo) {
   const tipoCliente = document.getElementById("catalogoModalTipoCliente").value || "CONSUMO";
-  document.getElementById("catalogoModalPrecoWrap").innerHTML = buildPrecoMatrixHtml(codigo, tipoCliente);
+  const frete = document.getElementById("catalogoModalFrete").value || FRETE_PADRAO;
+  document.getElementById("catalogoModalPrecoWrap").innerHTML = buildPrecoMatrixHtml(codigo, tipoCliente, frete);
 }
 
 function openCatalogoModal(codigo) {
@@ -3853,6 +3882,7 @@ function openCatalogoModal(codigo) {
   document.getElementById("catalogoModalSituacaoPill").style.display = p.situacao === "DESCONTINUADO" ? "inline-flex" : "none";
 
   populateCatalogoTipoCliente();
+  document.getElementById("catalogoModalFrete").value = document.getElementById("catFrete").value || FRETE_PADRAO; // abre na tabela que a tela está mostrando
   const selTipoModal = document.getElementById("catalogoModalTipoCliente");
   Array.from(selTipoModal.options).forEach(o => { o.hidden = !tipoValeParaCategoria(o.value, p.categoria); });
   if (selTipoModal.options[selTipoModal.selectedIndex] && selTipoModal.options[selTipoModal.selectedIndex].hidden) selTipoModal.value = "FROTA";
@@ -4013,9 +4043,10 @@ function initCatalogo() {
   // O modal do Catálogo é só leitura -- preço e fotos são editados no drawer
   // "Editar produto" (aba Produtos). Aqui o seletor de tipo de cliente só troca
   // a tabela de preços exibida.
-  document.getElementById("catalogoModalTipoCliente").addEventListener("change", () => {
+  ["catalogoModalTipoCliente", "catalogoModalFrete"].forEach(id => document.getElementById(id).addEventListener("change", () => {
     if (catalogoEditingCodigo) renderCatalogoModalPrecos(catalogoEditingCodigo);
-  });
+  }));
+  document.getElementById("catFrete").addEventListener("change", renderCatalogo);
 }
 
 /* ---------------- render: FRETES ---------------- */
@@ -12088,6 +12119,8 @@ const REPORT_DEFS = {
     hasDateRange: false,
     noLogo: true, // pra poder repassar a clientes sem a marca Torun aparecer
     build(de, ate, tipoCliente, codigos, agrupar, condicao, regiao) {
+      // o cartão não tem "agrupar": o select .report-agrupar dele é a tabela de frete (CIF/FOB), que chega aqui
+      const frete = agrupar === "FOB" ? "FOB" : FRETE_PADRAO;
       const columns = [
         { key: "codigo", label: "Código" },
         { key: "medida", label: "Medida" },
@@ -12103,9 +12136,10 @@ const REPORT_DEFS = {
       // só entra na lista quem tem preço cadastrado pra essa combinação exata --
       // uma linha sem preço não serve pra uma lista de preços.
       const rows = produtos
-        .map(p => ({ codigo: p.codigo, medida: p.medida, saldo: p.saldo, preco: getPrecoProduto(p.codigo, regiao, tipo, cond) }))
+        .map(p => ({ codigo: p.codigo, medida: p.medida, saldo: p.saldo, preco: getPrecoProduto(p.codigo, regiao, tipo, cond, frete) }))
         .filter(r => r.preco !== null);
       const summaryLines = [
+        { label: "Tabela de frete", value: frete },
         { label: "Tipo de cliente", value: TIPO_CLIENTE_LABEL[tipo] || tipo },
         { label: "Condição de pagamento", value: cond },
         { label: "Região", value: regiao },

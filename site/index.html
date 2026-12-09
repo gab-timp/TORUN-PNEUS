@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=209">
+<link rel="stylesheet" href="styles.css?v=210">
 <link rel="stylesheet" href="semvenda.css?v=48">
 <link rel="stylesheet" href="crm.css?v=49">
 <link rel="stylesheet" href="usuarios.css?v=13">
@@ -2091,6 +2091,13 @@
             </select>
           </div>
           <div class="field">
+            <label>Tabela de frete</label>
+            <select id="catFrete">
+              <option value="CIF">CIF (frete incluso)</option>
+              <option value="FOB">FOB (cliente paga o frete)</option>
+            </select>
+          </div>
+          <div class="field">
             <label>Tipo de cliente</label>
             <select id="catTipoCliente"></select>
           </div>
@@ -3372,6 +3379,13 @@
           <div class="card-head"><h2>Relatório de Preço</h2></div>
           <div class="note">Código, medida, quantidade em estoque e preço — sem o logo da Torun, pra poder repassar a clientes. Escolha o tipo de cliente, a condição de pagamento e a região (cada combinação tem um preço próprio, definido no Catálogo).</div>
           <div class="form-row">
+            <div class="field">
+              <label>Tabela de frete</label>
+              <select class="report-agrupar">
+                <option value="CIF">CIF (frete incluso)</option>
+                <option value="FOB">FOB (cliente paga o frete)</option>
+              </select>
+            </div>
             <div class="field">
               <label>Tipo de cliente</label>
               <select class="report-filtro">
@@ -5255,6 +5269,7 @@
     <div class="catalogo-modal-section">
       <div class="catalogo-modal-section-head">
         <h4>Preços por região e condição de pagamento</h4>
+        <select id="catalogoModalFrete" style="font-size:12px;"><option value="CIF">CIF</option><option value="FOB">FOB</option></select>
         <select id="catalogoModalTipoCliente" style="font-size:12px;"></select>
       </div>
       <div id="catalogoModalPrecoWrap" style="max-height:280px; overflow-y:auto;"></div>
@@ -5505,7 +5520,7 @@
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
 <script src="semvenda.js?v=86"></script>
-<script src="semvenda-relatorios.js?v=2"></script>
+<script src="semvenda-relatorios.js?v=3"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="transferir-estoque.js?v=5"></script>
 <script src="crm.js?v=52"></script>
@@ -5522,6 +5537,6 @@
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="usuarios.js?v=21"></script>
-<script src="app.js?v=341"></script>
+<script src="app.js?v=342"></script>
 </body>
 </html>

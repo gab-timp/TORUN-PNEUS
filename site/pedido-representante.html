@@ -243,7 +243,7 @@
             <label>Condição de parcelamento</label>
             <input type="text" id="repCondicaoParcelamento" placeholder="Ex.: 20/40/60">
           </div>
-          <div class="note">Escolha o parcelamento pra completar o preenchimento do valor unitário ao selecionar um produto.</div>
+          <div class="note">Escolha o <b>frete</b> (CIF ou FOB), a região, o tipo de cliente e o parcelamento pra completar o valor unitário ao selecionar um produto — CIF e FOB têm tabelas de preço diferentes.</div>
         </div>
         <div class="rep-itens-table-wrap">
           <table class="rep-itens-table rep-itens-table-pedido">
@@ -328,6 +328,13 @@
           </select>
         </div>
         <div class="field">
+          <label>Tabela de frete</label>
+          <select id="repCatFrete">
+            <option value="CIF">CIF (frete incluso)</option>
+            <option value="FOB">FOB (cliente paga o frete)</option>
+          </select>
+        </div>
+        <div class="field">
           <label>Tipo de cliente</label>
           <select id="repCatTipoClienteView"></select>
         </div>
@@ -372,6 +379,13 @@
       <h2>Relatório de Preço</h2>
       <div class="note">Gera um PDF com o preço dos pneus que você tem em estoque, pra mandar pro cliente. Só entram pneus com preço cadastrado pra essa combinação.</div>
       <div class="form-row">
+        <div class="field">
+          <label>Tabela de frete</label>
+          <select id="repRelPrecoFrete">
+            <option value="CIF">CIF (frete incluso)</option>
+            <option value="FOB">FOB (cliente paga o frete)</option>
+          </select>
+        </div>
         <div class="field">
           <label>Tipo de cliente</label>
           <select id="repRelPrecoTipoCliente"></select>
@@ -843,6 +857,7 @@
       <div class="catalogo-modal-section">
         <div class="catalogo-modal-section-head">
           <h4>Preços por região e parcelamento</h4>
+          <select id="repCatalogoModalFrete" style="font-size:12px;"><option value="CIF">CIF</option><option value="FOB">FOB</option></select>
           <select id="repCatalogoModalTipoCliente" style="font-size:12px;"></select>
         </div>
         <div id="repCatalogoModalPrecoWrap" style="max-height:280px; overflow-y:auto;"></div>
@@ -969,6 +984,6 @@
 
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
-<script src="pedido-representante.js?v=84"></script>
+<script src="pedido-representante.js?v=85"></script>
 </body>
 </html>

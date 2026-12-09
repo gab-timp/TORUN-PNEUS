@@ -2447,6 +2447,15 @@ body.rom-popup-aberto #confirmOverlay, body.rom-popup-aberto #toast{z-index:130;
 }
 .preco-editor-tab.ativo{background:var(--orange); border-color:var(--orange); color:var(--white);}
 .preco-editor-grade[hidden]{display:none;}
+.preco-editor-frete{display:inline-flex; margin-bottom:8px; border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+.preco-editor-frete-btn{
+  font:inherit; padding:7px 18px; border:0; background:var(--surface); color:var(--ink-soft); cursor:pointer;
+  display:flex; flex-direction:column; align-items:center; line-height:1.2;
+}
+.preco-editor-frete-btn + .preco-editor-frete-btn{border-left:1px solid var(--line);}
+.preco-editor-frete-btn small{font-size:10px; font-weight:400; opacity:.8;}
+.preco-editor-frete-btn.ativo{background:var(--ink); color:var(--surface);}
+.preco-editor-frete-nota{margin:0 0 10px;}
 .catalogo-prazo-row{
   display:flex; justify-content:space-between; padding:5px 0; font-size:12.5px;
   border-bottom:1px solid var(--paper-2);
