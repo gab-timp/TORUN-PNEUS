@@ -88,18 +88,20 @@ const SV_REPORT_DEFS = {
       procs.sort((a, b) => (a.dataChegada || "9999").localeCompare(b.dataChegada || "9999") || a.numeroProcesso.localeCompare(b.numeroProcesso));
 
       const columns = [
-        { key: "processo", label: "Processo", mono: true, width: 58 },
-        { key: "status", label: "Status", width: 92 },
-        { key: "armazem", label: "Armazém", width: 62 },
-        { key: "chegada", label: "Chegada", mono: true, width: 66 },
-        { key: "codigo", label: "Código", mono: true, width: 56 },
-        { key: "medida", label: "Medida", width: 120 },
-        { key: "marca", label: "Marca", width: 64 },
-        { key: "qtd", label: "Qtd", numeric: true, width: 40 },
-        { key: "comprometido", label: "Reservado/vendido", labelPdf: "Res./vend.", numeric: true, width: 50 },
-        { key: "livre", label: "Livre", numeric: true, width: 42 },
-        { key: "custoUnit", label: "Custo unit.", money: true, width: 66 },
-        { key: "custoTotal", label: "Custo total", money: true, width: 78 }
+        // colunas do processo: mescladas no PDF (uma célula por processo, como no Varejo)
+        { key: "processo", label: "Processo", merge: true, mono: true, width: 66 },
+        { key: "status", label: "Status", merge: true, width: 76 },
+        { key: "armazem", label: "Armazém", merge: true, width: 62 },
+        { key: "chegada", label: "Chegada", merge: true, mono: true, width: 72 },
+        { key: "containers", label: "Contêineres", labelPdf: "Cont.", numeric: true, merge: true, excelFirstOnly: true, width: 42 },
+        { key: "codigo", label: "Código", mono: true, width: 52 },
+        { key: "medida", label: "Medida", width: 98 },
+        { key: "marca", label: "Marca", width: 48 },
+        { key: "qtd", label: "Qtd", numeric: true, width: 34 },
+        { key: "comprometido", label: "Reservado/vendido", labelPdf: "Res./vend.", numeric: true, width: 42 },
+        { key: "livre", label: "Livre", numeric: true, width: 40 },
+        { key: "custoUnit", label: "Custo unit.", money: true, width: 68 },
+        { key: "custoTotal", label: "Custo total", money: true, width: 86 }
       ];
       const rows = [];
       const porMes = new Map();
@@ -112,8 +114,10 @@ const SV_REPORT_DEFS = {
           const qtdCusto = comCusto.reduce((s, it) => s + (Number(it.quantidade) || 0), 0);
           const custoTotal = comCusto.reduce((s, it) => s + (Number(it.quantidade) || 0) * Number(it.custoUnitario), 0);
           rows.push({
+            grupo: p.id,
             processo: p.numeroProcesso, status: p.status, armazem: svNomeArmazem(p.armazem),
             chegada: p.dataChegada ? formatDateBR(p.dataChegada) : "—",
+            containers: p.quantidadeContainers || null, // é do processo: repete em cada medida dele
             codigo: m.codigo, medida: prod ? prod.medida : "(produto removido)", marca: (prod && prod.marca) || "—", qtd: m.total, comprometido: m.reservado + m.vendido,
             // o que já chegou entra no saldo do armazém (relatório de Estoque atual): "livre" aqui só vale para o que ainda vem
             livre: chegou ? null : m.livre,
@@ -129,6 +133,7 @@ const SV_REPORT_DEFS = {
       const modoTxt = "Status: " + statusResumo(statusEscolhidos, SV_PREVISTO_STATUS);
       const summaryLines = [
         { label: "Processos incluídos", value: fmt(procs.length) },
+        { label: "Contêineres (soma)", value: fmt(procs.reduce((s, p) => s + (p.quantidadeContainers || 0), 0)) },
         { label: "Processos sem custo informado", value: fmt(custos.filter(c => !c.temCusto).length) },
         ...[...porMes.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([mes, q]) => ({ label: `Chegadas em ${svRelMes(mes)}`, value: `${fmt(q)} un.` })),
         ...(semData ? [{ label: "Sem data de chegada", value: `${fmt(semData)} un.` }] : []),
@@ -136,7 +141,7 @@ const SV_REPORT_DEFS = {
         { label: "A caminho (livre)", value: fmt(livreCaminho), total: true }
       ];
       const periodo = (de || ate) ? ` · Chegada: ${de ? formatDateBR(de) : "início"} até ${ate ? formatDateBR(ate) : "sem limite"}` : "";
-      return { columns, rows, summaryLines, summaryLarga: true, subtitulo: `${modoTxt} · ${svRelArmazemTxt(filtro2)}${periodo}` };
+      return { columns, rows, summaryLines, summaryLarga: true, grupoBorda: true, subtitulo: `${modoTxt} · ${svRelArmazemTxt(filtro2)}${periodo}` };
     }
   },
 
@@ -168,7 +173,7 @@ const SV_REPORT_DEFS = {
         { key: "cliente", label: "Cliente", width: 120 },
         { key: "vendedor", label: "Vendedor interno", labelPdf: "Vend. int.", width: 58 },
         { key: "representante", label: "Representante", labelPdf: "Repres.", width: 58 },
-        { key: "codigo", label: "Código", mono: true, width: 54 },
+        { key: "codigo", label: "Código", mono: true, width: 52 },
         { key: "medida", label: "Medida", width: 120 },
         { key: "qtd", label: "Qtd", numeric: true, width: 34 },
         { key: "preco", label: "Preço unit.", money: true, width: 64 },
