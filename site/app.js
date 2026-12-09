@@ -5291,6 +5291,16 @@ function openPedidoModal(id) {
   renderAnexosPedido();
   renderRastreioPedido();
   document.getElementById("pedidoModalOverlay").classList.add("show");
+  const obsEl = document.getElementById("pedObs");
+  if (!obsEl.dataset.auto) { obsEl.dataset.auto = "1"; obsEl.addEventListener("input", () => ajustarAlturaObsPedido()); }
+  ajustarAlturaObsPedido();
+}
+
+// a observação do pedido cresce conforme o texto (mínimo de 3 linhas)
+function ajustarAlturaObsPedido() {
+  const el = document.getElementById("pedObs");
+  el.style.height = "auto";
+  el.style.height = Math.max(el.scrollHeight + 2, 84) + "px";
 }
 
 /* ---------------- análise de crédito do pedido (decisão do financeiro) ---------------- */
