@@ -439,6 +439,7 @@
         </div>
       </div>
     </div>
+    <div id="repCreditoBanner"></div>
     <div id="repEntregasBoard" class="kanban-board rep-entregas-board"></div>
     <div id="repEntregasGrid" class="rep-entregas-grid" style="display:none;"></div>
     <div class="note" id="repEntregasEmpty" style="display:none;">Nenhum pedido encontrado.</div>
@@ -672,6 +673,12 @@
         <select id="repDashMesFiltro"></select>
       </div>
 
+      <div class="rep-dash-card rep-cred-aviso ruim" id="repDashCreditoCard" style="display:none;" role="status">
+        <b id="repDashCreditoTitulo"></b>
+        <span id="repDashCreditoNota"></span>
+        <div id="repDashCreditoLista"></div>
+      </div>
+
       <div class="kpis" id="repDashKpis"></div>
 
       <div class="rep-dash-card" id="repDashPropostasCard">
@@ -742,6 +749,8 @@
         </span>
       </div>
       <div id="repEntregaDetalheInfo" class="rep-doc-cliente-info" style="margin-bottom:14px;"></div>
+
+      <div id="repEntregaCreditoWrap" class="rep-cred-aviso" style="display:none;"></div>
 
       <div id="repEntregaConfirmarVendaWrap" class="rep-acomp-reserva-aviso" style="display:none;">
         <span>Esta é uma proposta — ainda não é um pedido em processamento.</span>

@@ -5044,6 +5044,30 @@
         <div id="pedItensTotal" class="ped-itens-total" style="display:none;"></div>
       </div>
 
+      <div id="pedCreditoBloco" class="ped-credito" style="display:none;">
+        <div class="ped-credito-topo"><h4>Análise de crédito</h4><span id="pedCreditoSelo" class="ped-cred-selo"></span></div>
+        <div id="pedCreditoNums" class="ped-credito-nums"></div>
+        <div id="pedCreditoResumo" class="muted"></div>
+        <div id="pedCreditoDecisao" style="display:none; flex-direction:column; gap:8px;">
+          <label class="ped-cred-op"><input type="radio" name="pedCredDec" value="aprovado" checked>
+            <span><b>Aprovar este pedido</b><small>O limite do cliente não muda. Só este pedido passa e segue para Pedido confirmado.</small></span></label>
+          <label class="ped-cred-op"><input type="radio" name="pedCredDec" value="majorado">
+            <span><b>Aprovar e majorar o limite</b><small>Grava o novo limite e a validade no histórico de crédito do cliente e libera o pedido.</small></span></label>
+          <div id="pedCredCamposMajorar" class="ped-cred-campos" style="display:none;">
+            <div class="field"><label for="pedCredLimite">Novo limite (R$)</label><input type="number" id="pedCredLimite" min="0" step="0.01"></div>
+            <div class="field"><label for="pedCredValidade">Nova validade da análise</label><input type="date" id="pedCredValidade"></div>
+          </div>
+          <label class="ped-cred-op"><input type="radio" name="pedCredDec" value="negado">
+            <span><b>Negar</b><small>O pedido volta para o representante, que reduz os itens ou troca a forma de pagamento. O valor sai do limite comprometido.</small></span></label>
+          <div id="pedCredCamposNegar" class="ped-cred-campos" style="display:none;">
+            <div class="field"><label for="pedCredMotivo">Motivo</label><select id="pedCredMotivo"></select></div>
+          </div>
+          <div class="field"><label for="pedCredObs" id="pedCredObsLabel">Observação (opcional)</label><textarea id="pedCredObs" rows="3"></textarea></div>
+          <div><button type="button" class="btn" id="btnConfirmarCredito">Confirmar decisão</button></div>
+        </div>
+        <div id="pedCreditoHist" class="ped-cred-hist"></div>
+      </div>
+
       <div class="form-row">
         <div class="field">
           <label>Etapa</label>

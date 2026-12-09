@@ -415,6 +415,32 @@ grupo('Sem Venda: Controle de Estoque (estoque baixo abaixo de 300)', () => {
   iguais(run('svEstoqueBaixos(svListaEstoque())').map(r => r.codigo), [], 'estoque baixo: só produtos que já tiveram entrada e estão abaixo de 300');
 });
 
+/* ================================================================ ANÁLISE DE CRÉDITO DO PEDIDO ================================================================ */
+grupo('crédito: pedido de boleto acima do disponível vai para análise (portal do representante)', () => {
+  const { run } = contexto({ formatDateBR: (d) => d, formatMoney: (n) => 'R$ ' + n });
+  run(funcao('pedido-representante.js', 'avisoAnaliseCreditoRep') + '\n' + funcao('pedido-representante.js', 'avaliarCreditoBoletoRep'));
+  const av = (d, total) => run('avaliarCreditoBoletoRep(' + JSON.stringify(d) + ',' + total + ')');
+  const meu = { meu_cliente: true, sem_limite: false, vencida: false, limite: 50000, disponivel: 12000, validade: '2027-06-30' };
+  iguais(av(meu, 10000), null, 'crédito: dentro do disponível passa direto');
+  iguais(av(meu, 20000).motivo + '/' + av(meu, 20000).bloqueia, 'acima/false', 'crédito: acima do disponível NÃO bloqueia, vai para análise');
+  iguais(av(meu, 20000).selo, 'Vai para análise', 'crédito: selo do pedido acima do disponível');
+  iguais(av(Object.assign({}, meu, { sem_limite: true }), 100).bloqueia, true, 'crédito: sem limite liberado continua barrando');
+  iguais(av(Object.assign({}, meu, { vencida: true }), 100).bloqueia, true, 'crédito: análise vencida continua barrando');
+  iguais(av({ meu_cliente: false, sem_limite: false, vencida: false, acima: true }, 20000).bloqueia, false, 'crédito: cliente de outro representante, acima, também vai para análise');
+  iguais(av({ meu_cliente: false, sem_limite: false, vencida: false, acima: false }, 20000), null, 'crédito: cliente de outro representante, dentro do limite, passa');
+});
+
+grupo('crédito: pedido negado devolve o valor ao limite (escritório)', () => {
+  const { run } = contexto();
+  run(funcao('app.js', 'soDigitosSemZeros') + '\n' + funcao('app.js', 'pedidosBoletoNaoFaturadosDoCliente'));
+  const ped = (extra) => Object.assign({ cancelado: false, etapa: 'ANALISE_CREDITO', formaPagamento: 'BOLETO', numeroNF: '', numeroPedido: '1', itens: [{ valorTotal: 1000 }] }, extra);
+  const soma = (lista) => run('pedidosBoletoNaoFaturadosDoCliente([],' + JSON.stringify(lista) + ')');
+  iguais(soma([ped({})]), 1000, 'crédito: pedido em análise consome limite desde a entrada');
+  iguais(soma([ped({ creditoStatus: 'em_analise' })]), 1000, 'crédito: pedido marcado em_analise consome limite');
+  iguais(soma([ped({ creditoStatus: 'negado', etapa: 'ENTRADA' })]), 0, 'crédito: pedido negado NÃO consome limite');
+  iguais(soma([ped({ creditoStatus: 'aprovado', etapa: 'AUTORIZACAO_GERENCIA' })]), 1000, 'crédito: pedido aprovado continua consumindo limite');
+});
+
 /* ---------------- resultado ---------------- */
 console.log('\n' + (total - falhas) + ' de ' + total + ' conferências passaram.');
 if (falhas) {

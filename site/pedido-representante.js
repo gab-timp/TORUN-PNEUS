@@ -557,6 +557,7 @@ function mostrarAlertaMudancaEtapaPopup(pedido) {
 }
 
 function atualizarAlertaMudancaEtapa() {
+  avisarDecisoesCreditoRep();
   const meusPedidos = entregas.filter(e => e.created_by === currentUser.id);
   const anteriores = carregarEtapasConhecidas();
   if (anteriores.size > 0 && currentUserNotifMudancaEtapa) {
@@ -761,6 +762,7 @@ async function afterLogin() {
   initThemeToggle();
   initMinhasConfiguracoes();
   initRepDashboard();
+  initCreditoRep();
   initRepFaturamento();
   renderRepDashboard();
   renderRepCatalogo();
@@ -1051,6 +1053,13 @@ function qtdPedidaPorCodigoRep() {
   return porCodigo;
 }
 
+function qtdJaBaixadaDoPedidoEditadoRep(codigo) {
+  if (!editandoPropostaId) return 0;
+  const e = entregas.find(x => x.id === editandoPropostaId);
+  if (!e || e.etapa === "PRE_VENDA") return 0;
+  return (e.itens || []).filter(it => it.codigo === codigo).reduce((a, it) => a + (Number(it.quantidade) || 0), 0);
+}
+
 function atualizarAvisosEstoqueRep() {
   const porCodigo = qtdPedidaPorCodigoRep();
   document.querySelectorAll("#repItens tr").forEach(r => atualizarAvisoEstoqueRep(r, porCodigo));
@@ -1082,7 +1091,8 @@ function atualizarAvisoEstoqueRep(tr, porCodigo) {
     return null;
   }
   if (codigo) {
-    const saldo = computeSaldoProduto(codigo);
+    // pedido que voltou com crédito negado já baixou o estoque: o que ele mesmo tem de cada medida volta para o saldo na conta
+    const saldo = computeSaldoProduto(codigo) + qtdJaBaixadaDoPedidoEditadoRep(codigo);
     const status = statusEstoque(saldo);
     const qtdTotal = (porCodigo || qtdPedidaPorCodigoRep())[codigo] || 0;
     const nivel = status === "esgotado" ? "zerado" : (qtdTotal > saldo ? "excede" : (status === "baixo" ? "baixo" : null));
@@ -2413,27 +2423,30 @@ async function buscarCreditoBoletoRep(nome, excluirEntregaId, valor) {
   } };
 }
 
-// devolve null quando o boleto passa; senão { motivo, selo, titulo, texto }
+// Pedido acima do disponível NÃO é barrado: vai para a etapa Análise de Crédito e o financeiro responde pelo portal e por e-mail
+// (sql/credito_analise_pedido.sql). Só sem limite e análise vencida barram (bloqueia: true).
+function avisoAnaliseCreditoRep() {
+  return { motivo: "acima", selo: "Vai para análise", titulo: "Este pedido será enviado para análise de crédito.",
+    texto: "A resposta volta pelo portal e por e-mail.", bloqueia: false };
+}
+
+// devolve null quando o boleto passa; senão { motivo, selo, titulo, texto, bloqueia }
 function avaliarCreditoBoletoRep(d, total) {
   if (!d) return null;
   if (!d.meu_cliente && !d.sem_limite && !d.vencida) {
     // sem os números do cliente de outro representante: o "acima" vem pronto do banco, calculado com o valor enviado
-    return d.acima
-      ? { motivo: "acima", selo: "Acima do disponível", titulo: "O pedido passa do limite disponível deste cliente.",
-          texto: "Boleto não pode ser usado. Reduza os itens, escolha outra condição de pagamento ou peça aumento de limite ao financeiro." }
-      : null;
+    return d.acima ? avisoAnaliseCreditoRep() : null;
   }
   if (d.sem_limite) {
     return { motivo: "sem_limite", selo: "Sem limite", titulo: "Este cliente não tem limite de crédito liberado.",
-      texto: "Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro." };
+      texto: "Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro.", bloqueia: true };
   }
   if (d.vencida) {
     return { motivo: "vencida", selo: "Análise vencida", titulo: d.validade ? `A análise de crédito venceu em ${formatDateBR(d.validade)}.` : "A análise de crédito deste cliente está vencida.",
-      texto: "Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou peça a renovação." };
+      texto: "Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou envie os documentos do cliente de novo (o aviso fica em Meu desempenho).", bloqueia: true };
   }
   if (total > d.disponivel + 0.004) {
-    return { motivo: "acima", selo: "Acima do disponível", titulo: "O pedido passa do limite disponível.",
-      texto: `Total ${formatMoney(total)} contra ${formatMoney(Math.max(d.disponivel, 0))} disponíveis, faltam ${formatMoney(total - Math.max(d.disponivel, 0))}. Reduza os itens, escolha outra condição de pagamento ou peça aumento de limite.` };
+    return avisoAnaliseCreditoRep();
   }
   return null;
 }
@@ -2477,7 +2490,7 @@ function atualizarPainelCreditoRep() {
     return;
   }
   box.style.display = "flex";
-  const ehPedido = repModoForm === "pedido" && !editandoPropostaId;
+  const ehPedido = formularioEhPedidoRep();
   const selo = document.getElementById("repCreditoSelo");
   const nums = document.getElementById("repCreditoNums");
   const barra = document.getElementById("repCreditoBarra");
@@ -2530,10 +2543,15 @@ function atualizarPainelCreditoRep() {
   }
 
   if (av) {
-    box.className = "rep-credito " + (ehPedido ? "ruim" : "aviso");
-    selo.className = "status-pill " + (ehPedido ? "pill-esgotado" : "pill-atencao");
+    const barrado = av.bloqueia && ehPedido;
+    box.className = "rep-credito " + (barrado ? "ruim" : "aviso");
+    selo.className = "status-pill " + (barrado ? "pill-esgotado" : "pill-atencao");
     selo.textContent = av.selo;
-    msg.innerHTML = `<b>${av.titulo}</b>${av.texto}` + (ehPedido ? "" : " Você ainda pode gerar a proposta, mas o boleto será barrado ao confirmar a venda enquanto isso não mudar.");
+    if (!ehPedido && !av.bloqueia) {
+      msg.innerHTML = "<b>Proposta não consome limite.</b>Se o valor passar do disponível quando você confirmar a venda, o pedido vai para análise de crédito.";
+    } else {
+      msg.innerHTML = `<b>${av.titulo}</b>${av.texto}` + (ehPedido ? "" : " Você ainda pode gerar a proposta, mas o boleto será barrado ao confirmar a venda enquanto isso não mudar.");
+    }
   } else {
     box.className = "rep-credito ok";
     selo.className = "status-pill pill-normal"; selo.textContent = "Dentro do limite";
@@ -2543,7 +2561,159 @@ function atualizarPainelCreditoRep() {
       ? `Ao lançar, ${formatMoney(totalFormularioRep)} ficam comprometidos no limite do cliente. Sobram ${formatMoney(d.disponivel - totalFormularioRep)}.`
       : "Proposta não consome limite. O boleto é conferido de novo quando você confirma a venda.";
   }
-  btn.disabled = ehPedido && !!av;
+  btn.disabled = ehPedido && !!(av && av.bloqueia);
+}
+
+/* ---------------- análise de crédito do pedido: selo, aviso, histórico, Meu desempenho ---------------- */
+
+const CREDITO_SELO = {
+  em_analise: { cls: "analise", texto: "Em análise de crédito" },
+  aprovado: { cls: "ok", texto: "Crédito aprovado" },
+  majorado: { cls: "ok", texto: "Aprovado com majoração" },
+  negado: { cls: "ruim", texto: "Crédito negado" }
+};
+
+function creditoSeloRep(e) {
+  const s = CREDITO_SELO[e.credito_status];
+  return s ? `<span class="rep-cred-selo ${s.cls}">${s.texto}</span>` : "";
+}
+
+// frase da devolutiva, usada no aviso e no detalhe do pedido
+function creditoMensagemRep(e) {
+  const n = escapeHtml(e.numero_pedido || "—");
+  const quem = e.credito_decidido_por ? ` Decidido por ${escapeHtml(e.credito_decidido_por)}${e.credito_decidido_em ? " em " + formatDateBR(e.credito_decidido_em.slice(0, 10)) : ""}.` : "";
+  if (e.credito_status === "em_analise") {
+    return `<b>Pedido ${n} está em análise de crédito.</b>O financeiro foi avisado. A resposta volta aqui e por e-mail.${e.credito_excede ? ` O pedido passa ${formatMoney(e.credito_excede)} do limite disponível.` : ""}`;
+  }
+  if (e.credito_status === "aprovado") {
+    return `<b>Crédito aprovado: pedido ${n} seguiu para confirmação.</b>O limite do cliente não mudou.${quem}`;
+  }
+  if (e.credito_status === "majorado") {
+    return `<b>Crédito aprovado com aumento de limite: pedido ${n}.</b>Novo limite de ${e.credito_limite_novo != null ? formatMoney(e.credito_limite_novo) : "—"}${e.credito_validade_nova ? `, válido até ${formatDateBR(e.credito_validade_nova)}` : ""}.${quem}`;
+  }
+  if (e.credito_status === "negado") {
+    return `<b>Crédito negado: pedido ${n} voltou para você.</b>${e.credito_motivo ? "Motivo: " + escapeHtml(e.credito_motivo) + ". " : ""}${e.credito_obs ? escapeHtml(e.credito_obs) + " " : ""}Reduza os itens ou troque a forma de pagamento: o valor já saiu do limite comprometido do cliente.${quem}`;
+  }
+  return "";
+}
+
+// avisos fixos no topo de Status do Pedido: negado (pede ação) e decisões dos últimos 7 dias
+function renderBannerCreditoRep() {
+  const box = document.getElementById("repCreditoBanner");
+  if (!box) return;
+  const limite = Date.now() - 7 * 86400000;
+  const itens = entregas.filter(e => e.created_by === currentUser.id && !e.cancelado && (
+    e.credito_status === "negado"
+    || ((e.credito_status === "aprovado" || e.credito_status === "majorado") && e.credito_decidido_em && new Date(e.credito_decidido_em).getTime() >= limite)
+  )).sort((a, b) => (b.credito_decidido_em || "").localeCompare(a.credito_decidido_em || ""));
+  box.innerHTML = itens.map(e => {
+    const s = CREDITO_SELO[e.credito_status];
+    return `<div class="rep-cred-aviso ${s.cls}" data-credito-ver="${escapeHtml(e.id)}" role="button" tabindex="0">${creditoMensagemRep(e)}</div>`;
+  }).join("");
+}
+
+// detalhe do pedido: caixa com a situação do crédito, histórico e botão de ajustar quando foi negado
+async function renderCreditoDetalheRep(e) {
+  const wrap = document.getElementById("repEntregaCreditoWrap");
+  if (!wrap) return;
+  if (!e.credito_status) { wrap.style.display = "none"; wrap.innerHTML = ""; return; }
+  const s = CREDITO_SELO[e.credito_status];
+  const souDono = e.created_by === currentUser.id;
+  wrap.style.display = "flex";
+  wrap.className = "rep-cred-aviso " + s.cls;
+  wrap.innerHTML = `${creditoMensagemRep(e)}
+    <div id="repCreditoHistorico" class="rep-cred-hist"></div>
+    ${e.credito_status === "negado" && souDono ? `<div><button type="button" class="btn small primary" id="btnAjustarPedidoNegadoRep">Ajustar pedido</button></div>` : ""}`;
+  const btn = document.getElementById("btnAjustarPedidoNegadoRep");
+  if (btn) btn.addEventListener("click", () => iniciarEdicaoPropostaRep(e.id));
+  const { data, error } = await sb.from("credito_pedido_eventos").select("*").eq("entrega_id", e.id).order("created_at");
+  const hist = document.getElementById("repCreditoHistorico");
+  if (error || !hist || entregaDetalheAtualId !== e.id) return; // sem o SQL rodado ou pedido trocado: o aviso já basta
+  const rotulo = { enviado: "Enviado para análise", aprovado: "Crédito aprovado", majorado: "Limite majorado e pedido aprovado", negado: "Crédito negado, pedido devolvido" };
+  hist.innerHTML = (data || []).map(ev => {
+    const det = [
+      ev.evento === "enviado" && ev.excede ? "passa " + formatMoney(ev.excede) + " do disponível" : "",
+      ev.evento === "majorado" ? `${ev.limite_anterior != null ? formatMoney(ev.limite_anterior) : "—"} para ${formatMoney(ev.limite_novo)}` : "",
+      ev.motivo || "", ev.observacao || ""
+    ].filter(Boolean).join(" · ");
+    return `<div><b>${rotulo[ev.evento] || ev.evento}</b> <span class="muted">${new Date(ev.created_at).toLocaleString("pt-BR")}${ev.user_email && ev.evento !== "enviado" ? " · " + escapeHtml(ev.user_email) : ""}</span>${det ? `<div class="muted">${escapeHtml(det)}</div>` : ""}</div>`;
+  }).join("");
+}
+
+// popup quando a decisão chega com a aba aberta (ou na próxima visita, comparando com a última que o representante viu)
+const CREDITO_CONHECIDO_KEY = "torun_credito_conhecido_v1";
+function avisarDecisoesCreditoRep() {
+  let anteriores;
+  try { anteriores = JSON.parse(localStorage.getItem(CREDITO_CONHECIDO_KEY)); } catch (_) { anteriores = null; }
+  const meus = entregas.filter(e => e.created_by === currentUser.id);
+  if (anteriores) {
+    meus.forEach(p => {
+      const antes = anteriores[p.id];
+      if (antes === "em_analise" && ["aprovado", "majorado", "negado"].includes(p.credito_status)) mostrarPopupCreditoRep(p);
+    });
+  }
+  const atual = {};
+  meus.forEach(p => { if (p.credito_status) atual[p.id] = p.credito_status; });
+  try { localStorage.setItem(CREDITO_CONHECIDO_KEY, JSON.stringify(atual)); } catch (_) {}
+}
+function mostrarPopupCreditoRep(p) {
+  const container = document.getElementById("propostaAlerts");
+  if (!container) return;
+  const s = CREDITO_SELO[p.credito_status];
+  const el = document.createElement("div");
+  el.className = "proposta-alert-item";
+  el.innerHTML = `<div class="titulo"><span>${s.texto}</span><button type="button" class="fechar">✕</button></div>
+    <div>Pedido ${escapeHtml(p.numero_pedido || "—")} · ${escapeHtml(p.cliente || "")}${p.credito_status === "negado" ? ". Abra Status do Pedido para ver o motivo." : ""}</div>`;
+  container.appendChild(el);
+  el.querySelector(".fechar").addEventListener("click", () => el.remove());
+  setTimeout(() => el.remove(), 12000);
+}
+
+// Meu desempenho: clientes do representante com a análise vencida ou vencendo em 30 dias
+let validadesCreditoRep = null; // null = ainda não carregou ou SQL não rodado
+let validadesCreditoEm = 0;
+async function carregarValidadesCreditoRep(forcar) {
+  if (!forcar && Date.now() - validadesCreditoEm < 60000) { renderCreditoDesempenhoRep(); return; }
+  validadesCreditoEm = Date.now();
+  const { data, error } = await sb.rpc("credito_validades_meus_clientes");
+  validadesCreditoRep = error ? null : (data || []);
+  renderCreditoDesempenhoRep();
+}
+function renderCreditoDesempenhoRep() {
+  const card = document.getElementById("repDashCreditoCard");
+  if (!card) return;
+  const lista = validadesCreditoRep || [];
+  if (!lista.length) { card.style.display = "none"; return; }
+  const vencidas = lista.filter(x => x.vencida);
+  card.style.display = "";
+  document.getElementById("repDashCreditoTitulo").textContent = vencidas.length
+    ? `${vencidas.length} ${vencidas.length > 1 ? "dos seus clientes estão" : "dos seus clientes está"} com a análise de crédito vencida`
+    : `${lista.length} ${lista.length > 1 ? "análises de crédito dos seus clientes vencem" : "análise de crédito de um cliente seu vence"} em até 30 dias`;
+  document.getElementById("repDashCreditoNota").textContent = vencidas.length
+    ? "Enquanto não renovar, pedido no boleto desses clientes não passa. Envie os documentos atualizados ao financeiro e marque como enviados."
+    : "Envie os documentos atualizados ao financeiro antes do vencimento para não travar o boleto.";
+  card.className = "rep-dash-card rep-cred-aviso " + (vencidas.length ? "ruim" : "analise");
+  document.getElementById("repDashCreditoLista").innerHTML = lista.map(x => {
+    const quando = x.vencida ? `venceu em ${formatDateBR(x.validade)} (${-x.dias} ${-x.dias === 1 ? "dia" : "dias"})` : `vence em ${formatDateBR(x.validade)} (${x.dias} ${x.dias === 1 ? "dia" : "dias"})`;
+    const acao = x.docs_enviados_em
+      ? `<span class="rep-cred-selo analise">Aguardando o financeiro</span>`
+      : `<button type="button" class="btn small" data-credito-docs="${escapeHtml(x.cliente)}">Marquei como enviados</button>`;
+    return `<div class="rep-cred-linha"><div><b>${escapeHtml(x.cliente)}</b><div class="muted">${quando}${x.limite ? " · limite " + formatMoney(x.limite) : ""}</div></div>${acao}</div>`;
+  }).join("");
+}
+async function marcarDocsCreditoRep(cliente, btn) {
+  btn.disabled = true;
+  const { error } = await sb.rpc("credito_marcar_docs_enviados", { p_cliente: cliente });
+  if (error) { btn.disabled = false; toast("Não consegui avisar o financeiro: " + error.message, 6000); return; }
+  toast("Financeiro avisado de que os documentos foram enviados.");
+  await carregarValidadesCreditoRep(true);
+}
+
+// formulário aberto é de pedido (consome limite): Novo Pedido, ou edição de um pedido que voltou com crédito negado
+function formularioEhPedidoRep() {
+  if (!editandoPropostaId) return repModoForm === "pedido";
+  const e = entregas.find(x => x.id === editandoPropostaId);
+  return !!e && e.etapa !== "PRE_VENDA";
 }
 
 /* ---------------- impressão ---------------- */
@@ -2703,10 +2873,16 @@ function resetFormularioRep() {
   atualizarPainelCreditoRep();
 }
 
+// O representante só edita proposta em Pré-venda, ou pedido que voltou da análise com crédito negado (para reduzir os itens
+// ou trocar a forma de pagamento; ao gravar, a trava do banco confere o crédito de novo).
+function editavelPeloRepresentante(e) {
+  return e.etapa === "PRE_VENDA" || (e.etapa === "ENTRADA" && e.credito_status === "negado");
+}
+
 // Abre a proposta (só em Pré-venda, só do próprio representante) no formulário da Nova Proposta, com o cliente travado.
 function iniciarEdicaoPropostaRep(id) {
   const e = entregas.find(x => x.id === id);
-  if (!e || e.etapa !== "PRE_VENDA" || e.created_by !== currentUser.id) {
+  if (!e || !editavelPeloRepresentante(e) || e.created_by !== currentUser.id) {
     toast("Esta proposta não pode mais ser editada.");
     renderRepPropostas();
     return;
@@ -2777,8 +2953,10 @@ function iniciarEdicaoPropostaRep(id) {
   }
   atualizarAvisosEstoqueRep();
 
-  document.getElementById("repEdicaoBannerTexto").textContent = `Editando a proposta ${e.numero_pedido || ""}. Ela segue em Pré-venda com o mesmo número.`
-    + (reservaAtualRep ? ` As quantidades saem da sua reserva do processo ${reservaAtualRep.numero}.` : "");
+  document.getElementById("repEdicaoBannerTexto").textContent = e.etapa === "PRE_VENDA"
+    ? `Editando a proposta ${e.numero_pedido || ""}. Ela segue em Pré-venda com o mesmo número.`
+      + (reservaAtualRep ? ` As quantidades saem da sua reserva do processo ${reservaAtualRep.numero}.` : "")
+    : `Ajustando o pedido ${e.numero_pedido || ""}, que voltou com crédito negado. Reduza os itens ou troque a forma de pagamento. Ao salvar, o crédito é conferido de novo e, se ainda passar do limite, ele volta para análise.`;
   document.getElementById("repEdicaoBanner").style.display = "flex";
   aplicarTextosModoRep();
   window.scrollTo({ top: 0 });
@@ -2791,10 +2969,11 @@ function cancelarEdicaoPropostaRep() {
 
 async function salvarEdicaoPropostaRep(itens) {
   const e = entregas.find(x => x.id === editandoPropostaId);
-  if (!e || e.etapa !== "PRE_VENDA") {
+  if (!e || !editavelPeloRepresentante(e)) {
     toast("Esta proposta não pode mais ser editada.");
     return;
   }
+  const ehPedidoNegado = e.etapa !== "PRE_VENDA";
   const btn = document.getElementById("btnGerarPropostaRep");
   btn.disabled = true;
   const patch = {
@@ -2810,14 +2989,29 @@ async function salvarEdicaoPropostaRep(itens) {
     tabela_preco_condicao: document.getElementById("repCatalogoCondicao").value || null
   };
   // .eq("etapa") garante que nada é gravado se a proposta já virou pedido; sem linha devolvida = não gravou
-  const { data, error } = await sb.from("entregas").update(patch).eq("id", e.id).eq("etapa", "PRE_VENDA").select("id");
+  const { data, error } = await sb.from("entregas").update(patch).eq("id", e.id).eq("etapa", e.etapa).select("id, etapa, credito_status, credito_excede");
   btn.disabled = false;
-  if (error) { toast("Erro ao salvar alterações: " + error.message); return; }
-  if (!data || !data.length) {
-    toast("Não foi possível salvar: a proposta já não está em Pré-venda.");
+  if (error) {
+    toast(/^Crédito:/i.test(error.message) ? "Não foi possível salvar. " + error.message.replace(/^Crédito:\s*/i, "")
+      : /Estoque insuficiente|Reserva insuficiente/i.test(error.message) ? error.message + " Ajuste as quantidades."
+      : "Erro ao salvar alterações: " + error.message, 7000);
     return;
   }
-  Object.assign(e, patch);
+  if (!data || !data.length) {
+    toast(ehPedidoNegado ? "Não foi possível salvar: o pedido mudou de etapa. Atualize a página." : "Não foi possível salvar: a proposta já não está em Pré-venda.");
+    return;
+  }
+  Object.assign(e, patch, { etapa: data[0].etapa, credito_status: data[0].credito_status || null, credito_excede: data[0].credito_excede || null });
+  if (ehPedidoNegado) {
+    if (patch.itens) await recarregarMovimentosRep();
+    resetFormularioRep();
+    document.querySelector('#repSidebar [data-reptab="entregas"]').click();
+    toast(e.credito_status === "em_analise"
+      ? `Pedido ${e.numero_pedido || ""} ainda passa do limite e voltou para análise de crédito. A resposta volta pelo portal e por e-mail.`
+      : `Pedido ${e.numero_pedido || ""} ajustado e liberado: o crédito está dentro do limite.`, 7000);
+    renderRepEntregas();
+    return;
+  }
   const falhasAnexo = pedidoArquivosPendentes.length ? await subirAnexosPedidoRep(e, pedidoArquivosPendentes) : [];
   const numero = e.numero_pedido || "";
   const reservaEditada = !!reservaAtualRep;
@@ -2934,7 +3128,8 @@ async function salvarPedidoRep() {
     creditoBoletoRep = { cliente: clienteAtual.nome, ...r };
     atualizarPainelCreditoRep();
     const av = r.erro ? null : avaliarCreditoBoletoRep(r.dados, totalPedido);
-    if (r.erro || av) {
+    // acima do disponível não barra: o pedido vai para análise de crédito (a trava do banco decide a etapa)
+    if (r.erro || (av && av.bloqueia)) {
       document.getElementById("repCredito").scrollIntoView({ block: "center", behavior: "smooth" });
       toast(r.erro ? "Não consegui conferir o crédito do cliente. Tente de novo." : `Pedido não foi salvo. ${av.titulo} ${av.texto}`, 8000);
       return;
@@ -2992,7 +3187,7 @@ async function salvarPedidoRep() {
     tabela_preco_condicao: document.getElementById("repCatalogoCondicao").value || null
   };
 
-  const { error: insertError } = await sb.from("entregas").insert(payload).select();
+  const { data: inseridos, error: insertError } = await sb.from("entregas").insert(payload).select();
   if (insertError) {
     resetBotoes();
     // a trava de estoque do banco (trg_travar_estoque_representante) responde "Estoque insuficiente: ..."
@@ -3004,6 +3199,10 @@ async function salvarPedidoRep() {
         : "Erro ao salvar: " + insertError.message, 6000);
     return;
   }
+
+  // a trava do banco pode ter mandado o pedido para Análise de Crédito: vale o que o banco gravou, não o que enviei
+  if (inseridos && inseridos[0]) Object.assign(payload, { etapa: inseridos[0].etapa, credito_status: inseridos[0].credito_status, credito_excede: inseridos[0].credito_excede });
+  const foiParaAnalise = payload.credito_status === "em_analise";
 
   // anexos escolhidos no formulário sobem agora que o pedido existe; falha de arquivo não desfaz o pedido
   const falhasAnexo = pedidoArquivosPendentes.length ? await subirAnexosPedidoRep(payload, pedidoArquivosPendentes) : [];
@@ -3023,7 +3222,9 @@ async function salvarPedidoRep() {
   document.getElementById("repConfirmacao").style.display = "flex";
   const avisoConf = document.getElementById("repConfirmacaoReserva");
   avisoConf.textContent = ehPedidoDireto
-    ? "O pedido foi para a etapa Pedido e o estoque já foi baixado. Acompanhe em Status do Pedido."
+    ? (foiParaAnalise
+      ? "O pedido foi enviado para análise de crédito. A resposta volta pelo portal e por e-mail. Acompanhe em Status do Pedido."
+      : "O pedido foi para a etapa Pedido e o estoque já foi baixado. Acompanhe em Status do Pedido.")
     : "A proposta está em Pré-venda e não baixa estoque. Confirme ou decline em Minhas Propostas.";
   avisoConf.style.display = "block";
   document.getElementById("btnNovoPedidoRep").textContent = ehPedidoDireto ? "Novo pedido" : "Nova proposta";
@@ -3143,6 +3344,21 @@ function formatMesLabel(mesIso) {
   return `${nomes[parseInt(mes, 10) - 1]}/${ano.slice(2)}`;
 }
 
+// cliques da análise de crédito: aviso de Status do Pedido abre o detalhe; botão de Meu desempenho avisa o financeiro
+function initCreditoRep() {
+  const banner = document.getElementById("repCreditoBanner");
+  if (banner) {
+    const abrir = (ev) => { const a = ev.target.closest("[data-credito-ver]"); if (a) abrirDetalheEntregaRep(a.dataset.creditoVer); };
+    banner.addEventListener("click", abrir);
+    banner.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrir(ev); } });
+  }
+  const lista = document.getElementById("repDashCreditoLista");
+  if (lista) lista.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-credito-docs]");
+    if (b) marcarDocsCreditoRep(b.dataset.creditoDocs, b);
+  });
+}
+
 function initRepDashboard() {
   document.getElementById("btnRepDashVoltar").addEventListener("click", () => {
     document.getElementById("repDashDetalheWrap").style.display = "none";
@@ -3260,6 +3476,7 @@ function renderRepDashPropostas(mes) {
 }
 
 function renderRepDashboard() {
+  carregarValidadesCreditoRep();
   document.getElementById("repDashDetalheWrap").style.display = "none";
   document.getElementById("repDashListaWrap").style.display = "";
   document.getElementById("repDashSaudacao").textContent = `Olá, ${currentUserNome}`;
@@ -3499,6 +3716,7 @@ function repEntregaCardHtml(e) {
         <span class="kanban-card-tag" style="background:${cor.pale}; color:${cor.deep}; border-color:${cor.accent};">${escapeHtml(ETAPA_LABEL[e.etapa] || e.etapa || "—")}</span>
       </div>
       <div class="kanban-card-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
+      ${creditoSeloRep(e)}
       ${e.reserva_status === "pendente" ? `<span class="kanban-card-tag reserva" style="margin-top:6px; display:inline-block;">RESERVA</span>` : ""}
       ${itensHtml ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
       ${e.destino ? `<div class="kanban-card-endereco">📍 ${escapeHtml(e.destino)}</div>` : ""}
@@ -3518,6 +3736,7 @@ function repEntregaCardHtml(e) {
 }
 
 function renderRepEntregas() {
+  renderBannerCreditoRep();
   const search = (document.getElementById("repEntregasSearch").value || "").trim().toLowerCase();
   const filtroEtapa = document.getElementById("repEntregasFiltroEtapa").value;
   // proposta ainda em Pré-venda não é pedido em andamento: fica em Minhas Propostas
@@ -3611,6 +3830,7 @@ function abrirDetalheEntregaRep(id) {
     : `<tr><td colspan="3" style="text-align:center;color:var(--ink-soft);">Nenhum item.</td></tr>`;
 
   renderReservaEConfirmarVenda(e);
+  renderCreditoDetalheRep(e);
   document.getElementById("repEntregaDetalheOverlay").classList.add("show");
 }
 
@@ -4445,21 +4665,27 @@ async function confirmarVendaRep(id) {
     const r = await buscarCreditoBoletoRep(pedido.cliente, pedido.id, totalProposta);
     if (r.erro) { toast("Não consegui conferir o crédito do cliente para o boleto. Tente de novo.", 7000); return; }
     const av = avaliarCreditoBoletoRep(r.dados, totalProposta);
-    if (av) { toast(`Não foi possível confirmar. ${av.titulo} ${av.texto}`, 9000); return; }
+    if (av && av.bloqueia) { toast(`Não foi possível confirmar. ${av.titulo} ${av.texto}`, 9000); return; }
+    var vaiParaAnalise = !!av; // acima do disponível: confirma e o pedido vai para análise de crédito
   }
-  const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai para a etapa "Pedido", o estoque é baixado agora e o escritório dá sequência ao processo.');
+  const ok = window.confirm(vaiParaAnalise
+    ? 'Confirmar essa proposta como venda? O valor passa do limite disponível do cliente: o pedido será enviado para análise de crédito e o estoque é baixado agora. A resposta volta pelo portal e por e-mail.'
+    : 'Confirmar essa proposta como venda? O pedido vai para a etapa "Pedido", o estoque é baixado agora e o escritório dá sequência ao processo.');
   if (!ok) return;
   const agora = new Date().toISOString();
-  const { error } = await sb.from("entregas").update({ etapa: "ENTRADA", nasceu_proposta: true, confirmada_em: agora }).eq("id", id);
+  const { data: confirmados, error } = await sb.from("entregas").update({ etapa: "ENTRADA", nasceu_proposta: true, confirmada_em: agora }).eq("id", id).select("etapa, credito_status, credito_excede");
   if (error) {
     toast(/Estoque insuficiente/i.test(error.message) ? error.message
       : /^Crédito:/i.test(error.message) ? "Não foi possível confirmar. " + error.message.replace(/^Crédito:\s*/i, "")
       : "Erro ao confirmar venda: " + error.message, 7000);
     return;
   }
-  pedido.etapa = "ENTRADA"; pedido.nasceu_proposta = true; pedido.confirmada_em = agora;
+  const gravado = (confirmados && confirmados[0]) || { etapa: "ENTRADA" };
+  Object.assign(pedido, { etapa: gravado.etapa, credito_status: gravado.credito_status || null, credito_excede: gravado.credito_excede || null, nasceu_proposta: true, confirmada_em: agora });
   await recarregarMovimentosRep();
-  toast("Venda confirmada — pedido avançou para Pedido e o estoque foi baixado.");
+  toast(gravado.credito_status === "em_analise"
+    ? "Venda confirmada e enviada para análise de crédito. A resposta volta pelo portal e por e-mail."
+    : "Venda confirmada — pedido avançou para Pedido e o estoque foi baixado.");
   document.getElementById("repEntregaDetalheOverlay").classList.remove("show");
   renderRepEntregas();
   renderRepPropostas();

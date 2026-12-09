@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análise de crédito com devolutiva</title>
+<meta name="claude:search" content="Mockup em quatro telas do fluxo de análise de crédito de pedidos com boleto acima do limite: o representante lança o pedido, o financeiro aprova, majora o limite ou nega, o representante recebe a devolutiva (selo, aviso, e-mail e histórico) e a tela Meu desempenho avisa sobre análises vencidas. Visual claro com laranja, igual ao sistema de controle de estoque.">
+<style>
+/* layout: abas no topo (uma por tela do fluxo), cada tela é um cartão; cores do sistema (papel, laranja, linhas finas) */
+:root{
+  --ink:#161616; --ink-soft:#6B6B6B; --surface:#FFFFFF; --paper:#F7F7F5; --paper-2:#EFEEEA; --line:#E2E0D8;
+  --orange:#FF6A13; --orange-deep:#C64F0C; --orange-pale:#FFE7D6;
+  --danger:#B91C1C; --danger-pale:#FDE6E6; --danger-border:#EF4444;
+  --good:#15803D; --good-pale:#DFF3E6; --good-border:#22C55E;
+  --warn:#B45309; --warn-pale:#FEF3C7; --warn-border:#F59E0B;
+  --indigo:#4338CA; --indigo-pale:#E7E7FE;
+  --font:"Inter","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#EDEDED; --ink-soft:#A0A0A0; --surface:#1C1C1C; --paper:#101010; --paper-2:#1A1A1A; --line:#2C2C2C;
+    --orange-pale:#2A1F16; --danger-pale:#3A1717; --good-pale:#12291A; --warn-pale:#2E2410; --indigo-pale:#1E1E3F;
+    --danger:#F87171; --good:#4ADE80; --warn:#FBBF24; --indigo:#A5B4FC;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#EDEDED; --ink-soft:#A0A0A0; --surface:#1C1C1C; --paper:#101010; --paper-2:#1A1A1A; --line:#2C2C2C;
+  --orange-pale:#2A1F16; --danger-pale:#3A1717; --good-pale:#12291A; --warn-pale:#2E2410; --indigo-pale:#1E1E3F;
+  --danger:#F87171; --good:#4ADE80; --warn:#FBBF24; --indigo:#A5B4FC;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--font);padding:16px}
+.wrap{max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tab{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}
+.tab small{color:var(--ink-soft);font-size:11px}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.tab[aria-selected="true"] small{color:var(--paper-2)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:18px;margin:0} h2{font-size:14px;margin:0} h3{font-size:13px;margin:0}
+.sub{color:var(--ink-soft);font-size:13px;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:4px}
+.ro,select,input[type=text],input[type=date],textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.ro{background:var(--paper)}
+textarea{min-height:64px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips>span{font-size:12px;color:var(--ink-soft)}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 11px;border-radius:999px;font:inherit;font-size:13px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--orange-pale);border-color:var(--orange);color:var(--orange-deep);font-weight:600}
+.credito{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--paper)}
+.credito.aviso{border-color:var(--warn-border);background:var(--warn-pale)}
+.credito.ruim{border-color:var(--danger-border);background:var(--danger-pale)}
+.credito.ok{border-color:var(--good-border);background:var(--good-pale)}
+.topo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.selo{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.selo.ok{color:var(--good)} .selo.ruim{color:var(--danger)} .selo.aviso{color:var(--warn)} .selo.analise{color:var(--indigo)}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:700px){.nums{grid-template-columns:1fr 1fr}}
+.num small{display:block;font-size:12px;color:var(--ink-soft)}
+.num b{font-size:16px;font-variant-numeric:tabular-nums}
+.barra{height:10px;border-radius:999px;background:var(--paper-2);overflow:hidden;display:flex;border:1px solid var(--line)}
+.barra i{display:block;height:100%}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-soft);margin-top:6px}
+.legenda em{font-style:normal;display:inline-flex;align-items:center;gap:5px}
+.legenda em::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--c)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:top}
+th{font-size:12px;color:var(--ink-soft);font-weight:500}
+td.n,th.n{text-align:right}
+.rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.rodape small{color:var(--ink-soft);max-width:560px}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--surface);padding:10px 18px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.btn.outline{background:transparent;color:var(--ink)}
+.btn.laranja{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.small{padding:6px 12px;font-size:13px}
+.btn:disabled{background:var(--paper-2);color:var(--ink-soft);border-color:var(--line);cursor:not-allowed}
+.nota{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--orange);padding-left:10px}
+.nota b{color:var(--ink)}
+.aviso-box{border:1px solid var(--warn-border);background:var(--warn-pale);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.aviso-box.ruim{border-color:var(--danger-border);background:var(--danger-pale)}
+.aviso-box.ok{border-color:var(--good-border);background:var(--good-pale)}
+.aviso-box.analise{border-color:var(--indigo);background:var(--indigo-pale)}
+.aviso-box b{display:block}
+/* kanban do financeiro */
+.kanban{display:grid;grid-template-columns:240px 1fr;gap:14px;align-items:start}
+@media (max-width:800px){.kanban{grid-template-columns:1fr}}
+.col{border:1px solid var(--line);border-radius:10px;background:var(--paper);display:flex;flex-direction:column;overflow:hidden}
+.col-head{background:var(--indigo-pale);color:var(--indigo);font-weight:600;padding:8px 12px;display:flex;justify-content:space-between}
+.col-body{padding:10px;display:flex;flex-direction:column;gap:8px}
+.kcard{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);cursor:pointer;width:100%}
+.kcard[aria-pressed="true"]{border-color:var(--orange);box-shadow:0 0 0 2px var(--orange-pale)}
+.kcard small{color:var(--ink-soft)}
+.kcard .exc{color:var(--danger);font-weight:600;font-size:12px}
+.opcao{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:var(--surface)}
+.opcao:has(input:checked){border-color:var(--orange);background:var(--orange-pale)}
+.opcao input{margin-top:3px;accent-color:var(--orange)}
+.opcao b{display:block}
+.opcao small{color:var(--ink-soft)}
+.extra{display:none;margin-top:10px;gap:10px;grid-template-columns:1fr 1fr}
+.opcao:has(input:checked) .extra{display:grid}
+@media (max-width:700px){.extra{grid-template-columns:1fr}}
+/* linha do tempo */
+.linha{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:0}
+.linha li{display:grid;grid-template-columns:14px 1fr;gap:10px;padding-bottom:12px;position:relative}
+.linha li::before{content:"";position:absolute;left:6px;top:14px;bottom:0;width:1px;background:var(--line)}
+.linha li:last-child::before{display:none}
+.linha i{width:13px;height:13px;border-radius:50%;background:var(--ink-soft);margin-top:3px}
+.linha li.ok i{background:var(--good-border)} .linha li.ruim i{background:var(--danger-border)} .linha li.analise i{background:var(--indigo)}
+.linha small{color:var(--ink-soft);display:block}
+.email{border:1px dashed var(--line);border-radius:10px;padding:14px;background:var(--paper);display:flex;flex-direction:column;gap:6px;font-size:13px}
+.email .cab{color:var(--ink-soft);font-size:12px;border-bottom:1px solid var(--line);padding-bottom:6px}
+.toast{position:sticky;bottom:12px;align-self:center;background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;display:none;max-width:560px}
+.toast.on{display:block}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="tablist" aria-label="Telas do fluxo">
+    <button class="tab" role="tab" data-t="t1" aria-selected="true">1. Pedido<small>Representante lança</small></button>
+    <button class="tab" role="tab" data-t="t2" aria-selected="false">2. Análise<small>Financeiro decide</small></button>
+    <button class="tab" role="tab" data-t="t3" aria-selected="false">3. Devolutiva<small>Representante recebe</small></button>
+    <button class="tab" role="tab" data-t="t4" aria-selected="false">4. Meu desempenho<small>Análise vencida</small></button>
+  </div>
+
+  <!-- 1. PEDIDO -->
+  <section class="card" id="t1">
+    <div>
+      <h1>Novo Pedido</h1>
+      <p class="sub">Hoje o sistema barra o envio. Na proposta, o pedido acima do disponível segue para análise de crédito.</p>
+    </div>
+    <div class="chips" role="group" aria-label="Cenário do mockup">
+      <span>Cenário do mockup:</span>
+      <button class="chip" data-c="acima" aria-pressed="true">Acima do disponível</button>
+      <button class="chip" data-c="vencida" aria-pressed="false">Análise vencida</button>
+    </div>
+    <div class="grid2">
+      <div><label>Cliente</label><div class="ro">Pneus Bandeirante Ltda</div></div>
+      <div><label>Condição de pagamento</label><div class="ro">BOLETO</div></div>
+    </div>
+    <div class="credito aviso" id="cred1" aria-live="polite">
+      <div class="topo"><h2>Crédito para boleto</h2><span class="selo aviso" id="selo1">Vai para análise</span></div>
+      <div class="nums">
+        <div class="num"><small>Limite liberado</small><b>R$ 50.000,00</b></div>
+        <div class="num"><small>Já comprometido</small><b>R$ 38.000,00</b></div>
+        <div class="num"><small>Disponível</small><b>R$ 12.000,00</b></div>
+        <div class="num"><small>Análise vale até</small><b id="val1">30/06/2027</b></div>
+      </div>
+      <div id="barraWrap">
+        <div class="barra"><i style="width:76%;background:var(--ink-soft)"></i><i style="width:24%;background:var(--orange)"></i><i style="width:16%;background:var(--danger-border)"></i></div>
+        <div class="legenda">
+          <em style="--c:var(--ink-soft)">Pedidos e parcelas em aberto</em>
+          <em style="--c:var(--orange)">Este pedido dentro do limite</em>
+          <em style="--c:var(--danger-border)">Parte que passa do limite</em>
+        </div>
+      </div>
+    </div>
+    <div class="aviso-box" id="avisoA">
+      Este pedido será enviado para análise de crédito. A resposta volta pelo portal e por e-mail.
+    </div>
+    <div class="aviso-box ruim" id="avisoV" hidden>
+      <b>A análise de crédito deste cliente venceu em 15/11/2026.</b>
+      O boleto não pode ser usado. Envie os documentos do cliente de novo: o aviso fica em Meu desempenho até o financeiro renovar a análise.
+    </div>
+    <table>
+      <thead><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Unitário</th><th class="n">Subtotal</th></tr></thead>
+      <tbody>
+        <tr><td>295/80R22.5 Torun TR-100</td><td class="n">20</td><td class="n">R$ 1.000,00</td><td class="n">R$ 20.000,00</td></tr>
+      </tbody>
+    </table>
+    <div class="rodape">
+      <small id="dica1">Total do pedido R$ 20.000,00</small>
+      <div style="display:flex;gap:8px">
+        <button class="btn outline" type="button">Cancelar</button>
+        <button class="btn laranja" type="button" id="enviar1">Enviar pedido</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. ANÁLISE (financeiro) -->
+  <section class="card" id="t2" hidden>
+    <div>
+      <h1>Entregas · Análise de Crédito</h1>
+      <p class="sub">O pedido do passo 1 aparece aqui, com o que o financeiro precisa para decidir sem abrir outra tela.</p>
+    </div>
+    <div class="kanban">
+      <div class="col">
+        <div class="col-head"><span>Análise de Crédito</span><span id="cnt2">2</span></div>
+        <div class="col-body" id="colA">
+          <button class="kcard" id="k1" aria-pressed="true" type="button">
+            <b>Pneus Bandeirante Ltda</b>
+            <small>Pedido 4821 · Marcos Vieira</small>
+            <span>R$ 20.000,00 · Boleto</span>
+            <span class="exc">Excede R$ 8.000,00</span>
+          </button>
+          <button class="kcard" type="button" aria-pressed="false" id="k2">
+            <b>Rodão Distribuidora</b>
+            <small>Pedido 4817 · Ana Lopes</small>
+            <span>R$ 9.400,00 · Boleto</span>
+            <span class="exc">Excede R$ 1.150,00</span>
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0" id="painel2">
+        <div class="credito">
+          <div class="topo"><h2>Pneus Bandeirante Ltda · Pedido 4821</h2><span class="selo analise">Em análise</span></div>
+          <div class="nums">
+            <div class="num"><small>Limite atual</small><b>R$ 50.000,00</b></div>
+            <div class="num"><small>Comprometido com este pedido</small><b>R$ 58.000,00</b></div>
+            <div class="num"><small>Excede</small><b style="color:var(--danger)">R$ 8.000,00</b></div>
+            <div class="num"><small>Análise vale até</small><b>30/06/2027</b></div>
+          </div>
+          <div class="nota"><b>Último histórico:</b> 12/05/2026, limite R$ 40.000,00 para R$ 50.000,00, por financeiro@ ("balanço 2025 apresentado").</div>
+        </div>
+
+        <h2>Decisão</h2>
+        <label class="opcao"><input type="radio" name="dec" value="aprovado" checked>
+          <span><b>Aprovar este pedido</b><small>O limite do cliente não muda. Só este pedido passa. Segue para Pedido confirmado.</small></span>
+        </label>
+        <label class="opcao"><input type="radio" name="dec" value="majorado">
+          <span style="flex:1"><b>Aprovar e majorar o limite</b><small>Grava o novo limite e a validade no histórico de crédito do cliente e libera o pedido.</small>
+            <span class="extra">
+              <span><label for="novoLim">Novo limite</label><input type="text" id="novoLim" value="R$ 65.000,00"></span>
+              <span><label for="novaVal">Nova validade</label><input type="date" id="novaVal" value="2027-12-09"></span>
+            </span>
+          </span>
+        </label>
+        <label class="opcao"><input type="radio" name="dec" value="negado">
+          <span style="flex:1"><b>Negar</b><small>O pedido volta ao representante, que troca a forma de pagamento ou reduz os itens. O valor sai do limite comprometido.</small>
+            <span class="extra">
+              <span><label for="motivo">Motivo</label>
+                <select id="motivo"><option>Limite insuficiente para o histórico do cliente</option><option>Títulos em atraso</option><option>Documentação incompleta</option><option>Outro</option></select></span>
+              <span style="grid-column:1/-1"><label for="obs">Explicação para o representante (obrigatória)</label><textarea id="obs">Cliente tem 2 boletos vencidos há mais de 15 dias. Sugerir pagamento antecipado ou reduzir o pedido para até R$ 12.000,00.</textarea></span>
+            </span>
+          </span>
+        </label>
+        <div class="rodape">
+          <small>A decisão grava quem decidiu, quando e o motivo. O representante é avisado na hora.</small>
+          <button class="btn" type="button" id="confirmar2">Confirmar decisão</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. DEVOLUTIVA -->
+  <section class="card" id="t3" hidden>
+    <div>
+      <h1>Meus pedidos</h1>
+      <p class="sub">O que o representante vê depois da decisão. Troque o resultado para conferir as três respostas.</p>
+    </div>
+    <div class="chips" role="group" aria-label="Resultado">
+      <span>Resultado:</span>
+      <button class="chip" data-r="analise" aria-pressed="false">Ainda em análise</button>
+      <button class="chip" data-r="aprovado" aria-pressed="true">Aprovado</button>
+      <button class="chip" data-r="majorado" aria-pressed="false">Aprovado com majoração</button>
+      <button class="chip" data-r="negado" aria-pressed="false">Negado</button>
+    </div>
+
+    <div class="aviso-box ok" id="banner3" role="status"></div>
+
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Pedido</th><th>Cliente</th><th class="n">Valor</th><th>Etapa</th><th>Crédito</th></tr></thead>
+        <tbody>
+          <tr><td>4821</td><td>Pneus Bandeirante Ltda</td><td class="n">R$ 20.000,00</td><td id="etapa3"></td><td><span class="selo" id="selo3"></span></td></tr>
+          <tr><td>4809</td><td>Casa do Pneu Sul</td><td class="n">R$ 6.200,00</td><td>Pedido confirmado</td><td><span class="selo ok">Dentro do limite</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid2">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <h3>Histórico do pedido 4821</h3>
+        <ul class="linha" id="linha3"></ul>
+        <div id="acoes3" style="display:flex;gap:8px;flex-wrap:wrap" hidden>
+          <button class="btn small outline" type="button">Trocar forma de pagamento</button>
+          <button class="btn small outline" type="button">Reduzir itens</button>
+          <button class="btn small outline" type="button">Cancelar pedido</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <h3>E-mail enviado ao representante</h3>
+        <div class="email" id="email3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. MEU DESEMPENHO -->
+  <section class="card" id="t4" hidden>
+    <div>
+      <h1>Meu desempenho</h1>
+      <p class="sub">Novo bloco no topo da tela, só aparece quando algum cliente seu tem a análise vencida.</p>
+    </div>
+    <div class="aviso-box ruim" role="status">
+      <b>2 dos seus clientes estão com a análise de crédito vencida.</b>
+      Enquanto não renovar, pedido no boleto desses clientes não passa. Envie os documentos atualizados ao financeiro.
+    </div>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Cliente</th><th>Venceu em</th><th class="n">Limite que tinha</th><th>Situação</th><th></th></tr></thead>
+        <tbody id="venc4">
+          <tr><td>Pneus Bandeirante Ltda</td><td>15/11/2026 <small style="color:var(--ink-soft)">(24 dias)</small></td><td class="n">R$ 50.000,00</td><td><span class="selo ruim">Documentos pendentes</span></td><td><button class="btn small" type="button" data-v="0">Marquei como enviados</button></td></tr>
+          <tr><td>Transportes Alvorada</td><td>01/12/2026 <small style="color:var(--ink-soft)">(8 dias)</small></td><td class="n">R$ 20.000,00</td><td><span class="selo ruim">Documentos pendentes</span></td><td><button class="btn small" type="button" data-v="1">Marquei como enviados</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="nota"><b>Como funciona:</b> o aviso aparece 30 dias antes do vencimento (amarelo) e depois que vence (vermelho). Quando o representante marca "enviados", o financeiro vê o aviso na fila e renova a análise. Ao renovar, o cliente sai desta lista e o representante recebe a devolutiva igual à do pedido.</div>
+  </section>
+
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+var estado = { resultado: "aprovado" };
+var tabs = document.querySelectorAll(".tab");
+function abrir(id){
+  tabs.forEach(function(t){ t.setAttribute("aria-selected", t.dataset.t === id ? "true" : "false"); });
+  ["t1","t2","t3","t4"].forEach(function(s){ document.getElementById(s).hidden = (s !== id); });
+}
+tabs.forEach(function(t){ t.addEventListener("click", function(){ abrir(t.dataset.t); }); });
+
+function aviso(msg){
+  var t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on");
+  setTimeout(function(){ t.classList.remove("on"); }, 3500);
+}
+
+/* 1. cenários do pedido */
+document.querySelectorAll("#t1 .chip").forEach(function(c){
+  c.addEventListener("click", function(){
+    document.querySelectorAll("#t1 .chip").forEach(function(o){ o.setAttribute("aria-pressed", o === c ? "true" : "false"); });
+    var venc = c.dataset.c === "vencida";
+    document.getElementById("avisoA").hidden = venc;
+    document.getElementById("avisoV").hidden = !venc;
+    document.getElementById("barraWrap").hidden = venc;
+    var box = document.getElementById("cred1");
+    box.className = "credito " + (venc ? "ruim" : "aviso");
+    var s = document.getElementById("selo1");
+    s.className = "selo " + (venc ? "ruim" : "aviso");
+    s.textContent = venc ? "Análise vencida" : "Vai para análise";
+    document.getElementById("val1").textContent = venc ? "15/11/2026" : "30/06/2027";
+    document.getElementById("enviar1").disabled = venc;
+    document.getElementById("dica1").textContent = venc
+      ? "Envio bloqueado até o financeiro renovar a análise deste cliente."
+      : "Total do pedido R$ 20.000,00";
+  });
+});
+document.getElementById("enviar1").addEventListener("click", function(){
+  estado.resultado = "analise"; pintar3();
+  aviso("Pedido enviado para análise de crédito. A resposta volta pelo portal e por e-mail.");
+  abrir("t2");
+});
+
+/* 2. decisão do financeiro */
+document.getElementById("confirmar2").addEventListener("click", function(){
+  var v = document.querySelector("input[name=dec]:checked").value;
+  if (v === "negado" && !document.getElementById("obs").value.trim()){ aviso("Explique o motivo para o representante antes de negar."); return; }
+  estado.resultado = v; pintar3();
+  aviso("Decisão registrada. O representante foi avisado no portal e por e-mail.");
+  abrir("t3");
+});
+document.querySelectorAll(".kcard").forEach(function(k){
+  k.addEventListener("click", function(){
+    document.querySelectorAll(".kcard").forEach(function(o){ o.setAttribute("aria-pressed", o === k ? "true" : "false"); });
+    if (k.id === "k2") aviso("No sistema, aqui abre o painel do pedido escolhido. No mockup, só o pedido 4821 está montado.");
+  });
+});
+
+/* 3. devolutiva */
+var R = {
+  analise:  { cls:"analise", selo:"Em análise", etapa:"Análise de Crédito",
+    banner:"<b>Pedido 4821 está em análise de crédito.</b>O financeiro foi avisado. Você recebe a resposta aqui e por e-mail. Enquanto isso, R$ 20.000,00 ficam comprometidos no limite do cliente.",
+    linha:[["analise","Pedido enviado para análise","09/12/2026 14:32 · você · excede R$ 8.000,00"]],
+    assunto:"Pedido 4821 está em análise de crédito", corpo:"Recebemos o pedido 4821 (Pneus Bandeirante Ltda, R$ 20.000,00). Ele passa R$ 8.000,00 do limite disponível e está com o financeiro. Você será avisado assim que houver decisão." },
+  aprovado: { cls:"ok", selo:"Crédito aprovado", etapa:"Pedido confirmado",
+    banner:"<b>Crédito aprovado: pedido 4821 seguiu para confirmação.</b>Decidido por financeiro@ em 09/12/2026 16:05. O limite do cliente não mudou.",
+    linha:[["analise","Pedido enviado para análise","09/12/2026 14:32 · excede R$ 8.000,00"],["ok","Crédito aprovado","09/12/2026 16:05 · financeiro@ · limite mantido em R$ 50.000,00"]],
+    assunto:"Crédito aprovado: pedido 4821", corpo:"O financeiro aprovou o crédito do pedido 4821 (Pneus Bandeirante Ltda, R$ 20.000,00). O limite do cliente não mudou. O pedido segue para confirmação." },
+  majorado: { cls:"ok", selo:"Aprovado com majoração", etapa:"Pedido confirmado",
+    banner:"<b>Crédito aprovado com aumento de limite.</b>O limite de Pneus Bandeirante Ltda passou de R$ 50.000,00 para R$ 65.000,00, válido até 09/12/2027. O pedido 4821 seguiu para confirmação.",
+    linha:[["analise","Pedido enviado para análise","09/12/2026 14:32 · excede R$ 8.000,00"],["ok","Limite majorado e pedido aprovado","09/12/2026 16:05 · financeiro@ · R$ 50.000,00 para R$ 65.000,00"]],
+    assunto:"Crédito aprovado e limite aumentado: pedido 4821", corpo:"O financeiro aprovou o pedido 4821 e aumentou o limite de Pneus Bandeirante Ltda para R$ 65.000,00, válido até 09/12/2027. O pedido segue para confirmação." },
+  negado:   { cls:"ruim", selo:"Crédito negado", etapa:"Pedido (devolvido)",
+    banner:"<b>Crédito negado: pedido 4821 voltou para você.</b>Motivo: limite insuficiente para o histórico do cliente. Cliente tem 2 boletos vencidos há mais de 15 dias. Sugerir pagamento antecipado ou reduzir o pedido para até R$ 12.000,00. Os R$ 20.000,00 saíram do limite comprometido.",
+    linha:[["analise","Pedido enviado para análise","09/12/2026 14:32 · excede R$ 8.000,00"],["ruim","Crédito negado, pedido devolvido","09/12/2026 16:05 · financeiro@ · limite insuficiente"]],
+    assunto:"Crédito negado: pedido 4821 voltou para você", corpo:"O financeiro negou o crédito do pedido 4821. Motivo: cliente tem 2 boletos vencidos há mais de 15 dias. Sugestão: pagamento antecipado ou reduzir o pedido para até R$ 12.000,00. O pedido está de volta na sua lista para você ajustar." }
+};
+function pintar3(){
+  var r = R[estado.resultado];
+  document.querySelectorAll("#t3 .chip").forEach(function(c){ c.setAttribute("aria-pressed", c.dataset.r === estado.resultado ? "true" : "false"); });
+  var b = document.getElementById("banner3");
+  b.className = "aviso-box " + r.cls; b.innerHTML = r.banner;
+  document.getElementById("etapa3").textContent = r.etapa;
+  var s = document.getElementById("selo3"); s.className = "selo " + r.cls; s.textContent = r.selo;
+  document.getElementById("linha3").innerHTML = r.linha.map(function(l){
+    return '<li class="' + l[0] + '"><i></i><div>' + l[1] + '<small>' + l[2] + '</small></div></li>';
+  }).join("");
+  document.getElementById("acoes3").hidden = estado.resultado !== "negado";
+  document.getElementById("email3").innerHTML = '<div class="cab">Para: marcos.vieira@ · Assunto: ' + r.assunto + '</div><div>' + r.corpo + '</div><div style="color:var(--ink-soft)">Abra o portal do representante para ver o pedido.</div>';
+}
+document.querySelectorAll("#t3 .chip").forEach(function(c){
+  c.addEventListener("click", function(){ estado.resultado = c.dataset.r; pintar3(); });
+});
+pintar3();
+
+/* 4. vencidas */
+document.querySelectorAll("#venc4 button").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var tr = btn.closest("tr");
+    var s = tr.querySelector(".selo"); s.className = "selo analise"; s.textContent = "Aguardando o financeiro";
+    btn.disabled = true; btn.textContent = "Enviado";
+    aviso("Financeiro avisado de que os documentos foram enviados.");
+  });
+});
+</script>
+</body>
+</html>

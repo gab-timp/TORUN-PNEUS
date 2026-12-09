@@ -508,7 +508,10 @@ function entregaFromRow(r) {
     condicaoParcelamento: r.condicao_parcelamento || "",
     cancelado: !!r.cancelado, canceladoMotivo: r.cancelado_motivo || "",
     canceladoEm: r.cancelado_em || null, canceladoPor: r.cancelado_por || null,
-    previsaoId: r.previsao_id || null, createdBy: r.created_by || null
+    previsaoId: r.previsao_id || null, createdBy: r.created_by || null,
+    creditoStatus: r.credito_status || null, creditoExcede: r.credito_excede != null ? Number(r.credito_excede) : null,
+    creditoDecididoEm: r.credito_decidido_em || null, creditoDecididoPor: r.credito_decidido_por || "",
+    creditoMotivo: r.credito_motivo || "", creditoObs: r.credito_obs || ""
   };
 }
 
@@ -4935,6 +4938,15 @@ function valoresItemEntregaHtml(it, comTotal) {
   return `<div class="kc-vals kc-vals-${campos.length}">${campos.map(([l, v]) => `<div><small>${l}</small><span>${v}</span></div>`).join("")}</div>`;
 }
 
+// selo de crédito no card: pedido em análise (quanto excede), negado (voltou ao representante) ou aprovado
+function creditoTagCardHtml(e) {
+  if (e.creditoStatus === "em_analise") return `<div class="kc-cred analise">Em análise de crédito${e.creditoExcede ? " · excede " + formatMoney(e.creditoExcede) : ""}</div>`;
+  if (e.creditoStatus === "negado") return `<div class="kc-cred ruim">Crédito negado · aguardando o representante</div>`;
+  if (e.creditoStatus === "aprovado") return `<div class="kc-cred ok">Crédito aprovado</div>`;
+  if (e.creditoStatus === "majorado") return `<div class="kc-cred ok">Limite majorado e aprovado</div>`;
+  return "";
+}
+
 function cardEntregaHtml(e, etapa, saldoDe) {
   const itens = e.itens || [];
   const temValores = itens.some(it => it.valorUnitario != null);
@@ -4996,6 +5008,7 @@ function cardEntregaHtml(e, etapa, saldoDe) {
     <div class="kanban-card kc${ehRep ? " kc-rep" : ""}" data-id="${e.id}">
       <div class="kc-topo"><span class="kc-num">${escapeHtml(e.numeroNF || e.numeroPedido || "Sem NF")}</span>${idadeHtml}</div>
       <div class="kc-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
+      ${creditoTagCardHtml(e)}
       ${(e.vendedor || e.data || ehRep) ? `
         <div class="kc-quem">
           ${e.vendedor ? `<span class="kc-av">${escapeHtml(iniciaisNome(e.vendedor))}</span><span>${escapeHtml(e.vendedor)}</span>` : ""}
@@ -5243,9 +5256,129 @@ function openPedidoModal(id) {
 
   // só as etapas pra onde esse usuário pode mandar o pedido ficam selecionáveis
   document.querySelectorAll("#pedEtapa option").forEach(o => { o.disabled = !etapaDestinoPermitida(o.value); });
+  renderCreditoPedidoModal(id ? state.entregas.find(x => x.id === id) : null);
   renderAnexosPedido();
   renderRastreioPedido();
   document.getElementById("pedidoModalOverlay").classList.add("show");
+}
+
+/* ---------------- análise de crédito do pedido (decisão do financeiro) ---------------- */
+// Pedido de boleto do representante acima do disponível cai em ANALISE_CREDITO (trava do banco,
+// sql/credito_analise_pedido.sql). Aqui o financeiro aprova, aprova majorando o limite, ou nega com motivo.
+// A decisão é uma função do banco (decidir_credito_pedido) e o aviso por e-mail ao representante é a função avisar-credito.
+
+const CREDITO_MOTIVOS_NEGA = ["Limite insuficiente para o histórico do cliente", "Títulos em atraso", "Documentação incompleta", "Outro"];
+const CREDITO_EVENTO_ROTULO = { enviado: "Enviado para análise", aprovado: "Crédito aprovado", majorado: "Limite majorado e pedido aprovado", negado: "Crédito negado, pedido devolvido" };
+
+function renderCreditoPedidoModal(e) {
+  const bloco = document.getElementById("pedCreditoBloco");
+  if (!bloco) return;
+  if (!e || !e.creditoStatus) { bloco.style.display = "none"; return; }
+  bloco.style.display = "flex";
+  const selo = document.getElementById("pedCreditoSelo");
+  const rotulo = { em_analise: ["Em análise", "analise"], aprovado: ["Aprovado", "ok"], majorado: ["Aprovado com majoração", "ok"], negado: ["Negado", "ruim"] }[e.creditoStatus];
+  selo.textContent = rotulo[0]; selo.className = "ped-cred-selo " + rotulo[1];
+
+  const c = getCliente(e.cliente);
+  const stats = getClienteStats(e.cliente);
+  const limite = c && c.limiteCredito != null ? c.limiteCredito : null;
+  const comprometido = stats.saldoEmAberto + stats.pedidosNaoFaturados;
+  const pendente = e.creditoStatus === "em_analise";
+  document.getElementById("pedCreditoNums").innerHTML = [
+    ["Limite atual", limite != null ? formatMoney(limite) : "Não liberado"],
+    [pendente ? "Comprometido com este pedido" : "Comprometido hoje", formatMoney(comprometido)],
+    [pendente ? "Excede" : "Excedia", formatMoney(pendente && limite != null ? Math.max(0, comprometido - limite) : (e.creditoExcede || 0))],
+    ["Análise vale até", c && c.validadeAnaliseCredito ? formatDateBR(c.validadeAnaliseCredito) : "—"]
+  ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+
+  const decisao = document.getElementById("pedCreditoDecisao");
+  const podeDecidir = pendente && currentUserRole === "editor";
+  decisao.style.display = podeDecidir ? "flex" : "none";
+  const resumo = document.getElementById("pedCreditoResumo");
+  resumo.textContent = pendente
+    ? (podeDecidir ? "O representante está aguardando a resposta. Ele é avisado no portal e por e-mail." : "Aguardando a decisão de quem edita pedidos.")
+    : (e.creditoDecididoPor ? `Decidido por ${e.creditoDecididoPor}${e.creditoDecididoEm ? " em " + new Date(e.creditoDecididoEm).toLocaleString("pt-BR") : ""}.` : "");
+  if (podeDecidir) {
+    document.querySelector('input[name="pedCredDec"][value="aprovado"]').checked = true;
+    document.getElementById("pedCredLimite").value = limite != null ? Math.ceil(Math.max(limite, comprometido)) : Math.ceil(comprometido);
+    const ano = new Date(); ano.setFullYear(ano.getFullYear() + 1);
+    document.getElementById("pedCredValidade").value = ano.toISOString().slice(0, 10);
+    document.getElementById("pedCredMotivo").innerHTML = CREDITO_MOTIVOS_NEGA.map(m => `<option>${escapeHtml(m)}</option>`).join("");
+    document.getElementById("pedCredObs").value = "";
+    atualizarCamposDecisaoCredito();
+  }
+  carregarHistoricoCreditoPedido(e.id);
+}
+
+function atualizarCamposDecisaoCredito() {
+  const dec = (document.querySelector('input[name="pedCredDec"]:checked') || {}).value;
+  document.getElementById("pedCredCamposMajorar").style.display = dec === "majorado" ? "grid" : "none";
+  document.getElementById("pedCredCamposNegar").style.display = dec === "negado" ? "grid" : "none";
+  document.getElementById("pedCredObsLabel").textContent = dec === "negado" ? "Explicação para o representante (obrigatória)" : "Observação (opcional)";
+}
+
+async function carregarHistoricoCreditoPedido(entregaId) {
+  const el = document.getElementById("pedCreditoHist");
+  el.innerHTML = "";
+  const { data, error } = await sb.from("credito_pedido_eventos").select("*").eq("entrega_id", entregaId).order("created_at");
+  if (error || editingPedidoId !== entregaId) return;
+  el.innerHTML = (data || []).map(ev => {
+    const det = [
+      ev.evento === "enviado" && ev.excede ? "excede " + formatMoney(ev.excede) : "",
+      ev.evento === "majorado" ? `${ev.limite_anterior != null ? formatMoney(ev.limite_anterior) : "—"} para ${formatMoney(ev.limite_novo)}, validade ${formatDateBR(ev.validade_nova)}` : "",
+      ev.motivo || "", ev.observacao || ""
+    ].filter(Boolean).join(" · ");
+    return `<div><b>${CREDITO_EVENTO_ROTULO[ev.evento] || ev.evento}</b> <span class="muted">${new Date(ev.created_at).toLocaleString("pt-BR")}${ev.user_email ? " · " + escapeHtml(ev.user_email) : ""}</span>${det ? `<div class="muted">${escapeHtml(det)}</div>` : ""}</div>`;
+  }).join("");
+}
+
+async function confirmarDecisaoCredito() {
+  const e = state.entregas.find(x => x.id === editingPedidoId);
+  if (!e) return;
+  const dec = (document.querySelector('input[name="pedCredDec"]:checked') || {}).value;
+  const obs = document.getElementById("pedCredObs").value.trim();
+  const args = { p_entrega: e.id, p_decisao: dec, p_motivo: null, p_obs: obs || null, p_limite_novo: null, p_validade_nova: null };
+  if (dec === "negado") {
+    if (!obs) { toast("Explique o motivo para o representante antes de negar."); return; }
+    args.p_motivo = document.getElementById("pedCredMotivo").value;
+  }
+  if (dec === "majorado") {
+    const lim = parseFloat(document.getElementById("pedCredLimite").value);
+    const val = document.getElementById("pedCredValidade").value;
+    if (!(lim > 0) || !val) { toast("Informe o novo limite e a nova validade."); return; }
+    args.p_limite_novo = lim; args.p_validade_nova = val;
+  }
+  const btn = document.getElementById("btnConfirmarCredito");
+  btn.disabled = true;
+  const { error } = await sb.rpc("decidir_credito_pedido", args);
+  btn.disabled = false;
+  if (error) { toast(error.message, 8000); return; }
+
+  // o banco mudou etapa, status e (na majoração) o limite do cliente: traz de volta pro estado local
+  const { data: linha } = await sb.from("entregas").select("*").eq("id", e.id).maybeSingle();
+  if (linha) guardarNoEstado("entregas", "id", entregaFromRow(linha));
+  if (dec === "majorado") {
+    const c = getCliente(e.cliente);
+    if (c) { c.limiteCredito = args.p_limite_novo; c.validadeAnaliseCredito = args.p_validade_nova; }
+  }
+  closePedidoModal();
+  renderEntregas();
+  if (typeof renderLimiteCredito === "function") renderLimiteCredito();
+  const texto = { aprovado: "Crédito aprovado. O pedido seguiu para Pedido confirmado.", majorado: "Limite majorado e pedido aprovado.", negado: "Crédito negado. O pedido voltou para o representante." }[dec];
+
+  // e-mail ao representante: a decisão já está gravada, então falha de e-mail só avisa
+  let aviso = "";
+  try {
+    const { data: r, error: errMail } = await sb.functions.invoke("avisar-credito", { body: { entrega_id: e.id } });
+    if (errMail) aviso = " O e-mail ao representante não saiu (a função avisar-credito não está publicada ou falhou). Ele vê a resposta no portal.";
+    else if (r && r.enviado === false) aviso = r.motivo ? " E-mail não enviado: " + r.motivo : "";
+  } catch (_) { aviso = " O e-mail ao representante não saiu. Ele vê a resposta no portal."; }
+  toast(texto + aviso, aviso ? 9000 : 5000);
+}
+
+function initCreditoPedidoModal() {
+  document.querySelectorAll('input[name="pedCredDec"]').forEach(r => r.addEventListener("change", atualizarCamposDecisaoCredito));
+  document.getElementById("btnConfirmarCredito").addEventListener("click", confirmarDecisaoCredito);
 }
 
 function closePedidoModal() {
@@ -7993,6 +8126,7 @@ function pedidosBoletoNaoFaturadosDoCliente(vendasDoCliente, entregasDoCliente) 
   return entregasDoCliente
     .filter(e => !e.cancelado
       && !["PRE_VENDA", "DECLINADA", "FINALIZADOS", "FINANCEIRO"].includes(e.etapa)
+      && e.creditoStatus !== "negado" // crédito negado devolve o valor ao limite (sql/credito_analise_pedido.sql)
       && /^BOLETO/i.test(String(e.formaPagamento || "").trim())
       && !nfs.has(soDigitosSemZeros(e.numeroNF))
       && !peds.has(soDigitosSemZeros(e.numeroPedido)))
@@ -12899,6 +13033,7 @@ async function init() {
   initEntregas();
   initCatalogo();
   initLimiteCreditoForm();
+  initCreditoPedidoModal();
   initContasReceberForm();
   initComissoesForm();
   initHistoricoCredito();
