@@ -119,6 +119,32 @@
 }
 .rep-doc-cliente-condicoes{display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:12px;}
 
+/* painel de crédito do boleto: aparece quando a condição de pagamento é Boleto */
+.rep-credito{
+  margin-top:16px; display:flex; flex-direction:column; gap:12px;
+  background:var(--paper-2); border:1px solid var(--line); border-radius:10px; padding:14px 16px;
+}
+.rep-credito.ok{background:var(--status-good-pale); border-color:var(--status-good-border);}
+.rep-credito.aviso{background:var(--warning-pale); border-color:var(--warning-border);}
+.rep-credito.ruim{background:var(--danger-pale); border-color:var(--danger-border);}
+.rep-credito-topo{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:13.5px;}
+.rep-credito-nums{display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:12px;}
+.rep-credito-nums small{
+  display:block; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em;
+  color:var(--ink-soft); margin-bottom:2px;
+}
+.rep-credito-nums b{font-family:'Space Mono',monospace; font-size:14px;}
+.rep-credito-barra{display:flex; height:10px; border-radius:999px; overflow:hidden; background:var(--surface); border:1px solid var(--line);}
+.rep-credito-barra i{display:block; height:100%;}
+.rep-credito-legenda{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:11.5px; color:var(--ink-soft);}
+.rep-credito-legenda span::before{
+  content:""; display:inline-block; width:9px; height:9px; border-radius:3px; background:var(--c); margin-right:5px;
+}
+.rep-credito-msg{font-size:12.5px; line-height:1.45;}
+.rep-credito-msg b{display:block; font-size:13.5px; font-weight:800; margin-bottom:2px;}
+.rep-credito.ruim .rep-credito-msg{color:var(--danger-deep);}
+.rep-credito.aviso .rep-credito-msg{color:var(--warning);}
+
 .rep-doc-itens-box{padding:20px;}
 .rep-doc-itens-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;}
 .rep-doc-itens-head h2{font-size:15px; font-weight:800;}

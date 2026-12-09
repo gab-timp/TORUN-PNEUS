@@ -197,6 +197,21 @@
             <div class="field"><label>Condição de pagamento</label><select id="repFormaPagamento"><option value="">Selecione…</option><option value="PIX">PIX</option><option value="DINHEIRO">Dinheiro</option><option value="CARTÃO">Cartão</option><option value="BOLETO">Boleto</option></select></div>
           </div>
         </div>
+
+        <div class="rep-credito" id="repCredito" role="status" aria-live="polite" style="display:none;">
+          <div class="rep-credito-topo">
+            <b>Crédito para boleto</b>
+            <span class="status-pill" id="repCreditoSelo"></span>
+          </div>
+          <div class="rep-credito-nums" id="repCreditoNums"></div>
+          <div class="rep-credito-barra" id="repCreditoBarra" style="display:none;"></div>
+          <div class="rep-credito-legenda" id="repCreditoLegenda" style="display:none;">
+            <span style="--c:var(--ink-soft)">Em aberto e pedidos já lançados</span>
+            <span style="--c:var(--orange)">Este pedido</span>
+            <span style="--c:var(--danger-border)">Passa do limite</span>
+          </div>
+          <div class="rep-credito-msg" id="repCreditoMsg"></div>
+        </div>
       </div>
 
       <div class="rep-doc-itens-box" id="repItensBox" style="display:none;">

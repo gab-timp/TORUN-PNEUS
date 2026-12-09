@@ -902,6 +902,8 @@ function selecionarClienteRep(encontrado) {
     document.getElementById("repItens").appendChild(createItemRowRep());
     updateRemoveVisibilityRep();
   }
+  creditoBoletoRep = null; // outro cliente: confere o crédito dele de novo
+  atualizarPainelCreditoRep();
 }
 
 /* ---------------- itens ---------------- */
@@ -2365,6 +2367,141 @@ function recalcularTotais() {
     total += valorTotal;
   });
   document.getElementById("repTotalGeral").textContent = formatMoney(total);
+  totalFormularioRep = total;
+  atualizarPainelCreditoRep();
+}
+
+/* ---------------- crédito para boleto ---------------- */
+
+// Pedido com boleto não passa se o cliente não tem limite liberado, se a análise venceu ou se o
+// valor passa do disponível (limite - em aberto - pedidos de boleto ainda sem venda). A conta é do
+// banco (credito_boleto_cliente, sql/credito_boleto_pedido_representante.sql); aqui só mostra e
+// trava o botão. O banco confere de novo ao gravar (trg_travar_boleto_credito_representante).
+// Só pedido consome limite: proposta apenas avisa e é conferida quando o representante a confirma.
+let totalFormularioRep = 0;
+let creditoBoletoRep = null;        // { cliente, dados } ou { cliente, erro }
+let creditoBoletoCarregando = false;
+let creditoBoletoSeq = 0;
+
+function ehBoletoRep(forma) { return /^BOLETO/i.test(String(forma || "").trim()); }
+
+async function buscarCreditoBoletoRep(nome, excluirEntregaId) {
+  const { data, error } = await sb.rpc("credito_boleto_cliente", { p_cliente: nome, p_excluir_entrega: excluirEntregaId || null });
+  if (error) return { erro: error.message || "erro" };
+  const d = Array.isArray(data) ? data[0] : data;
+  // cliente sem linha em "clientes" = sem limite cadastrado
+  if (!d) return { dados: { limite: null, validade: null, em_aberto: 0, pedidos_nao_faturados: 0, disponivel: 0, sem_limite: true, vencida: false } };
+  return { dados: {
+    limite: d.limite != null ? Number(d.limite) : null,
+    validade: d.validade || null,
+    em_aberto: Number(d.em_aberto || 0),
+    pedidos_nao_faturados: Number(d.pedidos_nao_faturados || 0),
+    disponivel: Number(d.disponivel || 0),
+    sem_limite: !!d.sem_limite,
+    vencida: !!d.vencida
+  } };
+}
+
+// devolve null quando o boleto passa; senão { motivo, selo, titulo, texto }
+function avaliarCreditoBoletoRep(d, total) {
+  if (!d) return null;
+  if (d.sem_limite) {
+    return { motivo: "sem_limite", selo: "Sem limite", titulo: "Este cliente não tem limite de crédito liberado.",
+      texto: "Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro." };
+  }
+  if (d.vencida) {
+    return { motivo: "vencida", selo: "Análise vencida", titulo: `A análise de crédito venceu em ${formatDateBR(d.validade)}.`,
+      texto: "Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou peça a renovação." };
+  }
+  if (total > d.disponivel + 0.004) {
+    return { motivo: "acima", selo: "Acima do disponível", titulo: "O pedido passa do limite disponível.",
+      texto: `Total ${formatMoney(total)} contra ${formatMoney(Math.max(d.disponivel, 0))} disponíveis, faltam ${formatMoney(total - Math.max(d.disponivel, 0))}. Reduza os itens, escolha outra condição de pagamento ou peça aumento de limite.` };
+  }
+  return null;
+}
+
+async function carregarCreditoBoletoRep() {
+  if (!clienteAtual) return;
+  const nome = clienteAtual.nome;
+  const seq = ++creditoBoletoSeq;
+  creditoBoletoCarregando = true;
+  atualizarPainelCreditoRep();
+  const r = await buscarCreditoBoletoRep(nome);
+  if (seq !== creditoBoletoSeq) return;
+  creditoBoletoCarregando = false;
+  creditoBoletoRep = { cliente: nome, ...r };
+  atualizarPainelCreditoRep();
+}
+
+function atualizarPainelCreditoRep() {
+  const box = document.getElementById("repCredito");
+  const btn = document.getElementById("btnGerarPropostaRep");
+  if (!box || !btn) return;
+  const forma = document.getElementById("repFormaPagamento").value;
+  if (!clienteAtual || !ehBoletoRep(forma)) {
+    box.style.display = "none";
+    btn.disabled = false;
+    return;
+  }
+  box.style.display = "flex";
+  const ehPedido = repModoForm === "pedido" && !editandoPropostaId;
+  const selo = document.getElementById("repCreditoSelo");
+  const nums = document.getElementById("repCreditoNums");
+  const barra = document.getElementById("repCreditoBarra");
+  const legenda = document.getElementById("repCreditoLegenda");
+  const msg = document.getElementById("repCreditoMsg");
+  barra.style.display = "none"; legenda.style.display = "none"; nums.innerHTML = "";
+
+  const carregado = creditoBoletoRep && creditoBoletoRep.cliente === clienteAtual.nome;
+  if (!carregado) {
+    if (!creditoBoletoCarregando) carregarCreditoBoletoRep();
+    box.className = "rep-credito";
+    selo.className = "status-pill pill-neutro"; selo.textContent = "Conferindo…";
+    msg.innerHTML = "";
+    btn.disabled = ehPedido;
+    return;
+  }
+  if (creditoBoletoRep.erro) {
+    box.className = "rep-credito ruim";
+    selo.className = "status-pill pill-esgotado"; selo.textContent = "Sem conferência";
+    msg.innerHTML = `<b>Não consegui conferir o crédito deste cliente.</b>Verifique a conexão e tente de novo. <button type="button" class="btn small outline" id="btnCreditoTentarRep">Conferir de novo</button>`;
+    btn.disabled = ehPedido;
+    return;
+  }
+
+  const d = creditoBoletoRep.dados;
+  const av = avaliarCreditoBoletoRep(d, totalFormularioRep);
+  const comprometido = d.em_aberto + d.pedidos_nao_faturados;
+  nums.innerHTML = [
+    ["Limite liberado", d.sem_limite ? "Não liberado" : formatMoney(d.limite)],
+    ["Já comprometido", d.sem_limite ? "—" : formatMoney(comprometido)],
+    ["Disponível", d.sem_limite ? "—" : formatMoney(d.disponivel)],
+    ["Análise vale até", d.validade ? escapeHtml(formatDateBR(d.validade)) + (d.vencida ? " (vencida)" : "") : "—"]
+  ].map(([l, v]) => `<div><small>${l}</small><b>${v}</b></div>`).join("");
+
+  if (!d.sem_limite && d.limite > 0) {
+    const pUsado = Math.min(100, Math.max(0, comprometido) / d.limite * 100);
+    const resto = 100 - pUsado;
+    const pPedido = Math.min(resto, totalFormularioRep / d.limite * 100);
+    const pEstouro = Math.min(100, Math.max(0, totalFormularioRep / d.limite * 100 - resto));
+    barra.innerHTML = `<i style="width:${pUsado}%; background:var(--ink-soft);"></i><i style="width:${pPedido}%; background:var(--orange);"></i>`
+      + (pEstouro ? `<i style="width:${pEstouro}%; background:var(--danger-border);"></i>` : "");
+    barra.style.display = "flex"; legenda.style.display = "flex";
+  }
+
+  if (av) {
+    box.className = "rep-credito " + (ehPedido ? "ruim" : "aviso");
+    selo.className = "status-pill " + (ehPedido ? "pill-esgotado" : "pill-atencao");
+    selo.textContent = av.selo;
+    msg.innerHTML = `<b>${av.titulo}</b>${av.texto}` + (ehPedido ? "" : " Você ainda pode gerar a proposta, mas o boleto será barrado ao confirmar a venda enquanto isso não mudar.");
+  } else {
+    box.className = "rep-credito ok";
+    selo.className = "status-pill pill-normal"; selo.textContent = "Dentro do limite";
+    msg.innerHTML = ehPedido
+      ? `Ao lançar, ${formatMoney(totalFormularioRep)} ficam comprometidos no limite do cliente. Sobram ${formatMoney(d.disponivel - totalFormularioRep)}.`
+      : "Proposta não consome limite. O boleto é conferido de novo quando você confirma a venda.";
+  }
+  btn.disabled = ehPedido && !!av;
 }
 
 /* ---------------- impressão ---------------- */
@@ -2520,6 +2657,8 @@ function resetFormularioRep() {
   document.querySelector(".rep-cliente-busca").style.display = "";
   document.getElementById("repDataPedido").textContent = formatDateBR(todayISO());
   aplicarTextosModoRep();
+  creditoBoletoRep = null; totalFormularioRep = 0;
+  atualizarPainelCreditoRep();
 }
 
 // Abre a proposta (só em Pré-venda, só do próprio representante) no formulário da Nova Proposta, com o cliente travado.
@@ -2684,6 +2823,13 @@ function initForm() {
     });
   });
   initAnexosPedidoRep();
+  document.getElementById("repFormaPagamento").addEventListener("change", () => {
+    creditoBoletoRep = null; // escolheu boleto de novo: confere o crédito na hora, sem usar número velho
+    atualizarPainelCreditoRep();
+  });
+  document.getElementById("repCredito").addEventListener("click", (e) => {
+    if (e.target.closest("#btnCreditoTentarRep")) { creditoBoletoRep = null; atualizarPainelCreditoRep(); }
+  });
   document.getElementById("btnNovoPedidoRep").addEventListener("click", resetFormularioRep);
   document.getElementById("btnImprimirPedidoRep").addEventListener("click", () => {
     if (!ultimoPedidoSalvo) return;
@@ -2738,6 +2884,20 @@ async function salvarPedidoRep() {
   }
   if (editandoPropostaId) { await salvarEdicaoPropostaRep(itens); return; }
   const ehPedidoDireto = repModoForm === "pedido";
+  // Trava de crédito: boleto só passa com limite liberado, análise em dia e valor dentro do disponível.
+  // Confere de novo agora (número fresco do banco), não confia no painel; o banco também barra ao gravar.
+  if (ehPedidoDireto && ehBoletoRep(document.getElementById("repFormaPagamento").value)) {
+    const r = await buscarCreditoBoletoRep(clienteAtual.nome);
+    creditoBoletoRep = { cliente: clienteAtual.nome, ...r };
+    atualizarPainelCreditoRep();
+    const totalPedido = itens.reduce((a, it) => a + it.valorTotal, 0);
+    const av = r.erro ? null : avaliarCreditoBoletoRep(r.dados, totalPedido);
+    if (r.erro || av) {
+      document.getElementById("repCredito").scrollIntoView({ block: "center", behavior: "smooth" });
+      toast(r.erro ? "Não consegui conferir o crédito do cliente. Tente de novo." : `Pedido não foi salvo. ${av.titulo} ${av.texto}`, 8000);
+      return;
+    }
+  }
   const btnProposta = document.getElementById("btnGerarPropostaRep");
   btnProposta.disabled = true;
   const labelOriginal = btnProposta.textContent;
@@ -2794,9 +2954,12 @@ async function salvarPedidoRep() {
   if (insertError) {
     resetBotoes();
     // a trava de estoque do banco (trg_travar_estoque_representante) responde "Estoque insuficiente: ..."
+    // a trava de crédito do banco (trg_travar_boleto_credito_representante) responde "Crédito: ..."
     toast(/Estoque insuficiente|Reserva insuficiente/i.test(insertError.message)
       ? insertError.message + " Atualize a página e ajuste as quantidades."
-      : "Erro ao salvar: " + insertError.message, 6000);
+      : /^Crédito:/i.test(insertError.message)
+        ? "Pedido não foi salvo. " + insertError.message.replace(/^Crédito:\s*/i, "")
+        : "Erro ao salvar: " + insertError.message, 6000);
     return;
   }
 
@@ -3699,17 +3862,23 @@ function meusClientesNomes() {
 async function carregarClientesDetalhadosRep() {
   const nomes = meusClientesNomes();
   if (!nomes.length) { clientesDetalhadosRep = []; saldoEmAbertoPorCliente = {}; return; }
-  const [detalhesRes, saldosRes] = await Promise.all([
+  const [detalhesRes, saldosRes, pedidosRes] = await Promise.all([
     sb.from("clientes")
       .select("nome, cidade, estado, documento, limite_credito, validade_analise_credito")
       .in("nome", nomes),
-    sb.rpc("saldo_em_aberto_clientes", { p_nomes: nomes })
+    sb.rpc("saldo_em_aberto_clientes", { p_nomes: nomes }),
+    // pedidos de boleto já lançados e ainda sem venda também consomem o limite
+    sb.rpc("pedidos_boleto_nao_faturados", { p_nomes: nomes })
   ]);
   if (detalhesRes.error) toast("Erro ao carregar dados dos clientes.");
   if (saldosRes.error) toast("Erro ao calcular saldo em aberto dos clientes.");
   clientesDetalhadosRep = detalhesRes.data || [];
   saldoEmAbertoPorCliente = {};
   (saldosRes.data || []).forEach(r => { saldoEmAbertoPorCliente[r.cliente] = Number(r.saldo || 0); });
+  // se o SQL da trava de crédito ainda não foi rodado, segue só com o saldo das vendas (a ficha não quebra)
+  if (!pedidosRes.error) (pedidosRes.data || []).forEach(r => {
+    saldoEmAbertoPorCliente[r.cliente] = (saldoEmAbertoPorCliente[r.cliente] || 0) + Number(r.valor || 0);
+  });
 }
 
 function initRepClientes() {
@@ -4222,12 +4391,21 @@ async function confirmarVendaRep(id) {
     toast(`Sem estoque para confirmar: ${faltas.map(f => `${f.medida} (faltam ${fmt(f.falta)} un.)`).join("; ")}`, 7000);
     return;
   }
+  // proposta com boleto: o crédito do cliente é conferido agora, que é quando ela passa a consumir limite
+  if (ehBoletoRep(pedido.forma_pagamento)) {
+    const r = await buscarCreditoBoletoRep(pedido.cliente, pedido.id);
+    if (r.erro) { toast("Não consegui conferir o crédito do cliente para o boleto. Tente de novo.", 7000); return; }
+    const av = avaliarCreditoBoletoRep(r.dados, totalItensRep(pedido));
+    if (av) { toast(`Não foi possível confirmar. ${av.titulo} ${av.texto}`, 9000); return; }
+  }
   const ok = window.confirm('Confirmar essa proposta como venda? O pedido vai para a etapa "Pedido", o estoque é baixado agora e o escritório dá sequência ao processo.');
   if (!ok) return;
   const agora = new Date().toISOString();
   const { error } = await sb.from("entregas").update({ etapa: "ENTRADA", nasceu_proposta: true, confirmada_em: agora }).eq("id", id);
   if (error) {
-    toast(/Estoque insuficiente/i.test(error.message) ? error.message : "Erro ao confirmar venda: " + error.message, 7000);
+    toast(/Estoque insuficiente/i.test(error.message) ? error.message
+      : /^Crédito:/i.test(error.message) ? "Não foi possível confirmar. " + error.message.replace(/^Crédito:\s*/i, "")
+      : "Erro ao confirmar venda: " + error.message, 7000);
     return;
   }
   pedido.etapa = "ENTRADA"; pedido.nasceu_proposta = true; pedido.confirmada_em = agora;

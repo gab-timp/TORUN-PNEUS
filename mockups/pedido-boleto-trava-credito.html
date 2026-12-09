@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trava de crédito no boleto</title>
+<meta name="claude:search" content="Mockup de uma tela de pedido de representante com forma de pagamento boleto. Mostra o painel de crédito do cliente (limite, comprometido, disponível, validade da análise) e o bloqueio do envio em quatro cenários. Visual claro com laranja, igual ao sistema de controle de estoque.">
+<style>
+/* layout: tela do pedido à esquerda, seletor de cenário no topo; cores do sistema (papel, laranja, linhas finas) */
+:root{
+  --ink:#161616; --ink-soft:#6B6B6B; --surface:#FFFFFF; --paper:#F7F7F5; --paper-2:#EFEEEA; --line:#E2E0D8;
+  --orange:#FF6A13; --orange-deep:#C64F0C; --orange-pale:#FFE7D6;
+  --danger:#B91C1C; --danger-pale:#FDE6E6; --danger-border:#EF4444;
+  --good:#15803D; --good-pale:#DFF3E6; --good-border:#22C55E;
+  --warn:#B45309; --warn-pale:#FEF3C7;
+  --font:"Inter","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#EDEDED; --ink-soft:#A0A0A0; --surface:#1C1C1C; --paper:#101010; --paper-2:#1A1A1A; --line:#2C2C2C;
+    --orange-pale:#2A1F16; --danger-pale:#3A1717; --good-pale:#12291A; --warn-pale:#2E2410;
+    --danger:#F87171; --good:#4ADE80; --warn:#FBBF24;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#EDEDED; --ink-soft:#A0A0A0; --surface:#1C1C1C; --paper:#101010; --paper-2:#1A1A1A; --line:#2C2C2C;
+  --orange-pale:#2A1F16; --danger-pale:#3A1717; --good-pale:#12291A; --warn-pale:#2E2410;
+  --danger:#F87171; --good:#4ADE80; --warn:#FBBF24;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 var(--font);padding:16px}
+.wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.cenarios{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cenarios span{font-size:12px;color:var(--ink-soft);margin-right:4px}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 12px;border-radius:999px;font:inherit;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.chip:focus-visible,.btn:focus-visible,select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:18px;margin:0}
+h2{font-size:14px;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.grid2{grid-template-columns:1fr}}
+label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:4px}
+.ro,select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+select{background:var(--surface)}
+.credito{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--paper)}
+.credito.ruim{border-color:var(--danger-border);background:var(--danger-pale)}
+.credito.ok{border-color:var(--good-border);background:var(--good-pale)}
+.credito-topo{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.selo{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid currentColor}
+.selo.ok{color:var(--good)} .selo.ruim{color:var(--danger)} .selo.aviso{color:var(--warn)}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:640px){.nums{grid-template-columns:1fr 1fr}}
+.num small{display:block;font-size:12px;color:var(--ink-soft)}
+.num b{font-size:16px;font-variant-numeric:tabular-nums}
+.barra{height:10px;border-radius:999px;background:var(--paper-2);overflow:hidden;display:flex;border:1px solid var(--line)}
+.barra i{display:block;height:100%}
+.b-usado{background:var(--ink-soft)} .b-pedido{background:var(--orange)} .b-estouro{background:var(--danger-border)}
+.legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink-soft)}
+.legenda em{font-style:normal;display:inline-flex;align-items:center;gap:5px}
+.legenda em::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--c)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);font-size:13px}
+th{font-size:12px;color:var(--ink-soft);font-weight:500}
+td.n,th.n{text-align:right}
+.total{display:flex;justify-content:flex-end;gap:10px;font-size:16px;font-variant-numeric:tabular-nums}
+.aviso-trava{display:none;border:1px solid var(--danger-border);background:var(--danger-pale);color:var(--ink);border-radius:10px;padding:12px 14px;gap:4px;flex-direction:column}
+.aviso-trava.on{display:flex}
+.aviso-trava b{color:var(--danger)}
+.rodape{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.rodape small{color:var(--ink-soft);max-width:520px}
+.btn{border:1px solid var(--ink);background:var(--ink);color:var(--surface);padding:10px 18px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.btn:disabled{background:var(--paper-2);color:var(--ink-soft);border-color:var(--line);cursor:not-allowed}
+.btn.outline{background:transparent;color:var(--ink)}
+.nota{font-size:12px;color:var(--ink-soft);border-left:3px solid var(--orange);padding-left:10px}
+.nota b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="cenarios" role="group" aria-label="Cenário do mockup">
+    <span>Cenário do mockup:</span>
+    <button class="chip" data-c="ok" aria-pressed="true">Passa</button>
+    <button class="chip" data-c="semlimite" aria-pressed="false">Sem limite liberado</button>
+    <button class="chip" data-c="acima" aria-pressed="false">Valor acima do disponível</button>
+    <button class="chip" data-c="vencida" aria-pressed="false">Análise vencida</button>
+  </div>
+
+  <section class="card">
+    <h1>Novo Pedido</h1>
+    <div class="grid2">
+      <div><label>Cliente</label><div class="ro" id="cliNome">—</div></div>
+      <div><label>Representante</label><div class="ro">Marcos Vieira</div></div>
+      <div><label>Frete</label><select id="frete"><option>CIF</option><option>FOB</option></select></div>
+      <div>
+        <label for="forma">Condição de pagamento</label>
+        <select id="forma">
+          <option>PIX</option><option>DINHEIRO</option><option>CARTÃO</option><option selected>BOLETO</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="credito" id="credito" aria-live="polite">
+      <div class="credito-topo">
+        <h2>Crédito para boleto</h2>
+        <span class="selo" id="selo"></span>
+      </div>
+      <div class="nums">
+        <div class="num"><small>Limite liberado</small><b id="nLimite"></b></div>
+        <div class="num"><small>Já comprometido</small><b id="nUsado"></b></div>
+        <div class="num"><small>Disponível</small><b id="nDisp"></b></div>
+        <div class="num"><small>Análise vale até</small><b id="nVal"></b></div>
+      </div>
+      <div>
+        <div class="barra" id="barra"></div>
+        <div class="legenda" style="margin-top:6px">
+          <em style="--c:var(--ink-soft)">Pedidos e parcelas em aberto</em>
+          <em style="--c:var(--orange)">Este pedido</em>
+          <em style="--c:var(--danger-border)">Passa do limite</em>
+        </div>
+      </div>
+    </div>
+
+    <h2>Itens do pedido</h2>
+    <div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Produto</th><th class="n">Qtd</th><th class="n">Unitário</th><th class="n">Subtotal</th></tr></thead>
+        <tbody id="itens"></tbody>
+      </table>
+    </div>
+    <div class="total"><span>Total do pedido</span><b id="total"></b></div>
+
+    <div class="aviso-trava" id="aviso" role="alert"></div>
+
+    <div class="rodape">
+      <small id="dica"></small>
+      <div style="display:flex;gap:8px">
+        <button class="btn outline" type="button">Cancelar</button>
+        <button class="btn" type="button" id="enviar">Enviar pedido</button>
+      </div>
+    </div>
+  </section>
+
+  <p class="nota"><b>Como funciona:</b> o aviso aparece assim que o representante escolhe Boleto e muda sozinho se ele trocar a forma de pagamento ou os itens. O banco confere a mesma regra ao gravar. Pedido cancelado ou declinado devolve o limite na hora. Parcela marcada como paga no Contas a Receber devolve o valor. Só pedido (de Entrada em diante) consome limite; proposta e pré-venda não.</p>
+</div>
+
+<script>
+const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const ITENS = [
+  {p:"295/80 R22.5 — Torun TR-Lider",q:24,u:2180},
+  {p:"11R22.5 — Torun TR-Mix",q:16,u:1890}
+];
+const TOTAL = ITENS.reduce((s,i)=>s+i.q*i.u,0); // 82.512
+
+const CEN = {
+  ok:        {cli:"TRANSPORTES SERRA AZUL LTDA", limite:150000, usado:48000, validade:"2027-03-15", hoje:"2026-12-09"},
+  semlimite: {cli:"AUTO PEÇAS BOA VIAGEM LTDA",  limite:null,   usado:0,     validade:null,         hoje:"2026-12-09"},
+  acima:     {cli:"RODOVIÁRIA TRÊS IRMÃOS LTDA", limite:100000, usado:41500, validade:"2027-02-10", hoje:"2026-12-09"},
+  vencida:   {cli:"PNEUS DO VALE COMERCIAL LTDA",limite:200000, usado:30000, validade:"2026-11-20", hoje:"2026-12-09"}
+};
+const dataBR = s => s ? s.split("-").reverse().join("/") : "—";
+let atual = "ok";
+
+function render(){
+  const c = CEN[atual];
+  const boleto = document.getElementById("forma").value === "BOLETO";
+  const credito = document.getElementById("credito");
+  document.getElementById("cliNome").textContent = c.cli;
+  document.getElementById("itens").innerHTML = ITENS.map(i=>`<tr><td>${i.p}</td><td class="n">${i.q}</td><td class="n">${brl(i.u)}</td><td class="n">${brl(i.q*i.u)}</td></tr>`).join("");
+  document.getElementById("total").textContent = brl(TOTAL);
+
+  credito.style.display = boleto ? "" : "none";
+  const aviso = document.getElementById("aviso"), enviar = document.getElementById("enviar"), dica = document.getElementById("dica");
+  if(!boleto){
+    aviso.className="aviso-trava"; enviar.disabled=false;
+    dica.textContent="Sem boleto, o crédito do cliente não é conferido.";
+    return;
+  }
+  const semLimite = c.limite == null || c.limite <= 0;
+  const vencida = c.validade && c.validade < c.hoje; // vale até o fim do dia do vencimento
+  const disp = semLimite ? 0 : c.limite - c.usado;
+  const acima = !semLimite && TOTAL > disp;
+
+  document.getElementById("nLimite").textContent = semLimite ? "Não liberado" : brl(c.limite);
+  document.getElementById("nUsado").textContent = semLimite ? "—" : brl(c.usado);
+  document.getElementById("nDisp").textContent = semLimite ? "—" : brl(disp);
+  document.getElementById("nVal").textContent = c.validade ? dataBR(c.validade)+(vencida?" (vencida)":"") : "—";
+
+  const barra = document.getElementById("barra");
+  if(semLimite){ barra.innerHTML=""; }
+  else {
+    const pu = Math.min(100, c.usado/c.limite*100);
+    const resto = 100 - pu;
+    const ped = Math.min(resto, TOTAL/c.limite*100);
+    const est = Math.max(0, TOTAL/c.limite*100 - resto);
+    barra.innerHTML = `<i class="b-usado" style="width:${pu}%"></i><i class="b-pedido" style="width:${ped}%"></i>` + (est?`<i class="b-estouro" style="width:${Math.min(est,100)}%"></i>`:"");
+  }
+
+  const selo = document.getElementById("selo");
+  let msg = "";
+  if(semLimite) msg = `<b>Este cliente não tem limite de crédito liberado.</b><span>Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro.</span>`;
+  else if(vencida) msg = `<b>A análise de crédito venceu em ${dataBR(c.validade)}.</b><span>Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou peça a renovação.</span>`;
+  else if(acima) msg = `<b>O pedido passa do limite disponível.</b><span>Total ${brl(TOTAL)} contra ${brl(disp)} disponíveis, faltam ${brl(TOTAL-disp)}. Reduza os itens, escolha outra condição de pagamento ou peça aumento de limite.</span>`;
+  const barrado = !!msg;
+  credito.className = "credito " + (barrado?"ruim":"ok");
+  selo.className = "selo " + (barrado?"ruim":"ok");
+  selo.textContent = semLimite ? "Sem limite" : vencida ? "Análise vencida" : acima ? "Acima do disponível" : "Dentro do limite";
+  aviso.className = "aviso-trava" + (barrado?" on":"");
+  aviso.innerHTML = msg;
+  enviar.disabled = barrado;
+  dica.textContent = barrado ? "O envio fica bloqueado enquanto o boleto estiver selecionado." : `Ao enviar, ${brl(TOTAL)} ficam comprometidos no limite do cliente. Sobram ${brl(disp-TOTAL)}.`;
+}
+document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
+  atual=b.dataset.c;
+  document.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  document.getElementById("forma").value="BOLETO";
+  render();
+}));
+document.getElementById("forma").addEventListener("change",render);
+render();
+</script>
+</body>
+</html>
