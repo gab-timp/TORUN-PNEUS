@@ -692,7 +692,7 @@ async function afterLogin() {
   const temOutroSistema = roleData.role !== "representante" || !!(perfilExtra && perfilExtra.pode_acessar_sem_venda);
   document.getElementById("btnTrocarSistemaRep").style.display = temOutroSistema ? "" : "none";
 
-  const [produtosRes, precosRes, movimentosRes, entregasRes, vendasRes, clientesRes, previsoesRes, preCadastrosRes, prefRes, configRes] = await Promise.all([
+  const [produtosRes, precosRes, movimentosRes, entregasRes, vendasRes, clientesRes, previsoesRes, preCadastrosRes, prefRes, configRes, vinculosRes] = await Promise.all([
     sb.from("produtos").select("codigo, medida, categoria, modelo, marca, carcaca, ic_iv, pr, cintas, cap_carga, psi, sulco_mm, larg_banda_mm, peso_kg, ncm, situacao, foto_path, foto_path_2").order("codigo"),
     selectTudoPaginadoRep("produtos_precos", "id, codigo, regiao, tipo_cliente, condicao_pagamento, preco", "id"),
     selectTudoPaginadoRep("movimentos", "id, codigo, tipo, quantidade, data, entrega_id", "id"),
@@ -702,8 +702,13 @@ async function afterLogin() {
     carregarPrevisoesRep(),
     sb.from("clientes_pendentes").select("*").eq("created_by", currentUser.id).order("created_at", { ascending: false }),
     sb.from("user_preferences").select("tema, notif_mudanca_etapa").eq("user_id", currentUser.id).maybeSingle(),
-    sb.from("configuracoes_site").select("proposta_validade_dias, estoque_baixo_limite").maybeSingle()
+    sb.from("configuracoes_site").select("proposta_validade_dias, estoque_baixo_limite").maybeSingle(),
+    // clientes vinculados a este representante (sql/clientes_representantes.sql); o escritório com portal lê a tabela
+    // inteira, por isso o filtro por user_id
+    sb.from("clientes_representantes").select("cliente").eq("user_id", currentUser.id)
   ]);
+  // sem a tabela ainda (SQL não rodado): cai no histórico de vendas/pedidos, como era antes
+  vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).map(r => r.cliente);
   if (produtosRes.error) toast("Erro ao carregar produtos.");
   if (precosRes.error) toast("Erro ao carregar tabela de preços.");
   if (movimentosRes.error) toast("Erro ao carregar movimentações de estoque.");
@@ -3886,7 +3891,13 @@ let clientesDetalhadosRep = [];
 // "Disponível" de crédito mostrado aqui.
 let saldoEmAbertoPorCliente = {};
 
+// Clientes vinculados a este representante (tabela clientes_representantes). null = a tabela ainda não existe
+// no banco, e aí vale o histórico (quem tem venda ou pedido no nome dele). O vínculo nasce quando o escritório
+// aprova o pré-cadastro dele, ou pelo vínculo em massa do histórico.
+let vinculosClientesRep = null;
+
 function meusClientesNomes() {
+  if (vinculosClientesRep) return vinculosClientesRep.slice();
   const meuNome = (currentUserNome || "").trim().toLowerCase();
   const nomes = new Set();
   minhasVendas().forEach(v => { if (v.cliente) nomes.add(v.cliente); });

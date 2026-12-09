@@ -24,6 +24,7 @@
 -- Representante só vê os valores de crédito (limite, em aberto, disponível, validade) dos SEUS clientes;
 -- dos clientes de outros representantes a tela recebe só o veredito, sem números.
 --
+-- RODE sql/clientes_representantes.sql (blocos 1 a 3) ANTES deste arquivo: aqui o "meu cliente" vem do vínculo.
 -- RODE ANTES de publicar o site (a tela chama credito_boleto_cliente). Pode rodar de novo à vontade
 -- (se uma versão anterior deste arquivo já rodou, esta substitui a função).
 -- Não faz UPDATE em nenhuma linha existente, então nenhuma trigger de dados dispara.
@@ -98,8 +99,8 @@ $$;
 
 revoke all on function credito_boleto_cliente_bruto(text, text) from public, anon, authenticated;
 
--- 2b) versão da tela. Representante só vê os números dos SEUS clientes (cliente com venda ou pedido
--- dele, ou em que ele é sub-representante). Dos clientes de outros representantes ele recebe só o
+-- 2b) versão da tela. Representante só vê os números dos SEUS clientes (os vinculados a ele em
+-- clientes_representantes -- rode sql/clientes_representantes.sql ANTES deste arquivo). Dos clientes de outros representantes ele recebe só o
 -- veredito: sem limite / vencida / acima do disponível para o valor informado (p_valor), sem nenhum valor.
 -- Quem não é representante (escritório) vê tudo.
 -- A versão antiga (2 parâmetros, outro formato de retorno) sai do caminho.
@@ -120,29 +121,8 @@ as $$
     select (
       coalesce(current_user_role(), '') <> 'representante'
       or exists (
-        select 1 from user_roles ur
-        where ur.user_id = auth.uid()
-          and (
-            exists (
-              select 1 from vendas v
-              where v.cliente = p_cliente
-                and (
-                  lower(trim(both from ur.nome)) = lower(trim(both from v.vendedor))
-                  or exists (
-                    select 1
-                    from jsonb_array_elements(
-                      case when jsonb_typeof(v.sub_representantes) = 'array' then v.sub_representantes else '[]'::jsonb end
-                    ) s
-                    where lower(trim(both from ur.nome)) = lower(trim(both from s->>'nome'))
-                  )
-                )
-            )
-            or exists (
-              select 1 from entregas e
-              where e.cliente = p_cliente
-                and (e.created_by = auth.uid() or lower(trim(both from ur.nome)) = lower(trim(both from e.vendedor)))
-            )
-          )
+        select 1 from clientes_representantes cr
+        where cr.cliente = p_cliente and cr.user_id = auth.uid()
       )
     ) as meu
   )

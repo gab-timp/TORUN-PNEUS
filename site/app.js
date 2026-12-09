@@ -7285,6 +7285,15 @@ async function aprovarPreCadastro(id) {
   const { data: inserido, error: errInsert } = await sb.from("clientes").insert(clienteToRow(novoCliente)).select();
   if (errInsert) { toast("Erro ao aprovar: " + errInsert.message); return; }
 
+  // o cliente novo nasce vinculado a quem fez o pré-cadastro: passa a aparecer na tela de Clientes do portal dele.
+  // Se falhar (ex.: SQL clientes_representantes.sql ainda não rodado), o cliente já foi criado: avisa e segue.
+  let avisoVinculo = "";
+  if (p.created_by) {
+    const { data: vinculou, error: errVinculo } = await sb.rpc("vincular_cliente_representante", { p_cliente: novoCliente.nome, p_user_id: p.created_by, p_origem: "pre_cadastro" });
+    if (errVinculo) avisoVinculo = ` Mas não consegui vincular o cliente ao representante (${errVinculo.message}).`;
+    else if (vinculou === false) avisoVinculo = " Quem fez o pré-cadastro não é representante, então o cliente ficou sem vínculo.";
+  }
+
   // os documentos que o representante anexou passam para o Arquivos do cliente novo
   const { copiados, falhas } = await copiarAnexosPreCadastroParaCliente(p, novoCliente.nome);
 
@@ -7312,8 +7321,9 @@ async function aprovarPreCadastro(id) {
   renderClientes();
   renderClienteSelect();
   if (falhas.length) toast(`Cliente "${p.nome}" aprovado, mas ${falhas.length === 1 ? "este arquivo não foi copiado" : "estes arquivos não foram copiados"}: ${falhas.join(", ")}. Peça ao representante para enviar de novo e anexe no botão Arquivos do cliente.`);
-  else if (copiados.length) toast(`Cliente "${p.nome}" aprovado. ${copiados.length === 1 ? "1 arquivo copiado" : copiados.length + " arquivos copiados"} para o Arquivos do cliente.`);
-  else toast(`Cliente "${p.nome}" aprovado.`);
+  else if (copiados.length) toast(`Cliente "${p.nome}" aprovado. ${copiados.length === 1 ? "1 arquivo copiado" : copiados.length + " arquivos copiados"} para o Arquivos do cliente.${avisoVinculo}`, avisoVinculo ? 9000 : undefined);
+  else toast(`Cliente "${p.nome}" aprovado.${avisoVinculo}`, avisoVinculo ? 9000 : undefined);
+  if (avisoVinculo && falhas.length) toast(`Cliente "${p.nome}" aprovado.${avisoVinculo}`, 9000);
 }
 
 /* ---------------- arquivos do pré-cadastro (escritório) ---------------- */
