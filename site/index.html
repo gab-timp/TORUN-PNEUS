@@ -4850,7 +4850,7 @@
         <tbody id="pedidoResumoItens"></tbody>
       </table>
     </div>
-    <div id="pedidoResumoObsWrap" style="display:none;"><div class="lbl">Observações</div><div id="pedidoResumoObs"></div></div>
+    <div id="pedidoResumoObsWrap" style="display:none;"><div class="lbl">Observações</div><div id="pedidoResumoObs" style="white-space:pre-wrap;"></div></div>
     <div id="pedidoResumoAnexosWrap" style="display:none;"><div class="lbl">Anexos</div><div class="anexos-list" id="pedidoResumoAnexos"></div></div>
     <div class="form-actions">
       <button type="button" class="btn outline" id="pedidoResumoFechar">Fechar</button>
@@ -5143,7 +5143,7 @@
       <div class="form-row">
         <div class="field grow">
           <label>Observação (opcional)</label>
-          <input type="text" id="pedObs" placeholder="Ex: cliente pediu para atrasar coleta...">
+          <textarea id="pedObs" rows="8" style="min-height:160px;resize:vertical;" placeholder="Ex: cliente pediu para atrasar coleta..."></textarea>
         </div>
       </div>
 
