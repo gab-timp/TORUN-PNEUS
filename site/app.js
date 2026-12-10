@@ -4978,6 +4978,18 @@ function creditoTagCardHtml(e) {
   return "";
 }
 
+// CNPJ/CPF do cliente, puxado do cadastro pelo nome; vazio se o cliente não tem documento
+function docClienteCardHtml(nome) {
+  const c = nome ? getCliente(nome) : null;
+  const bruto = c && c.documento ? String(c.documento).trim() : "";
+  if (!bruto) return "";
+  const d = bruto.replace(/\D/g, "");
+  let txt = bruto, rotulo = "";
+  if (d.length === 14) { rotulo = "CNPJ"; txt = d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"); }
+  else if (d.length === 11) { rotulo = "CPF"; txt = d.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4"); }
+  return `<div class="kc-doc">${rotulo ? rotulo + " " : ""}${escapeHtml(txt)}</div>`;
+}
+
 function cardEntregaHtml(e, etapa, saldoDe) {
   const itens = e.itens || [];
   const temValores = itens.some(it => it.valorUnitario != null);
@@ -5039,6 +5051,7 @@ function cardEntregaHtml(e, etapa, saldoDe) {
     <div class="kanban-card kc${ehRep ? " kc-rep" : ""}" data-id="${e.id}">
       <div class="kc-topo"><span class="kc-num">${escapeHtml(e.numeroNF || e.numeroPedido || "Sem NF")}</span>${idadeHtml}</div>
       <div class="kc-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
+      ${docClienteCardHtml(e.cliente)}
       ${creditoTagCardHtml(e)}
       ${(e.vendedor || e.data || ehRep) ? `
         <div class="kc-quem">
