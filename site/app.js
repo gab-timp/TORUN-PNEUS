@@ -1096,7 +1096,8 @@ function applyViewRestrictions() {
   document.querySelectorAll(".nav-item").forEach(b => {
     if (b.dataset.view.startsWith("sv-") || b.dataset.view.startsWith("crm-")) return; // Sem Venda e CRM: o acesso é pela permissão própria, não por "telas visíveis"
     // administrador vê todas as telas, mesmo que a própria lista de telas visíveis tenha ficado restrita
-    b.style.display = (currentUserIsAdmin || !currentUserVisibleViews || currentUserVisibleViews.includes(b.dataset.view)) ? "" : "none";
+    const chaveTela = b.dataset.view === "precadastro" ? "clientes" : b.dataset.view; // Pré-cadastro acompanha Clientes
+    b.style.display = (currentUserIsAdmin || !currentUserVisibleViews || currentUserVisibleViews.includes(chaveTela)) ? "" : "none";
   });
   // a "gaveta" (grupo do menu) sem nenhuma tela liberada some junto, com o título
   document.querySelectorAll("#navVarejo .nav-group").forEach(g => {
@@ -1133,6 +1134,8 @@ function viewPermitida(view) {
   if (String(view).startsWith("sv-")) return typeof temAcessoSemVenda === "function" ? temAcessoSemVenda() : true;
   // quem está com o Torun (Varejo) desligado não abre nenhuma tela dele (cartão, menu, busca e links incluídos)
   if (typeof temAcessoVarejo === "function" && !temAcessoVarejo()) return false;
+  // Pré-cadastro não tem chave própria na lista de telas: quem enxerga Clientes enxerga o pré-cadastro (já era assim, o card morava em Clientes)
+  if (view === "precadastro") view = "clientes";
   return !currentUserVisibleViews || currentUserVisibleViews.includes(view) || view === primeiraViewPermitida();
 }
 
@@ -1178,6 +1181,7 @@ function setView(view) {
   if (view === "entregas") { renderClienteSelect(); renderFaturamentoDatalists(); renderEntregas(); }
   if (view === "faturamento") { renderClienteSelect(); renderFaturamentoDatalists(); renderFaturamento(); renderVendas(); }
   if (view === "clientes") renderClientes();
+  if (view === "precadastro") renderPreCadastrosClientes();
   if (view === "limitecredito") renderLimiteCredito();
   if (view === "contasreceber") renderContasReceber();
   if (view === "comissoes") renderComissoes();
@@ -4886,22 +4890,27 @@ async function gerarRomaneioPdf(romaneioId) {
 /* ---- flecha "Fretes" -> mostra/esconde "Coleta" aninhada no menu ---- */
 
 const FRETES_COLETA_KEY = "torun_fretes_coleta_recolhido_v1";
-function initFretesColetaToggle() {
-  const grupo = document.getElementById("navFretesGrupo");
-  const toggle = document.getElementById("btnToggleColeta");
+const CLIENTES_PRECAD_KEY = "torun_clientes_precadastro_recolhido_v1";
+function initNavSubToggle(grupoId, toggleId, chave, nome) {
+  const grupo = document.getElementById(grupoId);
+  const toggle = document.getElementById(toggleId);
   let recolhidoSalvo = false;
-  try { recolhidoSalvo = localStorage.getItem(FRETES_COLETA_KEY) === "1"; } catch (e) {}
+  try { recolhidoSalvo = localStorage.getItem(chave) === "1"; } catch (e) {}
   if (recolhidoSalvo) {
     grupo.classList.add("recolhido");
     toggle.setAttribute("aria-expanded", "false");
-    toggle.title = "Mostrar Coleta";
+    toggle.title = "Mostrar " + nome;
   }
   toggle.addEventListener("click", () => {
     const recolhido = grupo.classList.toggle("recolhido");
     toggle.setAttribute("aria-expanded", String(!recolhido));
-    toggle.title = recolhido ? "Mostrar Coleta" : "Ocultar Coleta";
-    try { localStorage.setItem(FRETES_COLETA_KEY, recolhido ? "1" : "0"); } catch (e) {}
+    toggle.title = (recolhido ? "Mostrar " : "Ocultar ") + nome;
+    try { localStorage.setItem(chave, recolhido ? "1" : "0"); } catch (e) {}
   });
+}
+function initFretesColetaToggle() {
+  initNavSubToggle("navFretesGrupo", "btnToggleColeta", FRETES_COLETA_KEY, "Coleta");
+  initNavSubToggle("navClientesGrupo", "btnTogglePrecadastro", CLIENTES_PRECAD_KEY, "Pré-cadastro");
 }
 
 /* ---------------- render: ENTREGAS (KANBAN) ---------------- */
@@ -7427,36 +7436,115 @@ function normalizarDocumentoTexto(doc) {
   return (doc || "").replace(/\D/g, "");
 }
 
-function renderPreCadastrosClientes() {
-  const pendentes = state.clientesPendentes || [];
-  document.getElementById("cardPreCadastros").style.display = pendentes.length ? "" : "none";
-  document.getElementById("preCadCount").textContent = `${pendentes.length} pendente(s)`;
-  document.getElementById("preCadTbody").innerHTML = pendentes.map(p => `
-    <tr>
-      <td>${escapeHtml(p.nome)}</td>
-      <td class="mono">${escapeHtml(p.documento || "—")}</td>
-      <td>${escapeHtml([p.cidade, p.estado].filter(Boolean).join(" / ") || "—")}</td>
-      <td>${escapeHtml(TIPO_CLIENTE_LABEL[p.tipo_cliente] || "—")}</td>
-      <td>${escapeHtml(p.forma_pagamento || "—")}</td>
-      <td>${escapeHtml(p.enviado_por || "—")}</td>
-      <td class="mono">${formatDateBR((p.created_at || "").slice(0, 10))}</td>
-      <td>
-        <button class="btn small outline" data-arquivosprecad="${escapeAttr(p.id)}" title="Ver os documentos anexados pelo representante"><svg class="btn-ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-clip"/></svg> Arquivos${(p.anexos || []).length ? ` <span class="cli-arq-count">${(p.anexos || []).length}</span>` : ""}</button>
-        <button class="btn small primary write-ui" data-aprovarprecad="${escapeAttr(p.id)}">Aprovar</button>
-        <button class="btn small danger write-ui" data-rejeitarprecad="${escapeAttr(p.id)}">Rejeitar</button>
-      </td>
-    </tr>
-  `).join("");
+let preCadSelId = null;
 
-  document.querySelectorAll("[data-arquivosprecad]").forEach(btn => {
-    btn.addEventListener("click", () => abrirArquivosPreCadastro(btn.dataset.arquivosprecad));
+function preCadFiltrados() {
+  const termo = (document.getElementById("preCadBusca").value || "").trim().toLowerCase();
+  const termoDoc = normalizarDocumentoTexto(termo);
+  const rep = document.getElementById("preCadFiltroRep").value;
+  return (state.clientesPendentes || []).filter(p =>
+    (!rep || (p.enviado_por || "") === rep) &&
+    (!termo || (p.nome || "").toLowerCase().includes(termo) || (termoDoc && normalizarDocumentoTexto(p.documento).includes(termoDoc)))
+  );
+}
+
+function renderPreCadastrosClientes() {
+  const todos = state.clientesPendentes || [];
+
+  // selo do menu (igual ao do Estoque): no Pré-cadastro e, com o grupo recolhido, também em Clientes
+  ["navBadgePrecadastro", "navBadgeClientes"].forEach(id => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.textContent = todos.length;
+    b.style.display = todos.length ? "" : "none";
   });
-  document.querySelectorAll("[data-aprovarprecad]").forEach(btn => {
-    btn.addEventListener("click", () => aprovarPreCadastro(btn.dataset.aprovarprecad));
-  });
-  document.querySelectorAll("[data-rejeitarprecad]").forEach(btn => {
-    btn.addEventListener("click", () => rejeitarPreCadastro(btn.dataset.rejeitarprecad));
-  });
+  document.getElementById("preCadCount").textContent = `${todos.length} pendente${todos.length === 1 ? "" : "s"}`;
+
+  // filtro por representante: recarrega as opções mantendo a escolha, se ainda existir
+  const selRep = document.getElementById("preCadFiltroRep");
+  const atual = selRep.value;
+  const reps = [...new Set(todos.map(p => p.enviado_por).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  selRep.innerHTML = `<option value="">Todos os representantes</option>` + reps.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join("");
+  selRep.value = reps.includes(atual) ? atual : "";
+
+  const lista = preCadFiltrados();
+  if (!lista.some(p => p.id === preCadSelId)) preCadSelId = lista.length ? lista[0].id : null;
+  document.getElementById("preCadListaCount").textContent = `${lista.length} de ${todos.length} pendente(s)`;
+  document.getElementById("preCadRows").innerHTML = lista.length ? lista.map(p => {
+    const n = (p.anexos || []).length;
+    return `
+    <div class="split-row${p.id === preCadSelId ? " active" : ""}" data-precadsel="${escapeAttr(p.id)}">
+      <div class="split-row-body">
+        <div class="split-row-top"><span class="split-row-nome">${escapeHtml(p.nome)}</span></div>
+        <div class="split-row-meta"><span class="mono">${escapeHtml(p.documento || "—")}</span><span>${escapeHtml([p.cidade, p.estado].filter(Boolean).join(" / ") || "—")}</span></div>
+        <div class="split-row-meta"><span>${escapeHtml(p.enviado_por || "—")} · ${formatDateBR((p.created_at || "").slice(0, 10))}</span><span class="${n ? "" : "split-row-dupflag"}">${n ? n + " arquivo" + (n === 1 ? "" : "s") : "sem anexo"}</span></div>
+      </div>
+    </div>`;
+  }).join("") : `<div class="empty-state" style="display:block;">${todos.length ? "Nenhum pré-cadastro encontrado." : "Nenhum pré-cadastro pendente."}</div>`;
+  document.querySelectorAll("[data-precadsel]").forEach(el => el.addEventListener("click", () => {
+    preCadSelId = el.dataset.precadsel;
+    renderPreCadastrosClientes();
+  }));
+
+  renderDetalhePreCadastro();
+}
+
+function renderDetalhePreCadastro() {
+  const box = document.getElementById("preCadDetalhe");
+  const p = (state.clientesPendentes || []).find(x => x.id === preCadSelId);
+  if (!p) {
+    box.innerHTML = `<div class="muted" style="padding:60px 20px; text-align:center;">Selecione um pré-cadastro na lista à esquerda pra ver os dados e os documentos.</div>`;
+    return;
+  }
+  const campo = (k, v) => `<div><div class="note">${k}</div><div style="font-weight:600; word-break:break-word;">${escapeHtml(v || "—")}</div></div>`;
+  const anexos = p.anexos || [];
+  const total = anexos.reduce((s, a) => s + (a.tamanho || 0), 0);
+  box.innerHTML = `
+    <div class="card-head">
+      <div>
+        <h2>${escapeHtml(p.nome)}</h2>
+        <div class="note">Enviado por ${escapeHtml(p.enviado_por || "representante")} em ${formatDateBR((p.created_at || "").slice(0, 10))}</div>
+      </div>
+    </div>
+    ${anexos.length ? "" : `<div class="cli-arq-avisos" style="border-radius:8px; margin:10px 0;"><div>O representante não anexou nenhum documento neste pré-cadastro.</div></div>`}
+    <div class="coleta-subtitulo" style="margin-top:14px;">Dados do cadastro</div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px 20px; margin:8px 0 16px;">
+      ${campo("CNPJ/CPF", p.documento)}
+      ${campo("Razão social", p.razao_social)}
+      ${campo("Inscrição estadual", p.inscricao_estadual)}
+      ${campo("Tipo de cliente", TIPO_CLIENTE_LABEL[p.tipo_cliente])}
+      ${campo("Cidade / UF", [p.cidade, p.estado].filter(Boolean).join(" / "))}
+      ${campo("Endereço", p.endereco)}
+      ${campo("Contato", p.contato)}
+      ${campo("Telefone", p.telefone)}
+      ${campo("E-mail", p.email)}
+      ${campo("Forma de pagamento", p.forma_pagamento)}
+    </div>
+    <div class="coleta-subtitulo">Documentos anexados (${anexos.length})</div>
+    <div class="cli-arq-lista" style="margin:6px 0 14px; border:1px solid var(--line); border-radius:10px; min-height:0;">
+      ${anexos.length ? anexos.map(a => {
+        const d = a.criadoEm ? new Date(a.criadoEm) : null;
+        const quando = d && !isNaN(d) ? `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "";
+        return `
+        <div class="cli-arq-item">
+          ${iconeArquivoCliente(a.nome)}
+          <div class="cli-arq-corpo">
+            <button type="button" class="cli-arq-nome" data-abrirprecadarq="${escapeAttr(a.path)}" title="${escapeAttr(a.nome)}">${escapeHtml(a.nome)}</button>
+            <div class="cli-arq-meta">${tamanhoArquivoBR(a.tamanho || 0)}${quando ? ` · ${quando}` : ""}</div>
+          </div>
+        </div>`;
+      }).join("") : `<div class="cli-arq-vazio">Nenhum arquivo.</div>`}
+    </div>
+    ${anexos.length ? `<div class="note" style="margin-bottom:12px;">${anexos.length} arquivo${anexos.length === 1 ? "" : "s"} · ${tamanhoArquivoBR(total)}</div>` : ""}
+    <div class="write-ui" style="display:flex; gap:8px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--line);">
+      <button class="btn primary" data-aprovarprecad="${escapeAttr(p.id)}">Aprovar e criar cliente</button>
+      <button class="btn danger" data-rejeitarprecad="${escapeAttr(p.id)}">Rejeitar</button>
+    </div>
+    <div class="note write-ui" style="margin-top:8px;">Aprovar cria o cliente, vincula ao representante e copia os documentos pro Arquivos do cliente. Rejeitar pede o motivo.</div>`;
+
+  box.querySelectorAll("[data-abrirprecadarq]").forEach(el => el.addEventListener("click", () => abrirAnexoPreCadastro(el.dataset.abrirprecadarq)));
+  box.querySelectorAll("[data-aprovarprecad]").forEach(btn => btn.addEventListener("click", () => aprovarPreCadastro(btn.dataset.aprovarprecad)));
+  box.querySelectorAll("[data-rejeitarprecad]").forEach(btn => btn.addEventListener("click", () => rejeitarPreCadastro(btn.dataset.rejeitarprecad)));
 }
 
 async function aprovarPreCadastro(id) {
@@ -7530,39 +7618,6 @@ async function aprovarPreCadastro(id) {
 // clientes_pendentes.anexos). O botão "Arquivos" da tabela de pré-cadastros só mostra e abre; ao aprovar, os
 // arquivos são copiados para o Arquivos do cliente (cliente_arquivos).
 const PRECAD_ANEXOS_BUCKET = "clientes-pendentes-anexos";
-let precadArquivosId = null;
-
-function abrirArquivosPreCadastro(id) {
-  const p = (state.clientesPendentes || []).find(x => x.id === id);
-  if (!p) return;
-  precadArquivosId = id;
-  const anexos = p.anexos || [];
-  document.getElementById("precadArquivosSub").textContent = p.nome + (p.enviado_por ? ` · enviado por ${p.enviado_por}` : "");
-  document.getElementById("precadArquivosLista").innerHTML = anexos.length
-    ? anexos.map(a => {
-        const d = a.criadoEm ? new Date(a.criadoEm) : null;
-        const quando = d && !isNaN(d) ? `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "";
-        return `
-    <div class="cli-arq-item">
-      ${iconeArquivoCliente(a.nome)}
-      <div class="cli-arq-corpo">
-        <button type="button" class="cli-arq-nome" data-abrirprecadarq="${escapeAttr(a.path)}" title="${escapeAttr(a.nome)}">${escapeHtml(a.nome)}</button>
-        <div class="cli-arq-meta">${tamanhoArquivoBR(a.tamanho || 0)}${quando ? ` · ${quando}` : ""}</div>
-      </div>
-    </div>`;
-      }).join("")
-    : `<div class="cli-arq-vazio">O representante não anexou nenhum arquivo neste pré-cadastro.</div>`;
-  const total = anexos.reduce((s, a) => s + (a.tamanho || 0), 0);
-  document.getElementById("precadArquivosResumo").textContent = `${anexos.length} arquivo${anexos.length === 1 ? "" : "s"} · ${tamanhoArquivoBR(total)}`;
-  document.querySelectorAll("#precadArquivosLista [data-abrirprecadarq]").forEach(el => el.addEventListener("click", () => abrirAnexoPreCadastro(el.dataset.abrirprecadarq)));
-  document.getElementById("precadArquivosOverlay").classList.add("show");
-}
-
-function fecharArquivosPreCadastro() {
-  document.getElementById("precadArquivosOverlay").classList.remove("show");
-  precadArquivosId = null;
-}
-
 async function abrirAnexoPreCadastro(path) {
   const { data, error } = await sb.storage.from(PRECAD_ANEXOS_BUCKET).createSignedUrl(path, 60);
   if (error) { toast("Erro ao abrir o arquivo: " + error.message); return; }
@@ -13075,11 +13130,8 @@ async function init() {
   document.getElementById("btnArquivosCliente").addEventListener("click", abrirArquivosCliente);
   document.getElementById("btnEmailCliente").addEventListener("click", abrirEmailCreditoCliente);
   document.getElementById("btnClienteArquivosBaixar").addEventListener("click", baixarTodosArquivosCliente);
-  document.getElementById("precadArquivosClose").addEventListener("click", fecharArquivosPreCadastro);
-  document.getElementById("precadArquivosFechar").addEventListener("click", fecharArquivosPreCadastro);
-  document.getElementById("precadArquivosOverlay").addEventListener("click", (e) => {
-    if (e.target.id === "precadArquivosOverlay") fecharArquivosPreCadastro();
-  });
+  document.getElementById("preCadBusca").addEventListener("input", renderPreCadastrosClientes);
+  document.getElementById("preCadFiltroRep").addEventListener("change", renderPreCadastrosClientes);
   document.getElementById("clienteArquivosClose").addEventListener("click", fecharArquivosCliente);
   document.getElementById("clienteArquivosFechar").addEventListener("click", fecharArquivosCliente);
   document.getElementById("clienteArquivosOverlay").addEventListener("click", (e) => {

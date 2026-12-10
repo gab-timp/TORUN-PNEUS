@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sub tela Pré-cadastro</title>
+<meta name="claude:search" content="Mockup de uma sub tela Pré-cadastro no menu, abaixo de Clientes, com selo numérico de pendentes como o do Estoque. A tela tem busca, filtro por representante, lista de solicitações e painel com dados completos, documentos anexados e botões Aprovar e Rejeitar.">
+<style>
+:root{
+  --paper:#F7F7F5; --card:#FFFFFF; --ink:#161616; --soft:#6B6B6B; --line:#E4E2DC; --paper2:#EFEEEA;
+  --orange:#FF6A13; --orange-pale:#FFE7D6; --blue:#2563EB; --blue-pale:#DBEAFE; --blue-deep:#1D4ED8;
+  --danger:#B91C1C; --danger-pale:#FDE6E6; --ok:#15803D; --ok-pale:#DCFCE7; --side:#161616; --sidetxt:#D6D6D6;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#101010; --card:#1A1A1A; --ink:#EDEDED; --soft:#A0A0A0; --line:#333; --paper2:#242424;
+  --orange-pale:#3A2314; --blue-pale:#16264A; --blue-deep:#8FB4FF; --danger-pale:#401818; --danger:#F28B8B; --ok-pale:#12301E; --ok:#6EE7A0; --side:#0A0A0A;}}
+:root[data-theme="dark"]{
+  --paper:#101010; --card:#1A1A1A; --ink:#EDEDED; --soft:#A0A0A0; --line:#333; --paper2:#242424;
+  --orange-pale:#3A2314; --blue-pale:#16264A; --blue-deep:#8FB4FF; --danger-pale:#401818; --danger:#F28B8B; --ok-pale:#12301E; --ok:#6EE7A0; --side:#0A0A0A;color-scheme:dark;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding:20px 16px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{font-size:20px;margin:0}.sub{color:var(--soft);margin:2px 0 0}
+.lbl{font-weight:700;color:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.app{display:grid;grid-template-columns:230px 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper);min-height:560px}
+@media(max-width:820px){.app{grid-template-columns:1fr}}
+.side{background:var(--side);color:var(--sidetxt);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.grp{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#8a8a8a;padding:10px 10px 4px}
+.ni{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:default}
+.ni.nest{margin-left:22px;font-size:13px}
+.ni.on{background:var(--orange);color:#fff;font-weight:700}
+.ni .bd{margin-left:auto;background:var(--orange);color:#fff;border-radius:10px;font-size:10.5px;font-weight:700;padding:0 6px;min-width:18px;text-align:center}
+.ni.on .bd{background:rgba(255,255,255,.28)}
+.ni .chev{margin-left:auto;font-size:11px;opacity:.7}
+.ni .bd + .chev{margin-left:6px}
+.main{padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.pill{background:var(--orange-pale);color:var(--orange);border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:700}
+.split{display:grid;grid-template-columns:330px 1fr;gap:14px;align-items:start}
+@media(max-width:820px){.split{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.lhead{padding:10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--line)}
+input,select{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);width:100%}
+.row{padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.row:last-child{border-bottom:none}
+.row.sel{background:var(--orange-pale);box-shadow:inset 3px 0 0 var(--orange)}
+.row b{font-size:13.5px}.row .m{color:var(--soft);font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
+.tag{display:inline-block;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
+.tag.ok{background:var(--ok-pale);color:var(--ok)}.tag.warn{background:var(--danger-pale);color:var(--danger)}
+.det{padding:16px;display:flex;flex-direction:column;gap:14px}
+.dh{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+.dh h2{margin:0;font-size:18px}.dh .s{color:var(--soft);font-size:12.5px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+.f .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft)}
+.f .v{font-weight:600;word-break:break-word}
+.sec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);border-top:1px solid var(--line);padding-top:12px}
+.arq{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:9px;padding:7px 10px}
+.ico{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-size:10px;font-weight:800;background:var(--danger-pale);color:var(--danger)}
+.ico.img{background:var(--blue-pale);color:var(--blue-deep)}
+.arq .n{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arq .z{color:var(--soft);font-size:12px}
+.btn{font:inherit;font-size:12.5px;font-weight:700;border-radius:8px;padding:7px 14px;cursor:pointer;border:1px solid var(--ink);background:transparent;color:var(--ink)}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.aviso{background:var(--danger-pale);color:var(--danger);border-radius:8px;padding:8px 10px;font-size:12.5px}
+.vazio{padding:40px 20px;text-align:center;color:var(--soft)}
+.note{color:var(--soft);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Sub tela “Pré-cadastro”, abaixo de Clientes</h1>
+    <p class="sub">Fica no menu como a Coleta fica embaixo de Fretes. O selo laranja mostra quantos pré-cadastros estão pendentes, igual ao selo do Estoque. Clique nas solicitações da lista pra ver o painel mudar.</p>
+  </div>
+
+  <div>
+    <div class="lbl">Menu e tela</div>
+    <div class="app">
+      <div class="side">
+        <div class="grp">Estoque</div>
+        <div class="ni">Estoque <span class="bd">4</span></div>
+        <div class="ni">Estoque Previsto</div>
+        <div class="grp">Comercial</div>
+        <div class="ni">Clientes <span class="chev">⌄</span></div>
+        <div class="ni nest on">Pré-cadastro <span class="bd" id="selo">3</span></div>
+        <div class="ni">Fretes <span class="chev">⌄</span></div>
+        <div class="ni nest">Coleta</div>
+        <div class="ni">Status do Pedido</div>
+      </div>
+
+      <div class="main">
+        <div class="head">
+          <div>
+            <h1>Pré-cadastro</h1>
+            <div class="sub">Clientes enviados pelos representantes, aguardando aprovação do escritório.</div>
+          </div>
+          <span class="pill" id="pill">3 pendentes</span>
+        </div>
+
+        <div class="split">
+          <div class="card">
+            <div class="lhead">
+              <input type="text" id="busca" placeholder="Buscar por nome ou CNPJ/CPF…">
+              <select id="filtroRep"><option value="">Todos os representantes</option><option>márcio@exemplo</option><option>carla@exemplo</option></select>
+              <div class="note" id="cnt"></div>
+            </div>
+            <div id="lista"></div>
+          </div>
+          <div class="card" id="detalhe"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var dados=[
+ {id:1,nome:"PNEUS BELA VISTA LTDA",doc:"12.345.678/0001-90",rs:"Pneus Bela Vista Comércio de Pneus Ltda",ie:"123.456.789.110",cidade:"Curitiba",uf:"PR",tipo:"Revenda",pg:"Boleto 28 dias",tel:"(41) 3333-1000",email:"compras@belavista.com.br",end:"Rua das Palmeiras, 450, Centro",contato:"Sr. Roberto",rep:"márcio@exemplo",data:"07/12/2026",arq:[["Contrato social.pdf","pdf","412 KB"],["Cartão CNPJ.pdf","pdf","98 KB"],["Comprovante de endereço.jpg","img","1,2 MB"]]},
+ {id:2,nome:"MECÂNICA DO ZÉ",doc:"98.765.432/0001-10",rs:"José Antônio da Silva ME",ie:"Isento",cidade:"Porto Alegre",uf:"RS",tipo:"Oficina",pg:"PIX",tel:"(51) 99888-7766",email:"ze@mecanicadoze.com.br",end:"Av. Sertório, 1200, Navegantes",contato:"Zé",rep:"carla@exemplo",data:"08/12/2026",arq:[["Cartão CNPJ.pdf","pdf","101 KB"]]},
+ {id:3,nome:"TRANSPORTES SUL LTDA",doc:"45.321.987/0001-55",rs:"Transportes Sul Rodoviário Ltda",ie:"254.100.998",cidade:"Joinville",uf:"SC",tipo:"Frotista",pg:"Boleto 30 dias",tel:"(47) 3422-5050",email:"frota@transul.com.br",end:"Rod. BR-101, km 32",contato:"Marta (frota)",rep:"márcio@exemplo",data:"09/12/2026",arq:[]}
+];
+var sel=1;
+function lista(){
+  var q=document.getElementById("busca").value.toLowerCase(), r=document.getElementById("filtroRep").value;
+  var l=dados.filter(function(d){return (!q||d.nome.toLowerCase().indexOf(q)>-1||d.doc.indexOf(q)>-1)&&(!r||d.rep===r)});
+  document.getElementById("cnt").textContent=l.length+" de "+dados.length+" pendente(s)";
+  document.getElementById("lista").innerHTML=l.length?l.map(function(d){
+    return '<div class="row'+(d.id===sel?' sel':'')+'" data-id="'+d.id+'"><b>'+d.nome+'</b><div class="m"><span>'+d.doc+'</span><span>'+d.cidade+' / '+d.uf+'</span></div><div class="m"><span>'+d.rep+'</span><span>'+d.data+'</span>'+(d.arq.length?'<span class="tag ok">'+d.arq.length+' arquivo(s)</span>':'<span class="tag warn">sem anexo</span>')+'</div></div>';
+  }).join(""):'<div class="vazio">Nenhum pré-cadastro encontrado.</div>';
+  Array.prototype.forEach.call(document.querySelectorAll(".row"),function(e){e.onclick=function(){sel=+e.dataset.id;lista();detalhe()}});
+}
+function f(k,v){return '<div class="f"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>'}
+function detalhe(){
+  var d=dados.filter(function(x){return x.id===sel})[0], el=document.getElementById("detalhe");
+  if(!d){el.innerHTML='<div class="vazio">Selecione um pré-cadastro na lista pra ver os dados e os documentos.</div>';return}
+  el.innerHTML='<div class="det"><div class="dh"><div><h2>'+d.nome+'</h2><div class="s">Enviado por '+d.rep+' em '+d.data+'</div></div><span class="pill">Pendente</span></div>'
+  +(d.arq.length?'':'<div class="aviso">O representante não anexou nenhum documento neste pré-cadastro.</div>')
+  +'<div class="sec">Dados do cadastro</div><div class="grid">'+f("CNPJ/CPF",d.doc)+f("Razão social",d.rs)+f("Inscrição estadual",d.ie)+f("Tipo de cliente",d.tipo)+f("Cidade / UF",d.cidade+" / "+d.uf)+f("Endereço",d.end)+f("Contato",d.contato)+f("Telefone",d.tel)+f("E-mail",d.email)+f("Forma de pagamento",d.pg)+'</div>'
+  +'<div class="sec">Documentos anexados ('+d.arq.length+')</div>'
+  +(d.arq.length?d.arq.map(function(a){return '<div class="arq"><div class="ico '+(a[1]==="img"?"img":"")+'">'+(a[1]==="img"?"IMG":"PDF")+'</div><div class="n">'+a[0]+'</div><div class="z">'+a[2]+'</div><button class="btn">Abrir</button></div>'}).join(""):'<div class="note">Nenhum arquivo.</div>')
+  +'<div class="acoes"><button class="btn primary" id="ap">Aprovar e criar cliente</button><button class="btn danger" id="rj">Rejeitar</button></div>'
+  +'<div class="note">Aprovar cria o cliente, vincula ao representante e copia os documentos pro Arquivos do cliente. Rejeitar pede o motivo.</div></div>';
+  function sai(){dados=dados.filter(function(x){return x.id!==d.id});sel=dados.length?dados[0].id:0;selo();lista();detalhe()}
+  document.getElementById("ap").onclick=sai;document.getElementById("rj").onclick=sai;
+}
+function selo(){var n=dados.length,s=document.getElementById("selo");s.textContent=n;s.style.display=n?"":"none";document.getElementById("pill").textContent=n+(n===1?" pendente":" pendentes")}
+document.getElementById("busca").oninput=lista;document.getElementById("filtroRep").onchange=lista;
+lista();detalhe();
+</script>
+</body>
+</html>

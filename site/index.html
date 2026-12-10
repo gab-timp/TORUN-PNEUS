@@ -277,9 +277,21 @@
 
       <div class="nav-group" data-group="comercial">
         <button type="button" class="nav-label">Comercial <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
-        <button class="nav-item" data-view="clientes" data-label="Clientes">
-          <svg class="ic" viewBox="0 0 20 20"><use href="#i-users"/></svg> Clientes
-        </button>
+        <div class="nav-fretes-grupo" id="navClientesGrupo">
+          <div class="nav-item-row">
+            <button class="nav-item" data-view="clientes" data-label="Clientes" style="flex:1;">
+              <svg class="ic" viewBox="0 0 20 20"><use href="#i-users"/></svg> Clientes
+              <span class="nav-badge nav-badge-recolhido" id="navBadgeClientes" style="display:none;"></span>
+            </button>
+            <button type="button" class="nav-expand-toggle" id="btnTogglePrecadastro" aria-expanded="true" aria-label="Mostrar Pré-cadastro" title="Mostrar Pré-cadastro">
+              <svg class="ic" viewBox="0 0 20 20"><use href="#i-chevron"/></svg>
+            </button>
+          </div>
+          <button class="nav-item nav-item-nested" data-view="precadastro" data-label="Pré-cadastro">
+            <svg class="ic" viewBox="0 0 20 20"><use href="#i-clipboard-check"/></svg> Pré-cadastro
+            <span class="nav-badge" id="navBadgePrecadastro" style="display:none;"></span>
+          </button>
+        </div>
         <div class="nav-fretes-grupo" id="navFretesGrupo">
           <div class="nav-item-row">
             <button class="nav-item" data-view="fretes" data-label="Fretes" style="flex:1;">
@@ -2961,6 +2973,29 @@
     </section>
 
     <!-- ======================= VIEW: CLIENTES ======================= -->
+    <section id="view-precadastro" class="view" data-table="clientes">
+      <div class="page-head">
+        <div>
+          <h1>Pré-cadastro</h1>
+          <div class="sub">Clientes enviados pelos representantes, aguardando aprovação do escritório.</div>
+        </div>
+        <div class="page-head-actions">
+          <span class="note" id="preCadCount"></span>
+        </div>
+      </div>
+      <div class="split-wrap">
+        <div class="split-lista">
+          <div class="split-lista-head">
+            <input type="text" id="preCadBusca" placeholder="Buscar por nome ou CNPJ/CPF…">
+            <select id="preCadFiltroRep" aria-label="Representante"><option value="">Todos os representantes</option></select>
+            <div class="note" id="preCadListaCount" style="margin-top:2px;"></div>
+          </div>
+          <div class="split-rows" id="preCadRows"></div>
+        </div>
+        <div class="card split-detalhe" id="preCadDetalhe"></div>
+      </div>
+    </section>
+
     <section id="view-clientes" class="view">
       <div class="page-head">
         <div>
@@ -3045,20 +3080,6 @@
             <button type="submit" class="btn primary">Adicionar cliente</button>
           </div>
         </form>
-        </div>
-      </div>
-
-      <div class="card write-ui" data-table="clientes" id="cardPreCadastros" style="display:none;">
-        <div class="card-head">
-          <h2>Pré-cadastros de representantes</h2>
-          <div class="note" id="preCadCount"></div>
-        </div>
-        <div class="note" style="margin-bottom:10px;">Cadastros enviados por representantes, aguardando aprovação.</div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Nome</th><th>CNPJ/CPF</th><th>Cidade/UF</th><th>Tipo</th><th>Pagamento</th><th>Enviado por</th><th>Data</th><th></th></tr></thead>
-            <tbody id="preCadTbody"></tbody>
-          </table>
         </div>
       </div>
 
@@ -4922,24 +4943,6 @@
   </div>
 </div>
 
-<div class="modal-overlay" id="precadArquivosOverlay" data-table="clientes">
-  <div class="modal modal-popup-grande cli-arq-modal" role="dialog" aria-labelledby="precadArquivosTitulo">
-    <div class="drawer-simple-head">
-      <div>
-        <h3 id="precadArquivosTitulo">Arquivos do pré-cadastro</h3>
-        <div class="cli-arq-sub" id="precadArquivosSub"></div>
-      </div>
-      <button type="button" class="drawer-simple-close" id="precadArquivosClose" title="Fechar" aria-label="Fechar">
-        <svg class="ic" viewBox="0 0 20 20"><use href="#i-close"/></svg>
-      </button>
-    </div>
-    <div class="drawer-simple-body cli-arq-lista" id="precadArquivosLista"></div>
-    <div class="drawer-foot cli-arq-pe">
-      <span class="cli-arq-dica"><span id="precadArquivosResumo"></span></span>
-      <button type="button" class="btn outline" id="precadArquivosFechar">Fechar</button>
-    </div>
-  </div>
-</div>
 
 <div class="modal-overlay" id="nfAnexoOverlay">
   <div class="modal">
