@@ -313,7 +313,7 @@ function crmRenderLigacoes() {
       execs.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.nome)}</option>`).join("");
     document.getElementById("crmLgExec").value = atual;
   }
-  document.getElementById("crmLgNova").style.display = crmPodeGerirCarteira() && crmTemCarteiraPropria() ? "" : "none";
+  document.getElementById("crmLgNova").style.display = crmPodeGerirCarteira() && (crmTemCarteiraPropria() || crmEhAdminCrm()) ? "" : "none";
   document.getElementById("crmLgSub").textContent = crmLg.visao === "arquivados"
     ? "Contatos que terminaram em Fechado ou Declinou. Ficam guardados aqui, com cotações e observações."
     : "Arraste o cartão para mudar a etapa. Cada cartão é um contato com o cliente; quando ele termina, vai para Arquivados e o cliente pode ter um novo contato depois."
@@ -685,7 +685,7 @@ function crmLgRenderResCli() {
   const busca = document.getElementById("crmLigBuscaCli").value.trim().toLowerCase();
   const itens = crmLgMeusClientes().filter(c => crmPodeLigarPara(c) && (!busca || [c.cliente, crmCidadeUF(c.cliente)].join(" ").toLowerCase().includes(busca)))
     .sort((a, b) => a.cliente.localeCompare(b.cliente)).slice(0, 8);
-  if (!itens.length) { alvo.innerHTML = `<div class="muted sv-sub">Nenhum cliente da sua carteira com esse nome.</div>`; return; }
+  if (!itens.length) { alvo.innerHTML = `<div class="muted sv-sub">${crmEhAdminCrm() ? "Nenhum cliente com esse nome." : "Nenhum cliente da sua carteira com esse nome."}</div>`; return; }
   alvo.innerHTML = itens.map(c => {
     const aberto = crmState.negDisponivel ? crmNegAberta(c) : null;
     const ultimo = crmNegsDe(c)[0];

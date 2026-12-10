@@ -8,7 +8,7 @@
 const USR_FUNCAO = "admin-usuarios";
 const USR_TELAS_FINANCEIRO = ["faturamento", "limitecredito", "contasreceber", "comissoes", "historicocredito", "fluxocaixa"];
 const USR_PAPEL_VAREJO = { editor: "Editor", viewer: "Somente leitura", representante: "Representante (portal)" };
-const USR_PAPEL_CRM = { executivo: "Executivo", financeiro: "Financeiro", gestao: "Gestão", representante: "Representante" };
+const USR_PAPEL_CRM = { executivo: "Executivo", financeiro: "Financeiro", gestao: "Gestão", admin: "Administrador", representante: "Representante" };
 const USR_SISTEMA = { atacado: "Atacado", encomenda: "Encomenda" };
 
 // tipos de pneu que um representante pode ver no portal (user_roles.tipos_pneu_liberados, sql/rep_tipos_pneu.sql).
@@ -79,7 +79,7 @@ function usrValoresDe(row) {
   v.crm_sistemas = v.crm_papel === "executivo" || v.crm_representante ? Object.keys(USR_SISTEMA).filter(k => lista.includes(k)) : [];
   v.crm_sistema = v.crm_sistemas[0] || null;
   // carteira própria só existe para a gestão (administrador sem papel conta como gestão)
-  v.crm_tem_carteira = (v.crm_papel === "gestao" || (!v.crm_papel && v.is_admin)) && row.crm_tem_carteira === true;
+  v.crm_tem_carteira = (v.crm_papel === "gestao" || v.crm_papel === "admin" || (!v.crm_papel && v.is_admin)) && row.crm_tem_carteira === true;
   v.visible_views = Array.isArray(row.visible_views) ? row.visible_views.slice() : null;
   Object.keys(USR_TELAS_EXTRA).forEach(campo => {
     const defs = USR_TELAS_EXTRA[campo].defs;
@@ -118,7 +118,7 @@ function usrAcessosDe(v) {
 function usrTextoCrm(papel, sistemas, representante) {
   if (representante && !papel) return `Representante ${representante} (${(sistemas || []).map(k => USR_SISTEMA[k]).join(" e ") || "?"})`;
   if (!papel) return "sem acesso";
-  return papel === "executivo" ? `Executivo (${(sistemas || []).map(k => USR_SISTEMA[k]).join(" e ") || "?"})` : (papel === "gestao" ? "Gestão / Direção" : "Financeiro");
+  return papel === "executivo" ? `Executivo (${(sistemas || []).map(k => USR_SISTEMA[k]).join(" e ") || "?"})` : (papel === "gestao" ? "Gestão / Direção" : papel === "admin" ? "Administrador" : "Financeiro");
 }
 
 function usrTextoTipos(lista) {
@@ -167,7 +167,7 @@ function usrSelo(classe, texto) {
 
 function usrSeloCrm(papel, comCarteira) {
   if (!papel) return `<span class="muted">—</span>`;
-  return usrSelo({ executivo: "exe", financeiro: "fin", gestao: "ges", representante: "exe" }[papel], USR_PAPEL_CRM[papel] + (papel === "gestao" && comCarteira ? " + carteira" : ""));
+  return usrSelo({ executivo: "exe", financeiro: "fin", gestao: "ges", admin: "admcrm", representante: "exe" }[papel], USR_PAPEL_CRM[papel] + ((papel === "gestao" || papel === "admin") && comCarteira ? " + carteira" : ""));
 }
 
 /* ---------------- carga e chamada da função ---------------- */
@@ -277,7 +277,7 @@ function admRenderResumo() {
   if (!box) return;
   const l = usrState.lista;
   const reps = l.filter(usrEhRepresentante).length;
-  const inter = l.filter(u => ["executivo", "gestao", "financeiro"].includes(u.crm_papel)).length;
+  const inter = l.filter(u => ["executivo", "gestao", "financeiro", "admin"].includes(u.crm_papel)).length;
   const sem = usrState.pendentes.length;
   const cel = (n, rot, alerta) => `<div class="adm-stat${alerta && n ? " al" : ""}"><span>${rot}</span><b>${n}</b></div>`;
   box.innerHTML = cel(l.length, "Usuários") + cel(reps, "Representantes") + cel(inter, "Executivos e gestão") + cel(sem, "Login sem acesso a nada", true);
@@ -759,11 +759,12 @@ function usrAbaSemVenda(f, row, colunas) {
 
 function usrAbaCrm(f, row, colunas, crmExiste, chaveCrm, papelCrm) {
   if (!crmExiste) return `<div class="usr-cfg"><div class="note">O CRM ainda não foi liberado no banco (rode sql/crm_nucleo.sql no Supabase).</div></div>`;
-  let html = usrCfg("Papel no CRM", "Define o que a pessoa enxerga nas carteiras de clientes.", `<div class="usr-perfis usr-perfis-4">
+  let html = usrCfg("Papel no CRM", "Define o que a pessoa enxerga nas carteiras de clientes.", `<div class="usr-perfis usr-perfis-3">
       ${papelCrm("none", "Sem acesso", "Não vê o CRM.")}
       ${papelCrm("executivo", "Executivo", "Só a própria carteira.")}
       ${papelCrm("financeiro", "Financeiro", "Lê todas as carteiras.")}
       ${papelCrm("gestao", "Gestão / Direção", "Lê tudo e redistribui.")}
+      ${papelCrm("admin", "Administrador", "Faz tudo no CRM: lança faturamento e liga em qualquer cliente.")}
       ${colunas.has("crm_representante") ? papelCrm("representante", "Representante", "Só o painel dele: faturamento e comissão.") : ""}
     </div>`);
   if (chaveCrm === "representante") {
@@ -779,14 +780,15 @@ function usrAbaCrm(f, row, colunas, crmExiste, chaveCrm, papelCrm) {
         ${Object.entries(USR_SISTEMA).map(([id, rot]) => `<button type="button" class="usr-perfil ${f.crm_sistemas.includes(id) ? "on" : ""}" role="checkbox" aria-checked="${f.crm_sistemas.includes(id)}" data-usrcrmsis="${id}"><b>${f.crm_sistemas.includes(id) ? "✓ " : ""}${rot}</b><span>${id === "atacado" ? "Kanban, Hoje e carteira própria do Atacado." : "Hoje e carteira própria da Encomenda."}</span></button>`).join("")}
       </div>`);
   }
-  if (f.crm_papel === "gestao" || (!f.crm_papel && row.is_admin)) {
+  if (f.crm_papel === "gestao" || f.crm_papel === "admin" || (!f.crm_papel && row.is_admin)) {
     html += colunas.has("crm_tem_carteira")
       ? usrCfg("Carteira própria", f.crm_tem_carteira ? "Aparece como responsável ao adicionar cliente, abre em Hoje e registra ligações nos clientes dela." : "Desligado: só lê as carteiras e redistribui. Não tem clientes próprios.",
           `<button type="button" class="usr-perfil ${f.crm_tem_carteira ? "on" : ""}" role="switch" aria-checked="${f.crm_tem_carteira}" data-usrcrmcart="1"><b>${f.crm_tem_carteira ? "✓ " : ""}Também tem carteira própria</b></button>`)
       : usrCfg("Carteira própria", "", '<div class="muted usr-sub">Para dar carteira própria à gestão, rode sql/crm_gestao_carteira_propria.sql no Supabase.</div>');
   }
   if (!f.crm_papel && row.is_admin) html += `<div class="usr-cfg"><div class="muted usr-sub">Administrador sem papel marcado conta como Gestão no CRM.</div></div>`;
-  if (f.crm_papel && !row.is_admin) html += usrBlocoTelas(f, colunas, "telas_crm");
+  if (f.crm_papel === "admin") html += usrCfg("Telas liberadas", "", `<div class="muted usr-sub">Todas as telas do CRM. O Administrador não tem telas escondidas.</div>`);
+  else if (f.crm_papel && !row.is_admin) html += usrBlocoTelas(f, colunas, "telas_crm");
   return html;
 }
 

@@ -69,7 +69,7 @@
     if (r.is_admin) g.push("administradores");
     if (papel === "executivo") g.push("executivos");
     // administrador sem papel no CRM conta como gestão (mesma regra do banco)
-    if (papel === "gestao" || (!papel && r.is_admin)) g.push("gestores");
+    if (papel === "gestao" || papel === "admin" || (!papel && r.is_admin)) g.push("gestores");
     if (ehRep) g.push("representantes");
     if ((r.role === "editor" || r.role === "viewer") && !r.is_admin && !ehRep && r.pode_acessar_varejo !== false) g.push("varejo");
     return g;
@@ -80,6 +80,7 @@
     if (r.crm_papel === "executivo") p.push("Executivo");
     else if (r.crm_papel === "gestao") p.push("Gestão");
     else if (r.crm_papel === "financeiro") p.push("Financeiro");
+    else if (r.crm_papel === "admin") p.push("Administrador CRM");
     if (r.role === "representante" || r.pode_acessar_portal_representante === true) p.push("Representante");
     else if (r.role === "viewer" && !r.is_admin) p.push("Visualizador · Varejo");
     else if (r.role === "editor" && !r.is_admin && r.pode_acessar_varejo !== false) p.push("Editor · Varejo");

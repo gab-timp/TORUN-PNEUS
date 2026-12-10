@@ -24,7 +24,8 @@ const crmFat = {
 };
 
 function crmPodeVerFaturamento() { const p = crmPapelEfetivo(); return currentUserIsAdmin || p === "financeiro" || p === "gestao"; }
-function crmPodeLancarFaturamento() { return crmPapelEfetivo() === "financeiro" && crmPodeEscrever(); }
+// o financeiro lança; o Administrador do CRM também (a regra no banco é a mesma: sql/crm_papel_administrador.sql)
+function crmPodeLancarFaturamento() { return (crmPapelEfetivo() === "financeiro" || crmEhAdminCrm()) && crmPodeEscrever(); }
 
 /* ---------------- datas ---------------- */
 
@@ -201,7 +202,7 @@ function crmFatHtml() {
         <div class="field"><label for="crmFatDe">Lançar de</label><input type="date" id="crmFatDe" class="crm-fat-data" value="${crmFat.de}" min="${crmFatData(mes, 1)}" max="${crmFatData(mes, ultimo)}" ${edita ? "" : "disabled"}></div>
         <div class="field"><label for="crmFatAte">Até</label><input type="date" id="crmFatAte" class="crm-fat-data" value="${crmFat.ate}" min="${crmFatData(mes, 1)}" max="${crmFatData(mes, ultimo)}" ${edita ? "" : "disabled"}></div>
         ${edita ? `<button type="button" class="btn small outline" id="crmFatUlt">Depois do último lançamento</button><button type="button" class="btn small outline" id="crmFatMesTodo">Mês todo</button>` : ""}
-        <div class="note crm-fat-ajuda">${edita ? "Você decide o período: pode ser de 01 a 05, de 06 a 07, o que fizer sentido para o lançamento." : "Só o financeiro lança e edita o faturamento."}</div>
+        <div class="note crm-fat-ajuda">${edita ? "Você decide o período: pode ser de 01 a 05, de 06 a 07, o que fizer sentido para o lançamento." : "Só o financeiro e o Administrador lançam e editam o faturamento."}</div>
       </div>
       <div class="crm-fat-dias-t">Dias de ${CRM_MESES_NOME[Number(mes.slice(5, 7)) - 1].toLowerCase()}</div>
       <div class="crm-fat-dias" id="crmFatDias" aria-label="Dias do mês">${dias}</div>
@@ -251,7 +252,7 @@ function crmFatHtml() {
     <div class="crm-fat-rodape">
       <div class="crm-fat-kv"><label>Total geral do mês</label><b id="crmFatTg"></b></div>
       <div class="crm-fat-kv"><label>Comissão total</label><b class="o" id="crmFatCt"></b></div>
-      <div class="note crm-fat-nt">${edita ? "Só a Beth edita esta tela. Gestores e executivos veem o resultado no Dashboard." : "Só o financeiro edita esta tela."}</div>
+      <div class="note crm-fat-nt">${edita ? (crmEhAdminCrm() ? "Você edita esta tela como Administrador. Gestores e executivos veem o resultado no Dashboard." : "Só a Beth edita esta tela. Gestores e executivos veem o resultado no Dashboard.") : "Só o financeiro e o Administrador editam esta tela."}</div>
       <div class="note crm-fat-erro" id="crmFatErro" role="alert"></div>
       <button type="button" class="btn outline" id="crmFatRelatorio">Relatório do mês</button>
       ${edita ? `<button type="button" class="btn outline" id="crmFatSalvar">${crmFat.editando ? "Salvar correção" : "Salvar lançamento"}</button><button type="button" class="btn primary" id="crmFatSalvarRel">${crmFat.editando ? "Salvar correção e gerar relatório" : "Salvar e gerar relatório"}</button>` : ""}

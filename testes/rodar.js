@@ -441,6 +441,60 @@ grupo('crédito: pedido negado devolve o valor ao limite (escritório)', () => {
   iguais(soma([ped({ creditoStatus: 'aprovado', etapa: 'AUTORIZACAO_GERENCIA' })]), 1000, 'crédito: pedido aprovado continua consumindo limite');
 });
 
+grupo('CRM: papel Administrador (quem registra ligação, quem lança faturamento, telas)', () => {
+  // monta o CRM com um papel e confere as decisões de acesso reais (crm.js e crm-faturamento.js)
+  const montar = (papel, extra) => {
+    const e = Object.assign({ admin: false, role: 'editor', carteira: false, telasCrm: null, telasSv: null }, extra || {});
+    const { run } = contexto({ currentUserIsAdmin: e.admin, currentUserRole: e.role, currentUser: { id: 'eu' }, crmEhRepresentante: () => false });
+    run('let crmPapel = ' + JSON.stringify(papel) + ', crmTemCarteira = ' + e.carteira + ', telasCrmLiberadas = ' + JSON.stringify(e.telasCrm) + ', telasSvLiberadas = ' + JSON.stringify(e.telasSv) + ';');
+    run(funcao('crm.js', 'crmPapelEfetivo') + '\n' + linha('crm.js', 'function crmEhAdminCrm') + '\n' + linha('crm.js', 'function crmEhExecutivo') +
+      '\n' + linha('crm.js', 'function crmPodeEscrever') + '\n' + linha('crm.js', 'function crmGestaoComCarteira') + '\n' + linha('crm.js', 'const crmMeuId') +
+      '\n' + linha('crm.js', 'function crmEhMinha') + '\n' + linha('crm.js', 'function crmPodeLigarPara') + '\n' + funcao('crm.js', 'telaSvCrmLiberada') +
+      '\n' + linha('crm-faturamento.js', 'function crmPodeLancarFaturamento'));
+    return {
+      efetivo: () => run('crmPapelEfetivo()'),
+      ehAdmin: () => run('crmEhAdminCrm()'),
+      ligar: (executivoId) => run('crmPodeLigarPara(' + JSON.stringify({ cliente: 'X', executivoId }) + ')'),
+      lancar: () => run('crmPodeLancarFaturamento()'),
+      tela: (v) => run('telaSvCrmLiberada(' + JSON.stringify(v) + ')')
+    };
+  };
+  // Administrador (papel marcado): conta como gestão e faz o que a gestão não faz
+  const adm = montar('admin');
+  iguais(adm.efetivo(), 'gestao', 'Administrador: conta como gestão nas regras da gestão');
+  iguais(adm.ehAdmin(), true, 'Administrador: é reconhecido como Administrador do CRM');
+  iguais(adm.ligar('outra-pessoa'), true, 'Administrador registra ligação em cliente de outro executivo');
+  iguais(adm.ligar('eu'), true, 'Administrador registra ligação em cliente dele');
+  iguais(adm.lancar(), true, 'Administrador lança faturamento e comissão');
+  iguais(montar('admin', { role: 'viewer' }).ligar('outra-pessoa'), false, 'Administrador somente leitura (viewer) NÃO registra ligação');
+  iguais(montar('admin', { role: 'viewer' }).lancar(), false, 'Administrador somente leitura (viewer) NÃO lança faturamento');
+  iguais(montar('admin', { telasCrm: ['crm-hoje'] }).tela('crm-faturamento'), true, 'Administrador não tem telas do CRM escondidas (mesmo com lista restrita guardada)');
+  iguais(montar('admin', { telasSv: ['sv-reservas'] }).tela('sv-estoque'), false, 'Administrador do CRM NÃO ganha telas do Sem Venda (só o CRM)');
+  iguais(montar('admin', { carteira: true }).ligar('eu'), true, 'Administrador com carteira própria registra no cliente dele');
+  // gestão: como era
+  const ges = montar('gestao');
+  iguais(ges.efetivo(), 'gestao', 'gestão: papel efetivo');
+  iguais(ges.ehAdmin(), false, 'gestão: não é Administrador do CRM');
+  iguais(ges.ligar('outra-pessoa'), false, 'gestão sem carteira própria NÃO registra ligação em cliente de outro');
+  iguais(montar('gestao', { carteira: true }).ligar('eu'), true, 'gestão com carteira própria registra no cliente dela');
+  iguais(montar('gestao', { carteira: true }).ligar('outra-pessoa'), false, 'gestão com carteira própria NÃO registra no cliente de outro');
+  iguais(ges.lancar(), false, 'gestão NÃO lança faturamento');
+  iguais(montar('gestao', { telasCrm: ['crm-hoje'] }).tela('crm-faturamento'), false, 'gestão continua com as telas restritas pela lista');
+  // financeiro e executivo: como era
+  iguais(montar('financeiro').lancar(), true, 'financeiro lança faturamento');
+  iguais(montar('financeiro').ligar('eu'), false, 'financeiro NÃO registra ligação');
+  iguais(montar('executivo').ligar('eu'), true, 'executivo registra ligação nos clientes dele');
+  iguais(montar('executivo').lancar(), false, 'executivo NÃO lança faturamento');
+  // administrador geral (chave is_admin) sem papel marcado: continua como gestão, sem poderes novos
+  const geral = montar(null, { admin: true });
+  iguais(geral.efetivo(), 'gestao', 'administrador geral sem papel: conta como gestão');
+  iguais(geral.ehAdmin(), false, 'administrador geral sem papel NÃO é Administrador do CRM até marcar o cartão');
+  iguais(geral.lancar(), false, 'administrador geral sem papel NÃO lança faturamento');
+  iguais(geral.ligar('outra-pessoa'), false, 'administrador geral sem papel NÃO registra ligação em cliente de outro');
+  iguais(montar('executivo', { admin: true }).efetivo(), 'executivo', 'administrador geral com papel executivo marcado age como executivo (teste)');
+  iguais(montar(null).efetivo(), null, 'sem papel e sem chave de administrador: sem acesso ao CRM');
+});
+
 /* ---------------- resultado ---------------- */
 console.log('\n' + (total - falhas) + ' de ' + total + ' conferências passaram.');
 if (falhas) {

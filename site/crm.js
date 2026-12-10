@@ -26,7 +26,7 @@ const CRM_ETAPAS = [
 const CRM_RECARGA_MIN_MS = 3000;
 const CRM_ATALHOS_FU = [["Amanhã", 1], ["Em 3 dias", 3], ["Em 1 semana", 7], ["Em 2 semanas", 14]];
 
-let crmPapel = null;    // 'executivo' | 'financeiro' | 'gestao' | null (cadastro do usuário)
+let crmPapel = null;    // 'executivo' | 'financeiro' | 'gestao' | 'admin' | null (cadastro do usuário)
 let crmTemCarteira = false; // gestão com carteira própria (user_roles.crm_tem_carteira)
 let crmPodeVarejo = true; // user_roles.pode_acessar_varejo (sql/acesso_varejo_chave.sql); sem a coluna ou sem o perfil, vale ligado
 let crmPodePortal = false; // user_roles.pode_acessar_portal_representante (sql/acesso_portal_representante.sql): login do escritório que também abre o portal de pedidos
@@ -57,16 +57,22 @@ function crmDefinirPerfil(r) {
   crmSistemas = Object.keys(CRM_SISTEMAS).filter(k => lista.includes(k));
 }
 
-// administrador sem papel marcado conta como gestão (mesma regra de current_user_crm_papel() no banco)
+// administrador sem papel marcado conta como gestão (mesma regra de current_user_crm_papel() no banco). O papel Administrador do CRM
+// ('admin', sql/crm_papel_administrador.sql) também conta como gestão aqui e no banco: tudo o que a gestão faz vale para ele, e o
+// que ele faz a mais (lançar faturamento/comissão, registrar ligação em qualquer cliente) usa crmEhAdminCrm().
 function crmPapelEfetivo() {
+  if (crmPapel === "admin") return "gestao";
   return crmPapel || (currentUserIsAdmin ? "gestao" : null);
 }
+// papel Administrador do CRM marcado no cadastro (não é o mesmo que a chave de administrador geral do sistema)
+function crmEhAdminCrm() { return crmPapel === "admin"; }
 // o Torun (Varejo) é de todos, menos de quem tem a chave desligada em Administração > Usuários (administrador sempre tem)
 function temAcessoVarejo() { return currentUserIsAdmin || crmPodeVarejo; }
 // tela do Sem Venda / do CRM liberada na lista da pessoa (Administração > Usuários). Administrador vê tudo; telas fora das listas
 // (ex.: painel do representante) não são controladas por aqui.
 function telaSvCrmLiberada(view) {
   if (currentUserIsAdmin) return true;
+  if (crmEhAdminCrm() && String(view).startsWith("crm-")) return true; // o Administrador do CRM não tem telas do CRM escondidas
   const lista = String(view).startsWith("sv-") ? telasSvLiberadas : String(view).startsWith("crm-") && view !== "crm-meu-painel" ? telasCrmLiberadas : null;
   return !lista || lista.includes(view);
 }
@@ -92,8 +98,9 @@ function crmGestaoComCarteira() { return crmPapelEfetivo() === "gestao" && crmTe
 function crmTemCarteiraPropria() { return crmEhExecutivo() || crmGestaoComCarteira(); }
 const crmMeuId = () => (currentUser ? currentUser.id : null);
 function crmEhMinha(c) { return crmGestaoComCarteira() && c.executivoId === crmMeuId(); }
-// executivo só enxerga a própria carteira; a gestão só registra nos clientes em que é a responsável
-function crmPodeLigarPara(c) { return crmPodeEscrever() && !crmEhRepresentante(c.cliente) && (crmEhExecutivo() || crmEhMinha(c)); }
+// executivo só enxerga a própria carteira; a gestão só registra nos clientes em que é a responsável; o Administrador, em qualquer cliente
+// (a ligação fica no nome de quem registrou)
+function crmPodeLigarPara(c) { return crmPodeEscrever() && !crmEhRepresentante(c.cliente) && (crmEhExecutivo() || crmEhMinha(c) || crmEhAdminCrm()); }
 // Metas (Gestão > Metas): só a gestão do CRM (administrador sem papel conta como gestão)
 function crmPodeVerMetas() { return currentUserIsAdmin || crmPapelEfetivo() === "gestao"; }
 // editar uma ligação já registrada: a gestão (qualquer cliente) ou o executivo dono da carteira do cliente
@@ -615,7 +622,7 @@ function crmLinhaCliente(x) {
       <td class="crm-col-fat">${crmFaturadoCelula(c)}</td>
       <td>${crmUltimaHtml(r)}</td>
       <td>${crmFollowupHtml(r.fu)}</td>
-      <td class="crm-acoes">${crmAtalhosHtml(ct)}${crmPodeLigarPara(c) && crmGestaoComCarteira() ? ` <button type="button" class="btn small primary" data-crmligar="${escapeAttr(c.id)}">Registrar ligação</button>` : ""}</td>
+      <td class="crm-acoes">${crmAtalhosHtml(ct)}${crmPodeLigarPara(c) && (crmGestaoComCarteira() || crmEhAdminCrm()) ? ` <button type="button" class="btn small primary" data-crmligar="${escapeAttr(c.id)}">Registrar ligação</button>` : ""}</td>
     </tr>`;
 }
 
@@ -1029,10 +1036,12 @@ function crmAbrirLigacao(id, opc) {
   document.getElementById("crmLigCorpo").style.display = c ? "" : "none";
   document.getElementById("crmLigSalvar").disabled = !c;
   document.getElementById("crmLigErro").style.display = "none";
+  document.getElementById("crmLigDono").style.display = "none"; // volta a aparecer em crmLigPreencher, se o cliente for de outro executivo
   if (escolher) {
     document.getElementById("crmLigBuscaCli").value = "";
+    document.getElementById("crmLigBuscaCli").placeholder = crmEhAdminCrm() ? "Nome do cliente…" : "Nome do cliente da sua carteira…";
     document.getElementById("crmLigTitulo").textContent = "";
-    document.getElementById("crmLigSub").textContent = "Escolha o cliente da sua carteira e registre o que foi falado.";
+    document.getElementById("crmLigSub").textContent = crmEhAdminCrm() ? "Escolha o cliente e registre o que foi falado." : "Escolha o cliente da sua carteira e registre o que foi falado.";
     crmLgRenderResCli();
   }
   if (c) crmLigPreencher(c);
@@ -1060,6 +1069,11 @@ function crmLigEscolherCliente(id) {
 function crmLigPreencher(c) {
   document.getElementById("crmLigTitulo").textContent = c.cliente;
   document.getElementById("crmLigSub").textContent = [crmCidadeUF(c.cliente), CRM_SISTEMAS[c.sistema]].filter(Boolean).join(" · ");
+  // Administrador ligando para cliente de outro executivo: avisa de quem é a carteira e que a ligação fica no nome dele
+  const dono = document.getElementById("crmLigDono");
+  const deOutro = crmEhAdminCrm() && c.executivoId !== crmMeuId();
+  dono.textContent = deOutro ? `Cliente da carteira de ${c.executivoNome || "outro executivo"}. A ligação fica registrada no seu nome.` : "";
+  dono.style.display = deOutro ? "" : "none";
 
   // "Falou com": contatos do CRM; sem nenhum, o contato do cadastro do Torun; sempre "Outra pessoa"
   const contatos = crmContatosDe(c);
