@@ -8835,7 +8835,7 @@ async function salvarEdicaoCliente() {
 /* ---------------- limite de crédito (Financeiro) ---------------- */
 
 function statusCreditoCliente(limite, validade) {
-  if (limite == null) return "sem-limite";
+  if (limite == null || !(limite > 0)) return "sem-limite"; // limite R$ 0,00 = sem crédito, não "ok"
   if (!validade) return "ok"; // tem limite mas sem validade cadastrada -- sem evidência de vencido
   const dias = -diasDesde(validade); // dias que faltam pra validade; análise que vence hoje (0) ainda vale
   if (dias < 0) return "vencida";
