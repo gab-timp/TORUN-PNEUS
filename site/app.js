@@ -582,10 +582,15 @@ async function fetchComRetry(builderFn, tentativas = 3, delayMs = 800) {
 // banco -- onde uma linha editada vai pro FIM. Com a tabela acima de 1000 linhas, a carga trazia um pedaço
 // qualquer e os preços de uma medida recém-editada caíam fora: a tela mostrava tudo vazio ao reabrir a
 // edição, mesmo com os preços intactos no banco. Aqui traz tudo, em páginas, ordenado por uma coluna fixa.
-async function selectTudoPaginado(tabela, ordenarPor, tamanhoPagina = 1000) {
+// ordenarPor pode ser uma lista (o último critério desempata, pra página não repetir nem pular linha) e
+// decrescente = true inverte a ordem. Paginar também evita o tempo limite (~8 s) do servidor em tabelas grandes.
+async function selectTudoPaginado(tabela, ordenarPor, tamanhoPagina = 1000, decrescente = false) {
   const linhas = [];
+  const colunas = Array.isArray(ordenarPor) ? ordenarPor : [ordenarPor];
   for (let de = 0; ; de += tamanhoPagina) {
-    const { data, error } = await sb.from(tabela).select("*").order(ordenarPor).range(de, de + tamanhoPagina - 1);
+    let q = sb.from(tabela).select("*");
+    colunas.forEach(c => { q = q.order(c, { ascending: !decrescente }); });
+    const { data, error } = await q.range(de, de + tamanhoPagina - 1);
     if (error) return { data: null, error };
     linhas.push(...data);
     if (data.length < tamanhoPagina) return { data: linhas, error: null };
@@ -615,12 +620,12 @@ async function loadState() {
     Promise.all([
       fetchComRetry(() => sb.from("produtos").select("*").order("codigo")),
       fetchComRetry(() => selectTudoPaginado("produtos_precos", "id")),
-      fetchComRetry(() => sb.from("movimentos").select("*").order("data")),
-      fetchComRetry(() => sb.from("fretes").select("*").order("data")),
+      fetchComRetry(() => selectTudoPaginado("movimentos", ["data", "id"])),
+      fetchComRetry(() => selectTudoPaginado("fretes", ["data", "id"])),
       fetchComRetry(() => sb.from("clientes").select("*").order("nome")),
-      fetchComRetry(() => sb.from("vendas").select("*").order("data")),
+      fetchComRetry(() => selectTudoPaginado("vendas", ["data", "id"])),
       fetchComRetry(() => sb.from("previsoes").select("*")),
-      fetchComRetry(() => sb.from("entregas").select("*").order("data", { ascending: false })),
+      fetchComRetry(() => selectTudoPaginado("entregas", ["data", "id"], 1000, true)),
       fetchComRetry(() => sb.from("romaneios").select("*").order("created_at", { ascending: false })),
       fetchComRetry(() => sb.from("rastreio_eventos").select("*").order("ocorrido_em", { ascending: true })),
       fetchComRetry(() => sb.rpc("representantes_ativos")),
