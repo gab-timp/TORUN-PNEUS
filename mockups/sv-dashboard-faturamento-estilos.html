@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dashboard Sem Venda: Estilos</title>
+<meta name="claude:search" content="Mockup de dashboard de faturamento de pneus com cartões que trocam de estilo: barras, rosca (gráfico de pizza vazado) e tabela. Mostra faturamento por executivo, por representante, por cliente e por estado, mais um quadro do que já existe e do que seria repetido.">
+<style>
+:root{--ink:#161616;--soft:#6B6B6B;--paper:#F7F7F5;--surface:#fff;--line:#E2E0D8;--orange:#FF6A13;--orange-pale:#FFE7D6;--black:#111;--bar:#EDEBE4;--ok:#1E7A46;
+--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--m:ui-monospace,"Space Mono",Consolas,monospace;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f);padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto;display:grid;gap:16px}
+h1{margin:0;font-size:24px}.sub,.note{font-size:12.5px;color:var(--soft)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer}
+.seg button{padding:7px 14px;border:1px solid var(--line);background:var(--surface);border-radius:6px}
+.seg button[aria-pressed="true"]{background:var(--black);color:#fff;border-color:var(--black)}
+button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;min-width:0}
+.ch{display:flex;align-items:center;gap:8px}.ch b{font-size:15px}
+.st{margin-left:auto;display:flex;gap:3px}
+.st button{width:30px;height:26px;border:1px solid var(--line);background:var(--paper);border-radius:6px;font-size:13px;padding:0}
+.st button.on{background:var(--orange-pale);border-color:var(--orange)}
+.lst{display:grid;gap:11px}
+.li{display:grid;grid-template-columns:minmax(70px,1.1fr) 2fr auto;gap:10px;align-items:center;font-size:13px}
+.li .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr{height:8px;background:var(--bar);border-radius:99px;overflow:hidden}.tr i{display:block;height:100%;background:var(--orange);border-radius:99px}
+.v{font-family:var(--m);font-size:12.5px;text-align:right;white-space:nowrap}
+.tot{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;font-size:12px;font-weight:700;letter-spacing:.04em}
+.tot span:last-child{font-family:var(--m);color:var(--orange)}
+.rosca{display:grid;justify-items:center;gap:10px}
+.leg{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:12px}.leg i{display:inline-block;width:9px;height:9px;margin-right:4px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 4px;border-bottom:1px solid var(--line)}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:600}
+td.n,th.n{text-align:right;font-family:var(--m)}td.nm{font-weight:700}
+.tabbar{display:inline-block;width:100%;max-width:160px}
+.sel{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:12.5px}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.ja{background:#DDF3E6;color:var(--ok)}.tag.novo{background:var(--orange-pale);color:#9A4310}.tag.dup{background:var(--bar);color:var(--soft)}
+.quadro table{min-width:0}.quadro td{vertical-align:top}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><h1>Dashboard · Sem Venda</h1><div class="sub">Os cartões ganham os mesmos botões de estilo do Dashboard do Varejo: barra, rosca e tabela. A escolha de cada cartão fica gravada no navegador.</div></div>
+  <div class="seg" id="periodo" role="group" aria-label="Período">
+    <button aria-pressed="true">Dezembro/2026</button><button aria-pressed="false">Novembro/2026</button><button aria-pressed="false">Nov + Dez</button>
+  </div>
+
+  <div class="grid" id="cards"></div>
+
+  <div class="card quadro">
+    <div class="ch"><b>O que já existe no Sem Venda × o que falta</b></div>
+    <table>
+      <thead><tr><th>Cartão do Varejo</th><th>No Sem Venda</th><th>Proposta</th></tr></thead>
+      <tbody>
+        <tr><td>Faturamento por Representante</td><td>Já criado (barras)</td><td><span class="tag ja">mantém</span> ganha os 3 estilos; padrão tabela</td></tr>
+        <tr><td>Faturamento por Cliente</td><td>Já criado (tabela Top 10)</td><td><span class="tag ja">mantém</span> ganha os 3 estilos; padrão barra</td></tr>
+        <tr><td>Top 5 Clientes</td><td>É o mesmo dado do cartão acima</td><td><span class="tag dup">não criar</span> o seletor Top 5/10/Todos já cobre</td></tr>
+        <tr><td>Faturamento por Vendedor / Executivo</td><td>Já criado</td><td><span class="tag ja">mantém</span> ganha os 3 estilos</td></tr>
+        <tr><td>Faturamento por Estado</td><td>Não existe</td><td><span class="tag novo">novo</span> padrão rosca (estado vem do cadastro do cliente)</td></tr>
+        <tr><td>Valor vendido (total)</td><td>Já existe no topo</td><td><span class="tag dup">não repetir</span></td></tr>
+        <tr><td>Evolução mensal, Pneus por estado/medida, Forma de pagamento, Frete, Comissão</td><td>Não existem</td><td><span class="tag dup">fora deste pedido</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2});
+const COR=['#E85D04','#2F6FED','#12936B','#B45309','#D63384','#7C3AED','#DC2626','#0F9D8A'];
+// exemplo: nome, valor, vendas
+const D={
+ exec:[['Angela',640000,9],['Amanda',410500,11],['Maria Eduarda',160000,5]],
+ rep:[['ANDERSON',567301.02,8],['Rogério',215549.5,10],['Márcio',200500.4,9],['LEONARDO',183760,3],['Fran',44220,17]],
+ cli:[['CARROCERIAS LINSHALM',183760,3],['AUTOMOTIVA PNEUS COMERCIO',182265.84,1],['TERRAPLAN TRANSPORTES',128000,1],['COMERCIO DE MADEIRAS',99170.4,2],['FM PNEUS',74000,2],['GUISSO VELHO COMERCIO',73177.9,1],['TR OSTETTO TRANSPORTES',34920,1],['BERTOLOG TRANSPORTE',33214,1],['PNEUS DO VALE',31000,2],['RODAGEM NORTE',28500,1],['LOJA DO PNEU',12000,1]],
+ uf:[['SC',736377.06,12],['GO',201725.84,4],['RS',99170.4,3],['SP',90489.5,5],['MT',83568.12,2]]
+};
+const CARDS=[
+ {k:'exec',t:'Faturamento por Executivo',col:'Executivo',ini:'barra',estilos:['barra','rosca','tabela']},
+ {k:'rep',t:'Faturamento por Representante',col:'Representante',ini:'tabela',estilos:['barra','rosca','tabela']},
+ {k:'cli',t:'Faturamento por Cliente',col:'Cliente',ini:'barra',estilos:['barra','rosca','tabela'],top:true},
+ {k:'uf',t:'Faturamento por Estado',col:'Estado',ini:'rosca',estilos:['barra','rosca','tabela']}
+];
+const ICON={barra:'📊',rosca:'🍩',tabela:'📋'},TIT={barra:'Barra',rosca:'Rosca',tabela:'Tabela'};
+const est={},topN={cli:10};CARDS.forEach(c=>est[c.k]=c.ini);
+function rosca(arr){const tot=arr.reduce((s,a)=>s+a[1],0);let ac=0;const R=70,C=2*Math.PI*R;
+ const seg=arr.map((a,i)=>{const f=a[1]/tot;const s=`<circle r="${R}" cx="100" cy="100" fill="none" stroke="${COR[i%8]}" stroke-width="34" stroke-dasharray="${f*C} ${C}" stroke-dashoffset="${-ac*C}" transform="rotate(-90 100 100)"/>`;ac+=f;return s}).join('');
+ return `<div class="rosca"><svg viewBox="0 0 200 200" width="190" height="190" role="img" aria-label="Gráfico de rosca">${seg}</svg>
+ <div class="leg">${arr.map((a,i)=>`<span><i style="background:${COR[i%8]}"></i>${a[0]}</span>`).join('')}</div></div>`}
+function lista(arr,tot){const mx=Math.max(...arr.map(a=>a[1]));
+ return `<div class="lst">${arr.map((a,i)=>`<div class="li"><span class="nm" title="${a[0]}">${a[0]}</span><div class="tr"><i style="width:${Math.max(3,a[1]/mx*100)}%;${i===0?'background:#B45309':''}"></i></div><span class="v">${brl(a[1])}</span></div>`).join('')}</div>`}
+function tabela(arr,c,tot){const mx=Math.max(...arr.map(a=>a[1]));
+ return `<table><thead><tr><th>${c.col}</th><th class="n">Vendas</th><th>Faturamento</th></tr></thead><tbody>${arr.map(a=>`<tr><td class="nm">${a[0]}</td><td class="n">${a[2]}</td>
+ <td><div style="display:flex;align-items:center;gap:8px"><div class="tr" style="flex:1;min-width:50px"><i style="width:${Math.max(3,a[1]/mx*100)}%"></i></div><span class="v" style="color:#E85D04;font-weight:700">${brl(a[1])}</span></div></td></tr>`).join('')}</tbody></table>`}
+function draw(){
+ document.getElementById('cards').innerHTML=CARDS.map(c=>{
+  let arr=D[c.k].slice(0,c.top?topN[c.k]:99);const tot=D[c.k].reduce((s,a)=>s+a[1],0);let corpo;
+  const e=est[c.k];
+  if(e==='tabela')corpo=tabela(arr,c,tot);
+  else if(e==='rosca')corpo=rosca(arr)+`<div class="tot"><span>TOTAL</span><span>${brl(tot)}</span></div>`+lista(arr,tot);
+  else corpo=lista(arr,tot)+`<div class="tot"><span>TOTAL</span><span>${brl(tot)}</span></div>`;
+  const more=c.top&&D[c.k].length>arr.length?`<div class="note">+ ${D[c.k].length-arr.length} outros</div>`:'';
+  return `<div class="card"><div class="ch"><b>${c.t}</b>${c.top?`<select class="sel" data-top="${c.k}" aria-label="Quantos clientes"><option value="5" ${topN[c.k]==5?'selected':''}>Top 5</option><option value="10" ${topN[c.k]==10?'selected':''}>Top 10</option><option value="99" ${topN[c.k]==99?'selected':''}>Todos</option></select>`:''}
+  <div class="st">${c.estilos.map(s=>`<button class="${e===s?'on':''}" data-k="${c.k}" data-e="${s}" title="${TIT[s]}" aria-label="${TIT[s]}" aria-pressed="${e===s}">${ICON[s]}</button>`).join('')}</div></div>${corpo}${more}</div>`}).join('')}
+document.getElementById('cards').addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b){est[b.dataset.k]=b.dataset.e;draw()}});
+document.getElementById('cards').addEventListener('change',e=>{if(e.target.dataset.top){topN[e.target.dataset.top]=+e.target.value;draw()}});
+document.getElementById('periodo').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#periodo button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+draw();
+</script>
+</body>
+</html>

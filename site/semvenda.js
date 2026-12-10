@@ -3189,9 +3189,10 @@ function svNotaSemCusto(resumo) {
 // blocos que o botão "Dashboards" liga e desliga (data-dashcard no index.html)
 const SV_DASH_CARDS = [
   { key: "vendas", label: "Vendas (meta, vendedores e valor vendido)" },
-  { key: "porExecutivo", label: "Faturamento por executivo" },
-  { key: "porRepresentante", label: "Faturamento por representante" },
-  { key: "porCliente", label: "Faturamento por cliente" },
+  { key: "porExecutivo", label: "Faturamento por Executivo" },
+  { key: "porRepresentante", label: "Faturamento por Representante" },
+  { key: "porCliente", label: "Faturamento por Cliente" },
+  { key: "porEstado", label: "Faturamento por Estado" },
   { key: "estoqueParado", label: "Estoque parado" },
   { key: "armazenagem", label: "Estoque por armazenagem" },
   { key: "parados", label: "Parados há mais tempo" }
@@ -3344,64 +3345,65 @@ let svUltimasVendasPeriodo = [];
 
 function svRenderFaturamentoCortes(vendas) {
   svUltimasVendasPeriodo = vendas;
-  // só pede a carteira uma vez por minuto; quando ela chega, redesenha (as barras por representante não esperam por ela)
-  if (!svCarteiraAtacado || Date.now() - svCarteiraAtacadoEm >= 60000) {
-    svCarregarCarteiraAtacado().then(ok => { if (ok && svUltimasVendasPeriodo === vendas) svDesenharFaturamentoCortes(vendas); });
-  }
+  // carteira (executivo) e clientes (estado) chegam depois; quando chegam, redesenha. Representante não depende deles.
+  const pendentes = [];
+  if (!svCarteiraAtacado || Date.now() - svCarteiraAtacadoEm >= 60000) pendentes.push(svCarregarCarteiraAtacado());
+  if (!svClientesCarregados) pendentes.push(svCarregarClientes(false));
+  if (pendentes.length) Promise.all(pendentes).then(() => { if (svUltimasVendasPeriodo === vendas) svDesenharFaturamentoCortes(vendas); });
   svDesenharFaturamentoCortes(vendas);
 }
 
+// mesmos cartões, botões de estilo (barra/rosca/tabela) e gráficos do Dashboard do Varejo (renderDashCardVariavel, em app.js)
 function svDesenharFaturamentoCortes(vendas) {
+  if (typeof renderDashCardVariavel !== "function") return;
+  refreshDashColors();
   // venda de cliente de outro executivo chega mascarada: não entra nestes cortes
-  const visiveis = vendas.filter(r => r.cliente !== SV_CLIENTE_MASCARADO);
-  const linhas = visiveis.map(r => {
+  const linhas = vendas.filter(r => r.cliente !== SV_CLIENTE_MASCARADO).map(r => {
     const preco = svPrecoDaVenda(r);
-    return { r, valor: preco === null ? 0 : Math.round(preco * r.quantidade * 100) / 100, semPreco: preco === null };
+    return { r, valor: preco === null ? 0 : Math.round(preco * r.quantidade * 100) / 100 };
   });
-  const totalGeral = linhas.reduce((s, l) => s + l.valor, 0);
-  const pct = v => totalGeral > 0 ? Math.round(v / totalGeral * 100) : 0;
-
-  const agrupar = (chave) => {
+  const agrupar = chave => {
     const m = new Map();
     linhas.forEach(l => {
       const k = chave(l.r);
-      const g = m.get(k) || { nome: k, valor: 0, qtd: 0, pedidos: new Set(), clientes: new Set() };
-      g.valor += l.valor; g.qtd += l.r.quantidade; g.pedidos.add(l.r.pedidoId || l.r.id); g.clientes.add(l.r.cliente);
+      const g = m.get(k) || { nome: k, valor: 0, pedidos: new Set() };
+      g.valor += l.valor; g.pedidos.add(l.r.pedidoId || l.r.id);
       m.set(k, g);
     });
     return [...m.values()].sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
   };
-  const barras = (grupos, vazio) => {
-    if (grupos.length === 0) return `<div class="empty-state">${vazio}</div>`;
-    const maior = Math.max(1, ...grupos.map(g => g.valor));
-    return `<div class="sv-bar-lista">${grupos.map(g => `
-      <div>
-        <div class="sv-bar-linha"><b>${escapeHtml(g.nome)}</b><span class="mono">${escapeHtml(formatMoney(g.valor))} · ${pct(g.valor)}%</span></div>
-        <div class="sv-bar-trilho"><div style="width:${Math.max(2, Math.round(g.valor / maior * 100))}%;"></div></div>
-      </div>`).join("")}</div>`;
+  const colunas = nome => [
+    { key: "nome", label: nome, type: "name" },
+    { key: "vendas", label: "Pedidos", type: "num" },
+    { key: "faturamento", label: "Faturamento", type: "bar", money: true }
+  ];
+  const desenhar = (cardKey, bodyId, canvasId, grupos, nomeColuna, opcoes) => {
+    renderDashCardVariavel(cardKey, bodyId, canvasId, grupos.map(g => ({ label: g.nome, value: g.valor })), {
+      ...opcoes,
+      tabelaRica: { rows: grupos.map(g => ({ nome: g.nome, vendas: g.pedidos.size, faturamento: g.valor })), columns: colunas(nomeColuna) }
+    });
   };
-  const semVenda = "Nenhuma venda confirmada no período.";
-
-  const executivoDe = r => svCarteiraAtacado ? (svCarteiraAtacado.get(r.cliente) || "Sem carteira no CRM") : "…";
-  document.getElementById("svDashPorExec").innerHTML = svCarteiraAtacado === null && linhas.length
-    ? `<div class="empty-state">Carregando a carteira…</div>`
-    : barras(agrupar(executivoDe), semVenda);
-  document.getElementById("svDashPorRep").innerHTML = barras(agrupar(r => r.representante || "Sem representante"), semVenda);
-
-  const clientes = agrupar(r => r.cliente);
-  const top = clientes.slice(0, svDashTopN);
-  document.getElementById("svDashPorCliente").innerHTML = top.map((g, i) => `
-    <tr>
-      <td>${i + 1}</td>
-      <td>${escapeHtml(g.nome)}</td>
-      <td>${escapeHtml(svCarteiraAtacado ? (svCarteiraAtacado.get(g.nome) || "Sem carteira no CRM") : "…")}</td>
-      <td class="sv-num">${fmt(g.pedidos.size)}</td>
-      <td class="sv-num">${fmt(g.qtd)}</td>
-      <td class="sv-num">${escapeHtml(formatMoney(g.valor))}</td>
-      <td class="sv-num">${pct(g.valor)}%</td>
-    </tr>`).join("");
-  document.getElementById("svDashPorClienteVazio").style.display = top.length === 0 ? "block" : "none";
+  const nomeExec = c => svCarteiraAtacado ? (svCarteiraAtacado.get(c) || "Sem carteira no CRM") : "Carregando…";
+  const nomeUf = c => {
+    const cli = svClientes.find(x => x.nome === c);
+    return cli && cli.estado ? cli.estado : "Sem estado";
+  };
+  desenhar("svFatExecutivo", "svBodyPorExec", "svChartPorExec", agrupar(r => nomeExec(r.cliente)), "Executivo", { horizontal: true });
+  desenhar("svFatRepresentante", "svBodyPorRep", "svChartPorRep", agrupar(r => r.representante || "Sem representante"), "Representante", { horizontal: true });
+  const clientes = agrupar(r => r.cliente).slice(0, svDashTopN);
+  desenhar("svFatCliente", "svBodyPorCliente", "svChartPorCliente", clientes, "Cliente", { horizontal: true, maxRows: svDashTopN });
+  desenhar("svFatEstado", "svBodyPorEstado", "svChartPorEstado", agrupar(r => nomeUf(r.cliente)), "Estado", {});
 }
+
+document.addEventListener("click", e => {
+  const btn = e.target.closest("#view-sv-dashboard [data-estilo]");
+  if (!btn) return;
+  const cardKey = btn.closest("[data-dashestilo-for]").dataset.dashestiloFor;
+  const estilos = loadDashEstilos();
+  estilos[cardKey] = btn.dataset.estilo;
+  try { localStorage.setItem(DASH_ESTILO_KEY, JSON.stringify(estilos)); } catch (err) { /* sem armazenamento: vale só até recarregar */ }
+  svDesenharFaturamentoCortes(svUltimasVendasPeriodo);
+});
 
 document.addEventListener("change", e => {
   if (e.target && e.target.id === "svDashTopN") {

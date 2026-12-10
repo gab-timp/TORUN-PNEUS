@@ -571,5 +571,5 @@ td.sv-num{font-family:'Space Mono',monospace;}
 
 /* Dashboard: faturamento por executivo, representante e cliente */
 .sv-dash-fat{margin-top:16px;}
-.sv-dash-fat-cli{margin-top:16px;}
-.sv-dash-fat-cli .card-head select{width:auto;}
+.dash-card-head .sv-dash-topn{width:auto;flex:0 0 auto;margin-left:6px;font-size:11.5px;padding:3px 22px 3px 8px;min-height:0;height:auto;}
+.dash-card-head > span:first-child{white-space:normal;}

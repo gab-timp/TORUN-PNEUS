@@ -6345,7 +6345,8 @@ const DASH_ESTILO_PADRAO = {
   pneusEstado: "barra", pneusMaisVendidos: "barra", faturamentoRepresentante: "tabela",
   nfTransportadora: "rosca", freteTransportadora: "barra", fretePercEstado: "barra",
   faturamentoEstado: "rosca", faturamentoCliente: "barra", top5Clientes: "tabela",
-  comissaoRepresentante: "barra", formaPagamento: "barra"
+  comissaoRepresentante: "barra", formaPagamento: "barra",
+  svFatExecutivo: "barra", svFatRepresentante: "tabela", svFatCliente: "barra", svFatEstado: "rosca" // Dashboard do Sem Venda
 };
 
 function loadDashEstilos() {
