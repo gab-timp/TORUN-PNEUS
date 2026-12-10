@@ -38,7 +38,7 @@ const USR_BASE = {
   telas_sem_venda: null, telas_crm: null,
   tipos_pneu_liberados: null,
   role: "editor", is_admin: false, pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_acessar_sem_venda: false,
-  pode_acessar_portal_representante: false, pode_reservar_processos: false, pode_transferir_estoque: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
+  pode_acessar_portal_representante: false, pode_reservar_processos: false, conta_teste: false, pode_transferir_estoque: false, pode_acessar_varejo: true, crm_papel: null, crm_representante: null, crm_sistema: null, crm_sistemas: [], crm_tem_carteira: false, visible_views: null
 };
 
 // Perfis prontos da janela "Novo usuário". Executivo entra no Torun só com o Dashboard (visible_views = ["dashboard"]).
@@ -692,6 +692,7 @@ function usrDiferencas() {
   if (f.pode_exportar_backup !== o.pode_exportar_backup) itens.push(["Exportar backup", sim(o.pode_exportar_backup), sim(f.pode_exportar_backup)]);
   if (f.pode_transferir_estoque !== o.pode_transferir_estoque) itens.push(["Transferir estoque", sim(o.pode_transferir_estoque), sim(f.pode_transferir_estoque)]);
   if (f.pode_reservar_processos !== o.pode_reservar_processos) itens.push(["Reservar processos", sim(o.pode_reservar_processos), sim(f.pode_reservar_processos)]);
+  if (f.conta_teste !== o.conta_teste) itens.push(["Conta de teste", sim(o.conta_teste), sim(f.conta_teste)]);
   if (f.pode_acessar_portal_representante !== o.pode_acessar_portal_representante) itens.push(["Portal do representante", sim(o.pode_acessar_portal_representante), sim(f.pode_acessar_portal_representante)]);
   if (!igual(f.tipos_pneu_liberados, o.tipos_pneu_liberados)) itens.push(["Tipos de pneu no portal", usrTextoTipos(o.tipos_pneu_liberados), usrTextoTipos(f.tipos_pneu_liberados)]);
   return itens;
@@ -797,6 +798,7 @@ function usrAbaAvancado(f, row, colunas, eu) {
     (colunas.has("pode_acessar_portal_representante") ? usrCfg("Portal do representante", "Abre o portal de pedidos com o mesmo login.", usrChave("pode_acessar_portal_representante", false, "")) : "") +
     (colunas.has("pode_reservar_processos") && (f.role === "representante" || f.pode_acessar_portal_representante)
       ? usrCfg("Pode reservar processos", "No Estoque Previsto do portal, reserva parte das quantidades dos processos vinculados a ele e gera proposta a partir da reserva.", usrChave("pode_reservar_processos", false, "")) : "") +
+    (colunas.has("conta_teste") ? usrCfg("Conta de teste", "Os pedidos de representante criados por esta conta recebem número próprio (TESTE-01, TESTE-02...) e não consomem a sequência oficial 2026-NN.", usrChave("conta_teste", false, "")) : "") +
     usrCartaoTiposPneu(f, colunas);
 }
 
@@ -907,6 +909,7 @@ async function usrSalvarAcesso() {
   if (colunas.has("tipos_pneu_liberados") && mudou("tipos_pneu_liberados")) payload.tipos_pneu_liberados = f.tipos_pneu_liberados;
   if (colunas.has("pode_transferir_estoque") && mudou("pode_transferir_estoque")) payload.pode_transferir_estoque = f.pode_transferir_estoque;
   if (colunas.has("pode_reservar_processos") && mudou("pode_reservar_processos")) payload.pode_reservar_processos = f.pode_reservar_processos;
+  if (colunas.has("conta_teste") && mudou("conta_teste")) payload.conta_teste = f.conta_teste;
   if (colunas.has("crm_tem_carteira") && mudou("crm_tem_carteira")) payload.crm_tem_carteira = f.crm_tem_carteira;
   if (colunas.has("pode_acessar_varejo") && mudou("pode_acessar_varejo")) payload.pode_acessar_varejo = f.pode_acessar_varejo;
   if (colunas.has("crm_papel") && (mudou("crm_papel") || mudou("crm_sistemas") || mudou("crm_representante"))) {
