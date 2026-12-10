@@ -2830,10 +2830,10 @@ async function subirAnexosPedidoRep(pedido, arquivos) {
     novos.push({ nome: file.name, path, tamanho: file.size, criadoEm: new Date().toISOString(), criadoPor: currentUser.email });
   }
   if (novos.length) {
-    const todos = [...(pedido.anexos || []), ...novos];
-    const { error } = await sb.from("entregas").update({ anexos: todos }).eq("id", pedido.id);
+    // função do banco: o UPDATE direto em entregas é barrado fora da Pré-venda e falha SEM erro (0 linhas)
+    const { data, error } = await sb.rpc("anexar_arquivos_pedido_representante", { p_id: pedido.id, p_novos: novos });
     if (error) falhas.push("(lista de anexos não salva: " + error.message + ")");
-    else pedido.anexos = todos;
+    else pedido.anexos = data;
   }
   return falhas;
 }
@@ -4913,11 +4913,11 @@ async function uploadAnexoEntregaRep(file, entregaId) {
   if (uploadError) { toast("Erro ao anexar arquivo: " + uploadError.message); return; }
 
   const pedido = entregas.find(e => e.id === entregaId);
-  const novosAnexos = [...(pedido.anexos || []), { nome: file.name, path, tamanho: file.size, criadoEm: new Date().toISOString(), criadoPor: currentUser.email }];
-  const { error } = await sb.from("entregas").update({ anexos: novosAnexos }).eq("id", entregaId);
+  const novo = { nome: file.name, path, tamanho: file.size, criadoEm: new Date().toISOString(), criadoPor: currentUser.email };
+  const { data, error } = await sb.rpc("anexar_arquivos_pedido_representante", { p_id: entregaId, p_novos: [novo] });
   if (error) { toast("Erro ao salvar anexo: " + error.message); return; }
 
-  pedido.anexos = novosAnexos;
+  pedido.anexos = data;
   renderAnexosEntregaRep(pedido);
   renderRepFaturamento(); // um anexo novo pode fazer a NF virar link clicável na tabela
   toast("Arquivo anexado.");
