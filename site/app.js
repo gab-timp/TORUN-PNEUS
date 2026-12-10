@@ -11605,6 +11605,7 @@ const CREDITO_SITUACAO_REL = {
   "": { label: "Vencidas e a vencer (30 dias)", status: ["vencida", "vence-em-breve"] },
   vencida: { label: "Só vencidas", status: ["vencida"] },
   "vence-em-breve": { label: "Só a vencer (30 dias)", status: ["vence-em-breve"] },
+  ativo: { label: "Crédito ativo (limite com análise em dia)", status: ["ok", "vence-em-breve"] },
   todos: { label: "Todos os clientes", status: ["vencida", "vence-em-breve", "ok", "sem-limite"] }
 };
 const INATIVOS_SITUACAO_REL = {
