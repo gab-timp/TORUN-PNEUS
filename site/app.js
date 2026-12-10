@@ -8845,10 +8845,9 @@ function statusCreditoCliente(limite, validade) {
 const STATUS_CREDITO_LABEL = { ok: "Ok", "vence-em-breve": "Vence em breve", vencida: "Vencida", "sem-limite": "Sem limite definido" };
 const STATUS_CREDITO_PILL = { ok: "pill-normal", "vence-em-breve": "pill-atencao", vencida: "pill-esgotado", "sem-limite": "pill-neutro" };
 
-// caminho único de escrita pro limite/validade de crédito -- só pelo formulário
-// "Registrar análise de crédito" (a tabela abaixo é só leitura, de propósito: toda
-// mudança de limite passa pelo formulário, com observação, não editada solta na
-// tabela). Deixa rastro em credito_analises (histórico da Fase 5) e mantém
+// caminho único de escrita pro limite/validade de crédito -- formulário "Registrar
+// análise de crédito" e botões Editar/Excluir da tabela (janelas com observação; excluir
+// = limite e validade nulos, com linha no histórico). Deixa rastro em credito_analises (histórico da Fase 5) e mantém
 // clientes.limite_credito/validade_analise_credito como "snapshot atual"
 // (getClienteStats/openClienteModal/RPC do representante continuam lendo dali).
 async function registrarAnaliseCredito(cliente, limite, validade, observacao) {
@@ -8872,15 +8871,69 @@ async function registrarAnaliseCredito(cliente, limite, validade, observacao) {
   return true;
 }
 
+let limCredEmEdicao = null;
+
+function abrirEditarLimiteCredito(nome) {
+  const c = getCliente(nome);
+  if (!c) { toast("Cliente não encontrado."); return; }
+  limCredEmEdicao = nome;
+  document.getElementById("limCredEditNome").textContent = nome;
+  document.getElementById("limCredEditLimite").value = c.limiteCredito != null ? c.limiteCredito : "";
+  document.getElementById("limCredEditValidade").value = c.validadeAnaliseCredito || "";
+  document.getElementById("limCredEditObs").value = "";
+  document.getElementById("limCredEditOverlay").classList.add("show");
+}
+
+function abrirExcluirLimiteCredito(nome) {
+  if (!getCliente(nome)) { toast("Cliente não encontrado."); return; }
+  limCredEmEdicao = nome;
+  document.getElementById("limCredDelNome").textContent = nome;
+  document.getElementById("limCredDelObs").value = "";
+  document.getElementById("limCredDelOverlay").classList.add("show");
+}
+
 function initLimiteCreditoForm() {
   document.getElementById("limCredSearch").addEventListener("input", renderLimiteCredito);
   document.getElementById("limCredFiltroStatus").addEventListener("change", renderLimiteCredito);
   // clicar no nome abre o perfil do cliente na tela Clientes (mesmo caminho da busca geral)
   document.getElementById("limCredTbody").addEventListener("click", e => {
+    const ed = e.target.closest("[data-lim-edit]");
+    if (ed) { abrirEditarLimiteCredito(ed.dataset.limEdit); return; }
+    const del = e.target.closest("[data-lim-del]");
+    if (del && !del.disabled) { abrirExcluirLimiteCredito(del.dataset.limDel); return; }
     const b = e.target.closest("[data-lim-cliente]");
     if (!b) return;
     setView("clientes");
     openClienteModal(b.dataset.limCliente);
+  });
+
+  // editar / excluir limite: os dois passam por registrarAnaliseCredito (deixa rastro no histórico)
+  const fechar = id => document.getElementById(id).classList.remove("show");
+  document.getElementById("limCredEditCancelar").addEventListener("click", () => fechar("limCredEditOverlay"));
+  document.getElementById("limCredDelCancelar").addEventListener("click", () => fechar("limCredDelOverlay"));
+  document.getElementById("limCredEditSalvar").addEventListener("click", async () => {
+    const cliente = limCredEmEdicao;
+    if (!cliente) return;
+    const limiteRaw = document.getElementById("limCredEditLimite").value;
+    const limite = limiteRaw !== "" ? parseFloat(limiteRaw) : null;
+    if (limite != null && !(limite >= 0)) { toast("Informe um limite válido."); return; }
+    const validade = document.getElementById("limCredEditValidade").value || null;
+    const obs = document.getElementById("limCredEditObs").value.trim();
+    const btn = document.getElementById("limCredEditSalvar");
+    btn.disabled = true;
+    const ok = await registrarAnaliseCredito(cliente, limite, validade, obs || null);
+    btn.disabled = false;
+    if (ok) { fechar("limCredEditOverlay"); toast("Limite de crédito atualizado."); renderLimiteCredito(); }
+  });
+  document.getElementById("limCredDelConfirmar").addEventListener("click", async () => {
+    const cliente = limCredEmEdicao;
+    if (!cliente) return;
+    const motivo = document.getElementById("limCredDelObs").value.trim();
+    const btn = document.getElementById("limCredDelConfirmar");
+    btn.disabled = true;
+    const ok = await registrarAnaliseCredito(cliente, null, null, "Limite removido" + (motivo ? ": " + motivo : ""));
+    btn.disabled = false;
+    if (ok) { fechar("limCredDelOverlay"); toast("Limite de crédito removido."); renderLimiteCredito(); }
   });
 
   document.getElementById("formAnaliseCredito").addEventListener("submit", async (e) => {
@@ -8934,6 +8987,10 @@ function renderLimiteCredito() {
       <td class="num mono"${r.disponivel != null && r.disponivel < 0 ? ` style="color:var(--danger); font-weight:700;"` : ""}>${r.disponivel != null ? formatMoney(r.disponivel) : "—"}</td>
       <td>${r.validade ? formatDateBR(r.validade) : "—"}</td>
       <td><span class="status-pill ${STATUS_CREDITO_PILL[r.status]}">${STATUS_CREDITO_LABEL[r.status]}</span></td>
+      <td class="write-ui" style="white-space:nowrap; text-align:right;">
+        <button type="button" class="btn small outline" data-lim-edit="${escapeAttr(r.nome)}">Editar</button>
+        <button type="button" class="btn small danger" data-lim-del="${escapeAttr(r.nome)}"${r.limite == null && !r.validade ? ' disabled title="Este cliente já está sem limite"' : ""}>Excluir</button>
+      </td>
     </tr>
   `).join("");
 
