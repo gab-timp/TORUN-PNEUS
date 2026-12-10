@@ -3163,7 +3163,8 @@ async function salvarPedidoRep() {
     resetBotoes();
     return;
   }
-  const numeroFormatado = String(numeroData).padStart(6, "0");
+  // o banco já devolve o número pronto no formato AAAA-NN (sequência única entre todos os representantes)
+  const numeroFormatado = String(numeroData);
 
   const payload = {
     id: uid("ped"),
