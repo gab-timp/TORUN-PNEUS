@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Dashboard Sem Venda: Ordem</title>
+<meta name="claude:search" content="Mockup da página inteira de um dashboard de pneus reorganizada em três blocos (Vendas, Processos de importação, Estoque), com cabeçalhos de seção, cartões de mesma altura, gráficos de faturamento, processos e estoque. Usa o visual real do sistema.">
+<script>try{var t=localStorage.getItem("torun_theme_v1");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="semvenda.css">
+<link rel="stylesheet" href="seletores-dash.css">
+<style>
+body{padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mk{max-width:1000px;margin:0 auto}
+/* --- proposta de organização --- */
+.mk .secao{margin-top:40px}.mk .secao:first-of-type{margin-top:24px}
+.mk .sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:10px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.mk .sec-head h2{margin:0;font-size:18px;font-weight:800;display:flex;align-items:center;gap:10px}
+.mk .sec-head h2::before{content:"";width:5px;height:20px;border-radius:3px;background:var(--orange)}
+.mk .sec-head .note{margin-top:3px;font-size:12px;color:var(--ink-soft)}
+.mk .sub-head{margin:22px 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)}
+.mk .kpis{display:grid;gap:14px;margin:0}
+.mk .k3{grid-template-columns:repeat(3,minmax(0,1fr))}.mk .k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:760px){.mk .k3,.mk .k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.mk .k3,.mk .k4{grid-template-columns:1fr}}
+.mk .g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch;margin-top:16px}
+.mk .g2:first-child{margin-top:0}
+@media(max-width:860px){.mk .g2{grid-template-columns:1fr}}
+.mk .dash-card{display:flex;flex-direction:column;min-width:0;margin:0}
+.mk .dash-card-body{flex:1;display:flex;flex-direction:column;justify-content:center}
+.mk .dash-card-head{min-height:34px;align-items:center}
+.mk .cheio{margin-top:16px}
+.mk .kpi.sv-kpi-meta .val{font-size:22px}
+.mk .tot{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.mk .tot span:last-child{color:var(--orange);font-family:'Space Mono',monospace}
+.mk .cel{display:inline-block;min-width:30px;text-align:center;border-radius:5px;padding:1px 4px}.mk .zero{opacity:.35}
+.mk .meds{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px}
+@media(max-width:700px){.mk .meds{grid-template-columns:1fr}}
+.mk .topn{width:auto;flex:0 0 auto;font-size:11.5px;padding:3px 22px 3px 8px;min-height:0;height:auto;margin-left:auto;margin-right:6px}
+.mk .nota-vend{font-size:12px;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<div class="mk">
+  <div class="page-head"><div><h1>Dashboard</h1><div class="sub">Visão geral do estoque comprado a mais, ainda sem venda.</div></div></div>
+
+  <!-- 1 VENDAS -->
+  <section class="secao">
+    <div class="sec-head"><div><h2>Vendas</h2><div class="note">Valor vendido e vendedores seguem os meses escolhidos. A meta é fixa.</div></div>
+      <div class="field"><label class="lbl" style="display:none">Período</label><div style="font:inherit;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font-size:13px">📅 &nbsp;PERÍODO &nbsp;<b>Dez de 2026</b> ⌄</div></div></div>
+    <div class="kpis k3">
+      <div class="kpi sv-kpi-meta" style="background:var(--black);color:#fff"><div class="lbl">Meta</div><div class="val">R$ 1.500.000,00</div><div class="muted sv-sub sv-kpi-nota">valor fixo</div></div>
+      <div class="kpi accent"><div class="lbl">Valor vendido</div><div class="val">R$ 671.940,00</div><div class="muted sv-sub sv-kpi-nota">6 vendas confirmadas no mês</div></div>
+      <div class="kpi"><div class="lbl">Vendedores</div><div class="val">3</div><div class="muted sv-sub sv-kpi-nota">com venda confirmada no mês</div></div>
+    </div>
+    <div class="sub-head">Faturamento por…</div>
+    <div class="g2">
+      <div class="dash-card"><div class="dash-card-head"><span>Executivo</span><div class="dash-card-style"><button class="dash-card-style-opt active">📊</button><button class="dash-card-style-opt">🍩</button><button class="dash-card-style-opt">📋</button></div></div><div class="dash-card-body"><div class="dash-canvas-wrap" style="height:210px"><canvas id="c1"></canvas></div><div class="tot"><span>Total</span><span>R$ 666.940,00</span></div></div></div>
+      <div class="dash-card"><div class="dash-card-head"><span>Representante</span><div class="dash-card-style"><button class="dash-card-style-opt">📊</button><button class="dash-card-style-opt">🍩</button><button class="dash-card-style-opt active">📋</button></div></div><div class="dash-card-body" id="rep" style="justify-content:flex-start"></div></div>
+    </div>
+    <div class="g2">
+      <div class="dash-card"><div class="dash-card-head"><span>Cliente</span><select class="topn"><option>Top 10</option></select><div class="dash-card-style"><button class="dash-card-style-opt active">📊</button><button class="dash-card-style-opt">🍩</button><button class="dash-card-style-opt">📋</button></div></div><div class="dash-card-body"><div class="dash-canvas-wrap" style="height:250px"><canvas id="c2"></canvas></div><div class="tot"><span>Total</span><span>R$ 666.940,00</span></div></div></div>
+      <div class="dash-card"><div class="dash-card-head"><span>Estado</span><div class="dash-card-style"><button class="dash-card-style-opt">📊</button><button class="dash-card-style-opt active">🍩</button><button class="dash-card-style-opt">📋</button></div></div><div class="dash-card-body"><div class="dash-canvas-wrap dash-canvas-wrap-donut" style="height:250px"><canvas id="c3"></canvas></div><div class="tot"><span>Total</span><span>R$ 666.940,00</span></div></div></div>
+    </div>
+  </section>
+
+  <!-- 2 PROCESSOS -->
+  <section class="secao">
+    <div class="sec-head"><div><h2>Processos de importação</h2><div class="note">Não muda com o mês. Cada processo conta uma vez, mesmo com várias medidas; pneus e medidas somam todas as linhas.</div></div></div>
+    <div class="kpis k4">
+      <div class="kpi accent"><div class="lbl">Processos únicos</div><div class="val">103</div></div>
+      <div class="kpi"><div class="lbl">Linhas / itens</div><div class="val">528</div></div>
+      <div class="kpi"><div class="lbl">Total de pneus</div><div class="val">159.735</div></div>
+      <div class="kpi"><div class="lbl">Marcas</div><div class="val">12</div></div>
+    </div>
+    <div class="g2" style="margin-top:16px">
+      <div class="dash-card"><div class="dash-card-head"><span>Por status</span><div class="dash-card-style"><button class="dash-card-style-opt active">📊</button><button class="dash-card-style-opt">🍩</button><button class="dash-card-style-opt">📋</button></div></div><div class="dash-card-body"><div class="dash-canvas-wrap" style="height:230px"><canvas id="c4"></canvas></div><div class="tot"><span>Total</span><span>103 processos</span></div></div></div>
+      <div class="dash-card"><div class="dash-card-head"><span>Por armazém</span><div class="dash-card-style"><button class="dash-card-style-opt">📊</button><button class="dash-card-style-opt active">🍩</button><button class="dash-card-style-opt">📋</button></div></div><div class="note sv-dash-sub">Inclui os que ainda não chegaram ("Sem armazém").</div><div class="dash-card-body"><div class="dash-canvas-wrap dash-canvas-wrap-donut" style="height:230px"><canvas id="c5"></canvas></div><div class="tot"><span>Total</span><span>103 processos</span></div></div></div>
+    </div>
+    <div class="dash-card cheio"><div class="dash-card-head"><span>Por marca e status</span><div class="dash-card-style"><button class="dash-card-style-opt active">📊</button><button class="dash-card-style-opt">📋</button></div></div><div class="dash-card-body"><div class="dash-canvas-wrap" style="height:300px"><canvas id="c6"></canvas></div></div></div>
+    <div class="dash-card cheio"><div class="dash-card-head"><span>Top 10 medidas</span></div><div class="note sv-dash-sub">Total de pneus por medida, somando todas as linhas.</div><div class="dash-card-body"><div class="meds sv-bar-lista" id="meds"></div></div></div>
+  </section>
+
+  <!-- 3 ESTOQUE -->
+  <section class="secao">
+    <div class="sec-head"><div><h2>Estoque parado</h2><div class="note">Não muda com o mês.</div></div></div>
+    <div class="kpis k4">
+      <div class="kpi"><div class="lbl">Pneus em estoque</div><div class="val">210 un.</div></div>
+      <div class="kpi accent"><div class="lbl">Valor investido parado</div><div class="val">—</div><div class="muted sv-sub sv-kpi-nota">Informe o custo nos processos</div></div>
+      <div class="kpi"><div class="lbl">Tempo médio parado</div><div class="val">70 dias</div></div>
+      <div class="kpi"><div class="lbl">Armazéns com estoque</div><div class="val">1</div></div>
+    </div>
+    <div class="g2" style="margin-top:16px">
+      <div class="dash-card"><div class="dash-card-head"><span>Estoque por armazenagem</span></div><div class="dash-card-body" style="justify-content:flex-start"><div class="sv-bar-lista"><div><div class="sv-bar-linha"><b>Nguedes</b><span class="mono">210 un.</span></div><div class="sv-bar-trilho"><div style="width:100%"></div></div></div></div></div></div>
+      <div class="dash-card"><div class="dash-card-head"><span>Parados há mais tempo</span></div><div class="note sv-dash-sub">Prioridade pra virar proposta primeiro.</div><div class="dash-card-body" style="justify-content:flex-start"><div class="table-wrap"><table><thead><tr><th>Código</th><th>Medida</th><th>Armazém</th><th class="sv-num">Parado</th></tr></thead><tbody><tr><td class="mono">A</td><td>175/70R13</td><td>Nguedes</td><td class="sv-num">70 d.</td></tr><tr><td class="mono">B</td><td>185/65R14</td><td>Nguedes</td><td class="sv-num">70 d.</td></tr></tbody></table></div></div></div>
+    </div>
+  </section>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const COR=["#EA580C","#2563EB","#059669","#B45309","#DB2777","#7C3AED"];
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888';
+const T=css('--ink-soft'),G=css('--line'),S=css('--surface');
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const eix=(st)=>({x:{stacked:st,ticks:{color:T,font:{size:10.5}},grid:{color:'transparent'}},y:{stacked:st,ticks:{color:T,font:{size:10.5}},grid:{color:G}}});
+const hbar=(id,l,d)=>new Chart(document.getElementById(id),{type:'bar',data:{labels:l,datasets:[{data:d,backgroundColor:COR,borderRadius:4,maxBarThickness:32}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{color:T,font:{size:10}},grid:{color:G}},y:{ticks:{color:T,font:{size:10.5}},grid:{color:'transparent'}}}}});
+const rosca=(id,l,d)=>new Chart(document.getElementById(id),{type:'doughnut',data:{labels:l,datasets:[{data:d,backgroundColor:COR,borderColor:S,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{color:T,boxWidth:10,font:{size:10}}}}}});
+hbar('c1',['Angela','Amanda','Maria Eduarda'],[311700,281240,74000]);
+hbar('c2',['CARROCERIAS LINSHALM','AUTOMOTIVA PNEUS','TERRAPLAN','COMERCIO DE MADEIRAS','FM PNEUS'],[183760,182265,128000,99170,74000]);
+rosca('c3',['SC','GO','RS','SP','MT'],[311700,182240,99170,90489,83568]);
+hbar('c4',['AG. EMBARQUE','AG. PRONTIDÃO','FINALIZADO','PRESENCIADO','EM ÁGUA'],[15,36,11,8,33]);
+rosca('c5',['Sem armazém','Multilog','Nguedes','RF'],[84,8,5,6]);
+const ST=['AG. EMBARQUE','AG. PRONTIDÃO','FINALIZADO','PRESENCIADO','EM ÁGUA'];
+const M=[['APTANY',6,0,1,0,6],['ASCENSO',0,0,0,0,1],['BLACKARROW',1,0,0,0,0],['HAOHUA',2,0,0,0,0],['LANVIGATOR',0,0,0,0,8],['LOYFER',0,0,1,0,3],['ORIENTX',0,30,4,6,4],['PETLAS',0,0,2,0,0],['ROADCRUZA',5,1,2,0,0],['ROYALBLACK',0,1,0,0,7],['TORNEL',0,0,0,0,3],['TRIANGLE',1,4,1,2,1]];
+new Chart(document.getElementById('c6'),{type:'bar',data:{labels:M.map(r=>r[0]),datasets:ST.map((s,i)=>({label:s,data:M.map(r=>r[i+1]),backgroundColor:COR[i],borderRadius:2}))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{color:T,boxWidth:10,font:{size:10}}}},scales:eix(true)}});
+const REP=[['ANDERSON',8,567301.02],['Rogério',10,215549.5],['Márcio',9,200500.4],['LEONARDO',3,183760],['Fran',17,44220]];
+document.getElementById('rep').innerHTML='<div class="dash-table"><div class="dash-table-head"><span class="col-name">Representante</span><span class="col-num">Pedidos</span><span class="col-bar">Faturamento</span></div>'+REP.map(r=>`<div class="dash-table-row"><span class="col-name">${r[0]}</span><span class="col-num">${r[1]}</span><span class="col-bar"><span class="track"><span class="fill" style="width:${r[2]/567301*100}%"></span></span><span class="col-bar-val">${brl(r[2])}</span></span></div>`).join('')+'</div>';
+const MD=[['175/70R13 82T TL X HP406',26026],['175/65R14 82H TL X HP406',24112],['175/70R14 84T TL X HP406',18718],['185/65R14 86H TL X HP406',12138],['185/70R14 88T TL X-HP406',8554],['175/75R13 RP203 84 T',5346],['185/60R15 RP203 84 H',5290],['185/65R15 RP203 88H',4810],['175/75R14 RP203 86 T',4433],['215/75R17.5 16PR 135/133L TL TR685',4080]];
+document.getElementById('meds').innerHTML=MD.map(m=>`<div><div class="sv-bar-linha"><b>${m[0]}</b><span class="mono">${m[1].toLocaleString('pt-BR')} un.</span></div><div class="sv-bar-trilho"><div style="width:${Math.round(m[1]/26026*100)}%"></div></div></div>`).join('');
+</script>
+</body>
+</html>

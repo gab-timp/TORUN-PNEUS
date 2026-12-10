@@ -3318,8 +3318,8 @@ function svRenderDashboardVendas() {
     : "";
   document.getElementById("svDashVendas").innerHTML = `
     <div class="kpi sv-kpi-meta"><div class="lbl">Meta</div><div class="val">${escapeHtml(formatMoney(SV_META_VALOR))}</div><div class="muted sv-sub sv-kpi-nota">valor fixo</div></div>
-    <div class="kpi"><div class="lbl">Vendedores</div><div class="val">${fmt(vendedores)}</div><div class="muted sv-sub sv-kpi-nota">com venda confirmada ${quando}</div></div>
     <div class="kpi accent"><div class="lbl">Valor vendido</div><div class="val">${escapeHtml(formatMoney(total))}</div><div class="muted sv-sub sv-kpi-nota">${notaVendas}</div>${aviso}</div>
+    <div class="kpi"><div class="lbl">Vendedores</div><div class="val">${fmt(vendedores)}</div><div class="muted sv-sub sv-kpi-nota">com venda confirmada ${quando}</div></div>
   `;
   svRenderFaturamentoCortes(doPeriodo.map(v => v.r));
 }
@@ -3378,7 +3378,7 @@ function svRenderProcessos() {
     rows: grupos.map(g => ({ nome: g.nome, proc: g.proc, pneus: g.pneus })),
     columns: [{ key: "nome", label: nomeCol, type: "name" }, { key: "proc", label: "Proc.", type: "num" }, { key: "pneus", label: "Pneus", type: "bar" }]
   });
-  const opc = (grupos, nomeCol) => ({ valueIsMoney: false, horizontal: true, maxRows: 12, tabelaRica: linhasTabela(grupos, nomeCol) });
+  const opc = (grupos, nomeCol) => ({ valueIsMoney: false, horizontal: true, maxRows: 0, tabelaRica: linhasTabela(grupos, nomeCol) });
   renderDashCardVariavel("svProcStatus", "svBodyProcStatus", "svChartProcStatus", d.status.map(g => ({ label: g.nome, value: g.proc })), opc(d.status, "Status"));
   renderDashCardVariavel("svProcArmazem", "svBodyProcArmazem", "svChartProcArmazem", d.armazens.map(g => ({ label: g.nome, value: g.proc })), opc(d.armazens, "Armazém"));
 
@@ -3483,11 +3483,11 @@ function svDesenharFaturamentoCortes(vendas) {
     const cli = svClientes.find(x => x.nome === c);
     return cli && cli.estado ? cli.estado : "Sem estado";
   };
-  desenhar("svFatExecutivo", "svBodyPorExec", "svChartPorExec", agrupar(r => nomeExec(r.cliente)), "Executivo", { horizontal: true });
-  desenhar("svFatRepresentante", "svBodyPorRep", "svChartPorRep", agrupar(r => r.representante || "Sem representante"), "Representante", { horizontal: true });
+  desenhar("svFatExecutivo", "svBodyPorExec", "svChartPorExec", agrupar(r => nomeExec(r.cliente)), "Executivo", { horizontal: true, maxRows: 0 });
+  desenhar("svFatRepresentante", "svBodyPorRep", "svChartPorRep", agrupar(r => r.representante || "Sem representante"), "Representante", { horizontal: true, maxRows: 0 });
   const clientes = agrupar(r => r.cliente).slice(0, svDashTopN);
-  desenhar("svFatCliente", "svBodyPorCliente", "svChartPorCliente", clientes, "Cliente", { horizontal: true, maxRows: svDashTopN });
-  desenhar("svFatEstado", "svBodyPorEstado", "svChartPorEstado", agrupar(r => nomeUf(r.cliente)), "Estado", {});
+  desenhar("svFatCliente", "svBodyPorCliente", "svChartPorCliente", clientes, "Cliente", { horizontal: true, maxRows: 0 });
+  desenhar("svFatEstado", "svBodyPorEstado", "svChartPorEstado", agrupar(r => nomeUf(r.cliente)), "Estado", { maxRows: 0 });
 }
 
 document.addEventListener("click", e => {

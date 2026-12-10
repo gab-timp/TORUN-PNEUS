@@ -569,7 +569,29 @@ td.sv-num{font-family:'Space Mono',monospace;}
 .sv-chip-novo.on{background:var(--orange);border-color:var(--orange);color:#fff;}
 .sv-chip-novo.on b{color:#fff;}
 
-/* Dashboard: faturamento por executivo, representante e cliente */
-.sv-dash-fat{margin-top:16px;}
-.dash-card-head .sv-dash-topn{width:auto;flex:0 0 auto;margin-left:6px;font-size:11.5px;padding:3px 22px 3px 8px;min-height:0;height:auto;}
-.dash-card-head > span:first-child{white-space:normal;}
+
+/* ---------------- Dashboard organizado: seções, cartões de mesma altura ---------------- */
+#view-sv-dashboard .sv-dash-vendas-topo{align-items:flex-end;margin:40px 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line);}
+#view-sv-dashboard .page-head + .sv-dash-vendas-topo{margin-top:24px;}
+#view-sv-dashboard .sv-dash-vendas-titulo{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;margin:0 0 3px;}
+#view-sv-dashboard .sv-dash-vendas-titulo::before{content:"";width:5px;height:20px;border-radius:3px;background:var(--orange);}
+#view-sv-dashboard .kpis{gap:14px;margin:0;}
+#svDashVendas{grid-template-columns:repeat(3,minmax(0,1fr));}
+@media (max-width: 900px){#svDashVendas{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width: 520px){#svDashVendas{grid-template-columns:1fr;}}
+#svDashVendas .kpi .val{font-size:22px;}
+.sv-dash-subhead{margin:22px 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);}
+#view-sv-dashboard .sv-dash-grid{align-items:stretch;margin-top:16px;gap:16px;}
+#view-sv-dashboard .sv-dash-subhead + .sv-dash-grid{margin-top:0;}
+#view-sv-dashboard .dash-card{display:flex;flex-direction:column;min-width:0;}
+#view-sv-dashboard .dash-card-head{min-height:34px;align-items:center;}
+#view-sv-dashboard .dash-card-body{flex:1;display:flex;flex-direction:column;justify-content:center;}
+#view-sv-dashboard .dash-card-body .dash-table{align-self:stretch;}
+#view-sv-dashboard .sv-dash-fat{margin-top:16px;}
+#view-sv-dashboard .dash-footer-more{display:none;}
+#view-sv-dashboard .dash-card-head .sv-dash-topn{width:auto;flex:0 0 auto;margin:0 6px 0 auto;font-size:11.5px;padding:3px 22px 3px 8px;min-height:0;height:auto;}
+#view-sv-dashboard .sv-dash-topn + .dash-card-style{margin-left:0;}
+#svBodyProcMedidas .sv-bar-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 28px;}
+@media (max-width: 700px){#svBodyProcMedidas .sv-bar-lista{grid-template-columns:1fr;}}
+#view-sv-dashboard .dash-card .sv-dash-sub{margin:-2px 0 10px;}
+#svDashArmazens,#view-sv-dashboard .dash-card .table-wrap{justify-content:flex-start;}
