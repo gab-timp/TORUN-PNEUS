@@ -67,13 +67,21 @@ input,select{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--
 .aviso{background:var(--danger-pale);color:var(--danger);border-radius:8px;padding:8px 10px;font-size:12.5px}
 .vazio{padding:40px 20px;text-align:center;color:var(--soft)}
 .note{color:var(--soft);font-size:12.5px}
+.abas{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line)}
+.aba{font:inherit;font-size:13px;font-weight:700;background:none;border:none;border-bottom:3px solid transparent;padding:6px 10px;color:var(--soft);cursor:pointer}
+.aba.on{color:var(--ink);border-bottom-color:var(--orange)}
+.aba .c{background:var(--paper2);border-radius:10px;font-size:11px;padding:0 6px;margin-left:4px}
+.aba.on .c{background:var(--orange);color:#fff}
+.motivo{background:var(--danger-pale);color:var(--danger);border-radius:8px;padding:10px 12px}
+.motivo b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.pill.rej{background:var(--danger-pale);color:var(--danger)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div>
     <h1>Sub tela “Pré-cadastro”, abaixo de Clientes</h1>
-    <p class="sub">Fica no menu como a Coleta fica embaixo de Fretes. O selo laranja mostra quantos pré-cadastros estão pendentes, igual ao selo do Estoque. Clique nas solicitações da lista pra ver o painel mudar.</p>
+    <p class="sub">Fica no menu como a Coleta fica embaixo de Fretes. O selo laranja mostra quantos pré-cadastros estão pendentes, igual ao selo do Estoque. Agora com a aba Rejeitados: o registro rejeitado fica guardado com o motivo, e dá pra reconsiderar ou excluir. Clique nas abas, nas solicitações e nos botões pra testar.</p>
   </div>
 
   <div>
@@ -102,6 +110,7 @@ input,select{font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--
 
         <div class="split">
           <div class="card">
+            <div class="abas"><button class="aba on" data-aba="pendente">Pendentes <span class="c" id="cP">3</span></button><button class="aba" data-aba="rejeitado">Rejeitados <span class="c" id="cR">2</span></button></div>
             <div class="lhead">
               <input type="text" id="busca" placeholder="Buscar por nome ou CNPJ/CPF…">
               <select id="filtroRep"><option value="">Todos os representantes</option><option>márcio@exemplo</option><option>carla@exemplo</option></select>
@@ -122,31 +131,46 @@ var dados=[
  {id:2,nome:"MECÂNICA DO ZÉ",doc:"98.765.432/0001-10",rs:"José Antônio da Silva ME",ie:"Isento",cidade:"Porto Alegre",uf:"RS",tipo:"Oficina",pg:"PIX",tel:"(51) 99888-7766",email:"ze@mecanicadoze.com.br",end:"Av. Sertório, 1200, Navegantes",contato:"Zé",rep:"carla@exemplo",data:"08/12/2026",arq:[["Cartão CNPJ.pdf","pdf","101 KB"]]},
  {id:3,nome:"TRANSPORTES SUL LTDA",doc:"45.321.987/0001-55",rs:"Transportes Sul Rodoviário Ltda",ie:"254.100.998",cidade:"Joinville",uf:"SC",tipo:"Frotista",pg:"Boleto 30 dias",tel:"(47) 3422-5050",email:"frota@transul.com.br",end:"Rod. BR-101, km 32",contato:"Marta (frota)",rep:"márcio@exemplo",data:"09/12/2026",arq:[]}
 ];
+var rejeitados=[
+ {id:11,nome:"AUTO CENTER PIRES",doc:"33.111.222/0001-44",rs:"Pires & Filhos Auto Center Ltda",ie:"Isento",cidade:"Londrina",uf:"PR",tipo:"Revenda",pg:"Boleto 28 dias",tel:"(43) 3344-0000",email:"pires@autocenter.com.br",end:"Av. Higienópolis, 800",contato:"Sr. Pires",rep:"márcio@exemplo",data:"02/12/2026",arq:[["Cartão CNPJ.pdf","pdf","99 KB"]],motivo:"CNPJ com situação irregular na Receita. Enviar novo cadastro depois de regularizar.",por:"escritório",quando:"03/12/2026"},
+ {id:12,nome:"BORRACHARIA DO ADEMIR",doc:"55.222.333/0001-77",rs:"Ademir Souza ME",ie:"Isento",cidade:"Canoas",uf:"RS",tipo:"Oficina",pg:"PIX",tel:"(51) 3030-4040",email:"ademir@borracharia.com",end:"Rua Voluntários, 77",contato:"Ademir",rep:"carla@exemplo",data:"29/11/2026",arq:[],motivo:"Sem documentos e cliente já atendido por outro representante.",por:"escritório",quando:"30/11/2026"}
+];
+var aba="pendente";
 var sel=1;
+function fonte(){return aba==="pendente"?dados:rejeitados}
 function lista(){
   var q=document.getElementById("busca").value.toLowerCase(), r=document.getElementById("filtroRep").value;
-  var l=dados.filter(function(d){return (!q||d.nome.toLowerCase().indexOf(q)>-1||d.doc.indexOf(q)>-1)&&(!r||d.rep===r)});
-  document.getElementById("cnt").textContent=l.length+" de "+dados.length+" pendente(s)";
+  var l=fonte().filter(function(d){return (!q||d.nome.toLowerCase().indexOf(q)>-1||d.doc.indexOf(q)>-1)&&(!r||d.rep===r)});
+  document.getElementById("cnt").textContent=l.length+" de "+fonte().length+(aba==="pendente"?" pendente(s)":" rejeitado(s)");
   document.getElementById("lista").innerHTML=l.length?l.map(function(d){
-    return '<div class="row'+(d.id===sel?' sel':'')+'" data-id="'+d.id+'"><b>'+d.nome+'</b><div class="m"><span>'+d.doc+'</span><span>'+d.cidade+' / '+d.uf+'</span></div><div class="m"><span>'+d.rep+'</span><span>'+d.data+'</span>'+(d.arq.length?'<span class="tag ok">'+d.arq.length+' arquivo(s)</span>':'<span class="tag warn">sem anexo</span>')+'</div></div>';
+    return '<div class="row'+(d.id===sel?' sel':'')+'" data-id="'+d.id+'"><b>'+d.nome+'</b><div class="m"><span>'+d.doc+'</span><span>'+d.cidade+' / '+d.uf+'</span></div><div class="m"><span>'+d.rep+'</span><span>'+d.data+'</span>'+(aba==="rejeitado"?'<span class="tag warn">rejeitado</span>':'')+(d.arq.length?'<span class="tag ok">'+d.arq.length+' arquivo(s)</span>':'<span class="tag warn">sem anexo</span>')+'</div></div>';
   }).join(""):'<div class="vazio">Nenhum pré-cadastro encontrado.</div>';
   Array.prototype.forEach.call(document.querySelectorAll(".row"),function(e){e.onclick=function(){sel=+e.dataset.id;lista();detalhe()}});
 }
 function f(k,v){return '<div class="f"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>'}
 function detalhe(){
-  var d=dados.filter(function(x){return x.id===sel})[0], el=document.getElementById("detalhe");
+  var d=fonte().filter(function(x){return x.id===sel})[0], el=document.getElementById("detalhe");
   if(!d){el.innerHTML='<div class="vazio">Selecione um pré-cadastro na lista pra ver os dados e os documentos.</div>';return}
-  el.innerHTML='<div class="det"><div class="dh"><div><h2>'+d.nome+'</h2><div class="s">Enviado por '+d.rep+' em '+d.data+'</div></div><span class="pill">Pendente</span></div>'
-  +(d.arq.length?'':'<div class="aviso">O representante não anexou nenhum documento neste pré-cadastro.</div>')
+  el.innerHTML='<div class="det"><div class="dh"><div><h2>'+d.nome+'</h2><div class="s">Enviado por '+d.rep+' em '+d.data+'</div></div>'+(aba==="rejeitado"?'<span class="pill rej">Rejeitado</span>':'<span class="pill">Pendente</span>')+'</div>'
+  +(aba==="rejeitado"?'<div class="motivo"><b>Motivo da rejeição</b>'+d.motivo+'<div class="note" style="color:inherit;opacity:.8;margin-top:4px">Rejeitado por '+d.por+' em '+d.quando+'</div></div>':'')
+  +(d.arq.length||aba==="rejeitado"?'':'<div class="aviso">O representante não anexou nenhum documento neste pré-cadastro.</div>')
   +'<div class="sec">Dados do cadastro</div><div class="grid">'+f("CNPJ/CPF",d.doc)+f("Razão social",d.rs)+f("Inscrição estadual",d.ie)+f("Tipo de cliente",d.tipo)+f("Cidade / UF",d.cidade+" / "+d.uf)+f("Endereço",d.end)+f("Contato",d.contato)+f("Telefone",d.tel)+f("E-mail",d.email)+f("Forma de pagamento",d.pg)+'</div>'
   +'<div class="sec">Documentos anexados ('+d.arq.length+')</div>'
   +(d.arq.length?d.arq.map(function(a){return '<div class="arq"><div class="ico '+(a[1]==="img"?"img":"")+'">'+(a[1]==="img"?"IMG":"PDF")+'</div><div class="n">'+a[0]+'</div><div class="z">'+a[2]+'</div><button class="btn">Abrir</button></div>'}).join(""):'<div class="note">Nenhum arquivo.</div>')
-  +'<div class="acoes"><button class="btn primary" id="ap">Aprovar e criar cliente</button><button class="btn danger" id="rj">Rejeitar</button></div>'
-  +'<div class="note">Aprovar cria o cliente, vincula ao representante e copia os documentos pro Arquivos do cliente. Rejeitar pede o motivo.</div></div>';
-  function sai(){dados=dados.filter(function(x){return x.id!==d.id});sel=dados.length?dados[0].id:0;selo();lista();detalhe()}
-  document.getElementById("ap").onclick=sai;document.getElementById("rj").onclick=sai;
+  +(aba==="pendente"
+   ?'<div class="acoes"><button class="btn primary" id="ap">Aprovar e criar cliente</button><button class="btn danger" id="rj">Rejeitar</button></div><div class="note">Aprovar cria o cliente, vincula ao representante e copia os documentos pro Arquivos do cliente. Rejeitar pede o motivo e guarda o registro na aba Rejeitados.</div>'
+   :'<div class="acoes"><button class="btn outline" id="rc">Reconsiderar (voltar pra pendentes)</button><button class="btn danger" id="ex">Excluir do histórico</button></div><div class="note">Reconsiderar devolve o registro pra aba Pendentes. Excluir apaga de vez o registro e os arquivos (só administrador).</div>')+'</div>';
+  function mover(para,de,fn){de.splice(de.indexOf(d),1);if(fn)fn();sel=fonte().length?fonte()[0].id:0;selo();lista();detalhe()}
+  if(aba==="pendente"){
+    document.getElementById("ap").onclick=function(){mover(0,dados)};
+    document.getElementById("rj").onclick=function(){d.motivo="Motivo informado na hora da rejeição (ex.: documentação incompleta).";d.por="escritório";d.quando="hoje";mover(0,dados,function(){rejeitados.unshift(d)})};
+  }else{
+    document.getElementById("rc").onclick=function(){mover(0,rejeitados,function(){dados.push(d)})};
+    document.getElementById("ex").onclick=function(){mover(0,rejeitados)};
+  }
 }
-function selo(){var n=dados.length,s=document.getElementById("selo");s.textContent=n;s.style.display=n?"":"none";document.getElementById("pill").textContent=n+(n===1?" pendente":" pendentes")}
+Array.prototype.forEach.call(document.querySelectorAll(".aba"),function(b){b.onclick=function(){aba=b.dataset.aba;Array.prototype.forEach.call(document.querySelectorAll(".aba"),function(x){x.classList.toggle("on",x===b)});sel=fonte().length?fonte()[0].id:0;lista();detalhe()}});
+function selo(){document.getElementById("cP").textContent=dados.length;document.getElementById("cR").textContent=rejeitados.length;var n=dados.length,s=document.getElementById("selo");s.textContent=n;s.style.display=n?"":"none";document.getElementById("pill").textContent=n+(n===1?" pendente":" pendentes")}
 document.getElementById("busca").oninput=lista;document.getElementById("filtroRep").onchange=lista;
 lista();detalhe();
 </script>

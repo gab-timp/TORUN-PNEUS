@@ -726,12 +726,14 @@ async function loadState() {
     rastreio_eventos: (rastreioEventosRes.data || []).map(rastreioEventoFromRow),
     representantes: (representantesRes.data || []).map(r => r.nome).filter(Boolean),
     clientesPendentes: preCadRes.data || [],
+    clientesRejeitados: [],
     notificacoes: (notifRes.data || []).map(notificacaoFromRow)
   };
 
   await carregarReservasPrevisto();
   atualizarAlertaEstoqueBaixo();
   atualizarAlertaNovaProposta();
+  await carregarPreCadRejeitados();
   renderPreCadastrosClientes();
   renderSinoNotificacoes();
 }
@@ -7437,28 +7439,45 @@ function normalizarDocumentoTexto(doc) {
 }
 
 let preCadSelId = null;
+let preCadAba = "pendente";
+
+// histórico: pré-cadastros rejeitados (ficam em clientes_pendentes com status = 'rejeitado', ver sql/precadastro_historico_rejeitados.sql)
+async function carregarPreCadRejeitados() {
+  const { data, error } = await sb.from("clientes_pendentes").select("*").eq("status", "rejeitado").order("rejeitado_em", { ascending: false, nullsFirst: false });
+  if (error) { console.warn("Não carregou os pré-cadastros rejeitados:", error.message); return; }
+  state.clientesRejeitados = data || [];
+}
+
+function preCadFonte() {
+  return preCadAba === "rejeitado" ? (state.clientesRejeitados || []) : (state.clientesPendentes || []);
+}
 
 function preCadFiltrados() {
   const termo = (document.getElementById("preCadBusca").value || "").trim().toLowerCase();
   const termoDoc = normalizarDocumentoTexto(termo);
   const rep = document.getElementById("preCadFiltroRep").value;
-  return (state.clientesPendentes || []).filter(p =>
+  return preCadFonte().filter(p =>
     (!rep || (p.enviado_por || "") === rep) &&
     (!termo || (p.nome || "").toLowerCase().includes(termo) || (termoDoc && normalizarDocumentoTexto(p.documento).includes(termoDoc)))
   );
 }
 
 function renderPreCadastrosClientes() {
-  const todos = state.clientesPendentes || [];
+  const pendentes = state.clientesPendentes || [];
+  const rejeitados = state.clientesRejeitados || [];
+  const todos = preCadFonte();
+  document.querySelectorAll("[data-precadaba]").forEach(b => b.classList.toggle("active", b.dataset.precadaba === preCadAba));
+  document.getElementById("preCadAbaCntP").textContent = pendentes.length;
+  document.getElementById("preCadAbaCntR").textContent = rejeitados.length;
 
   // selo do menu (igual ao do Estoque): no Pré-cadastro e, com o grupo recolhido, também em Clientes
   ["navBadgePrecadastro", "navBadgeClientes"].forEach(id => {
     const b = document.getElementById(id);
     if (!b) return;
-    b.textContent = todos.length;
-    b.style.display = todos.length ? "" : "none";
+    b.textContent = pendentes.length;
+    b.style.display = pendentes.length ? "" : "none";
   });
-  document.getElementById("preCadCount").textContent = `${todos.length} pendente${todos.length === 1 ? "" : "s"}`;
+  document.getElementById("preCadCount").textContent = `${pendentes.length} pendente${pendentes.length === 1 ? "" : "s"}`;
 
   // filtro por representante: recarrega as opções mantendo a escolha, se ainda existir
   const selRep = document.getElementById("preCadFiltroRep");
@@ -7469,7 +7488,7 @@ function renderPreCadastrosClientes() {
 
   const lista = preCadFiltrados();
   if (!lista.some(p => p.id === preCadSelId)) preCadSelId = lista.length ? lista[0].id : null;
-  document.getElementById("preCadListaCount").textContent = `${lista.length} de ${todos.length} pendente(s)`;
+  document.getElementById("preCadListaCount").textContent = `${lista.length} de ${todos.length} ${preCadAba === "rejeitado" ? "rejeitado(s)" : "pendente(s)"}`;
   document.getElementById("preCadRows").innerHTML = lista.length ? lista.map(p => {
     const n = (p.anexos || []).length;
     return `
@@ -7477,10 +7496,10 @@ function renderPreCadastrosClientes() {
       <div class="split-row-body">
         <div class="split-row-top"><span class="split-row-nome">${escapeHtml(p.nome)}</span></div>
         <div class="split-row-meta"><span class="mono">${escapeHtml(p.documento || "—")}</span><span>${escapeHtml([p.cidade, p.estado].filter(Boolean).join(" / ") || "—")}</span></div>
-        <div class="split-row-meta"><span>${escapeHtml(p.enviado_por || "—")} · ${formatDateBR((p.created_at || "").slice(0, 10))}</span><span class="${n ? "" : "split-row-dupflag"}">${n ? n + " arquivo" + (n === 1 ? "" : "s") : "sem anexo"}</span></div>
+        <div class="split-row-meta"><span>${escapeHtml(p.enviado_por || "—")} · ${formatDateBR((p.created_at || "").slice(0, 10))}</span><span class="${n && preCadAba !== "rejeitado" ? "" : "split-row-dupflag"}">${preCadAba === "rejeitado" ? "rejeitado" : n ? n + " arquivo" + (n === 1 ? "" : "s") : "sem anexo"}</span></div>
       </div>
     </div>`;
-  }).join("") : `<div class="empty-state" style="display:block;">${todos.length ? "Nenhum pré-cadastro encontrado." : "Nenhum pré-cadastro pendente."}</div>`;
+  }).join("") : `<div class="empty-state" style="display:block;">${todos.length ? "Nenhum pré-cadastro encontrado." : preCadAba === "rejeitado" ? "Nenhum pré-cadastro rejeitado." : "Nenhum pré-cadastro pendente."}</div>`;
   document.querySelectorAll("[data-precadsel]").forEach(el => el.addEventListener("click", () => {
     preCadSelId = el.dataset.precadsel;
     renderPreCadastrosClientes();
@@ -7491,7 +7510,8 @@ function renderPreCadastrosClientes() {
 
 function renderDetalhePreCadastro() {
   const box = document.getElementById("preCadDetalhe");
-  const p = (state.clientesPendentes || []).find(x => x.id === preCadSelId);
+  const p = preCadFonte().find(x => x.id === preCadSelId);
+  const rejeitado = preCadAba === "rejeitado";
   if (!p) {
     box.innerHTML = `<div class="muted" style="padding:60px 20px; text-align:center;">Selecione um pré-cadastro na lista à esquerda pra ver os dados e os documentos.</div>`;
     return;
@@ -7506,7 +7526,8 @@ function renderDetalhePreCadastro() {
         <div class="note">Enviado por ${escapeHtml(p.enviado_por || "representante")} em ${formatDateBR((p.created_at || "").slice(0, 10))}</div>
       </div>
     </div>
-    ${anexos.length ? "" : `<div class="cli-arq-avisos" style="border-radius:8px; margin:10px 0;"><div>O representante não anexou nenhum documento neste pré-cadastro.</div></div>`}
+    ${rejeitado ? `<div class="precad-motivo"><b>Motivo da rejeição</b>${escapeHtml(p.motivo_rejeicao || "Motivo não registrado.")}<div class="quem">Rejeitado${p.rejeitado_por ? " por " + escapeHtml(p.rejeitado_por) : ""}${p.rejeitado_em ? " em " + formatDateBR(String(p.rejeitado_em).slice(0, 10)) : ""}</div></div>` : ""}
+    ${anexos.length || rejeitado ? "" : `<div class="cli-arq-avisos" style="border-radius:8px; margin:10px 0;"><div>O representante não anexou nenhum documento neste pré-cadastro.</div></div>`}
     <div class="coleta-subtitulo" style="margin-top:14px;">Dados do cadastro</div>
     <div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px 20px; margin:8px 0 16px;">
       ${campo("CNPJ/CPF", p.documento)}
@@ -7537,14 +7558,19 @@ function renderDetalhePreCadastro() {
     </div>
     ${anexos.length ? `<div class="note" style="margin-bottom:12px;">${anexos.length} arquivo${anexos.length === 1 ? "" : "s"} · ${tamanhoArquivoBR(total)}</div>` : ""}
     <div class="write-ui" style="display:flex; gap:8px; flex-wrap:wrap; padding-top:12px; border-top:1px solid var(--line);">
+      ${rejeitado ? `
+      <button class="btn outline" data-reconsiderarprecad="${escapeAttr(p.id)}">Reconsiderar (voltar pra pendentes)</button>
+      ${currentUserIsAdmin ? `<button class="btn danger" data-excluirprecad="${escapeAttr(p.id)}">Excluir do histórico</button>` : ""}` : `
       <button class="btn primary" data-aprovarprecad="${escapeAttr(p.id)}">Aprovar e criar cliente</button>
-      <button class="btn danger" data-rejeitarprecad="${escapeAttr(p.id)}">Rejeitar</button>
+      <button class="btn danger" data-rejeitarprecad="${escapeAttr(p.id)}">Rejeitar</button>`}
     </div>
-    <div class="note write-ui" style="margin-top:8px;">Aprovar cria o cliente, vincula ao representante e copia os documentos pro Arquivos do cliente. Rejeitar pede o motivo.</div>`;
+    <div class="note write-ui" style="margin-top:8px;">${rejeitado ? "Reconsiderar devolve o registro pra aba Pendentes. Excluir apaga de vez o registro e os arquivos (só administrador)." : "Aprovar cria o cliente, vincula ao representante e copia os documentos pro Arquivos do cliente. Rejeitar pede o motivo e guarda o registro na aba Rejeitados."}</div>`;
 
   box.querySelectorAll("[data-abrirprecadarq]").forEach(el => el.addEventListener("click", () => abrirAnexoPreCadastro(el.dataset.abrirprecadarq)));
   box.querySelectorAll("[data-aprovarprecad]").forEach(btn => btn.addEventListener("click", () => aprovarPreCadastro(btn.dataset.aprovarprecad)));
   box.querySelectorAll("[data-rejeitarprecad]").forEach(btn => btn.addEventListener("click", () => rejeitarPreCadastro(btn.dataset.rejeitarprecad)));
+  box.querySelectorAll("[data-reconsiderarprecad]").forEach(btn => btn.addEventListener("click", () => reconsiderarPreCadastro(btn.dataset.reconsiderarprecad)));
+  box.querySelectorAll("[data-excluirprecad]").forEach(btn => btn.addEventListener("click", () => excluirPreCadastroRejeitado(btn.dataset.excluirprecad)));
 }
 
 async function aprovarPreCadastro(id) {
@@ -7663,13 +7689,53 @@ async function rejeitarPreCadastro(id) {
   const motivo = await motivoModal("Rejeitar pré-cadastro?", `Rejeitar o cadastro de "${p.nome}" enviado por ${p.enviado_por || "representante"}? Informe o motivo.`);
   if (!motivo) return;
 
-  const { error } = await sb.from("clientes_pendentes").delete().eq("id", id);
+  // não apaga mais: o registro fica na aba Rejeitados, com o motivo (sql/precadastro_historico_rejeitados.sql)
+  const campos = { status: "rejeitado", motivo_rejeicao: motivo, rejeitado_por: currentUser ? currentUser.email : null, rejeitado_em: new Date().toISOString() };
+  const { data: atualizado, error } = await sb.from("clientes_pendentes").update(campos).eq("id", id).select();
   if (error) { toast("Erro ao rejeitar: " + error.message); return; }
 
-  await registrarLog("clientes", p.nome, "exclusao", motivo, `Pré-cadastro de representante rejeitado: ${p.nome}`);
+  await registrarLog("clientes", p.nome, "edicao", motivo, `Pré-cadastro de representante rejeitado: ${p.nome}`);
   state.clientesPendentes = state.clientesPendentes.filter(x => x.id !== id);
+  state.clientesRejeitados = [(atualizado && atualizado[0]) || { ...p, ...campos }, ...(state.clientesRejeitados || []).filter(x => x.id !== id)];
   renderPreCadastrosClientes();
-  toast("Pré-cadastro rejeitado.");
+  toast("Pré-cadastro rejeitado. Fica guardado na aba Rejeitados.");
+}
+
+async function reconsiderarPreCadastro(id) {
+  const p = (state.clientesRejeitados || []).find(x => x.id === id);
+  if (!p) return;
+  // o representante pode já ter mandado um cadastro novo do mesmo cliente
+  const docN = normalizarDocumentoTexto(p.documento);
+  const dup = (state.clientesPendentes || []).find(x => (x.nome || "").toLowerCase() === (p.nome || "").toLowerCase() || (docN && normalizarDocumentoTexto(x.documento) === docN));
+  if (dup) { toast(`Já existe um pré-cadastro pendente desse cliente ("${dup.nome}"). Resolva aquele primeiro.`); return; }
+  const ok = await confirmModal("Reconsiderar pré-cadastro?", `"${p.nome}" volta pra lista de pendentes e o motivo da rejeição é apagado.`, "Reconsiderar", "Cancelar");
+  if (!ok) return;
+  const campos = { status: "pendente", motivo_rejeicao: null, rejeitado_por: null, rejeitado_em: null };
+  const { error } = await sb.from("clientes_pendentes").update(campos).eq("id", id);
+  if (error) { toast("Erro ao reconsiderar: " + error.message); return; }
+  await registrarLog("clientes", p.nome, "edicao", "Reconsiderado", `Pré-cadastro rejeitado voltou pra pendente: ${p.nome} (motivo anterior: ${p.motivo_rejeicao || "—"})`);
+  state.clientesRejeitados = state.clientesRejeitados.filter(x => x.id !== id);
+  state.clientesPendentes = [...(state.clientesPendentes || []), { ...p, ...campos }].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)));
+  preCadAba = "pendente";
+  preCadSelId = id;
+  renderPreCadastrosClientes();
+  toast("Pré-cadastro voltou pra pendentes.");
+}
+
+async function excluirPreCadastroRejeitado(id) {
+  if (!currentUserIsAdmin) { toast("Só administrador exclui do histórico."); return; }
+  const p = (state.clientesRejeitados || []).find(x => x.id === id);
+  if (!p) return;
+  const n = (p.anexos || []).length;
+  const ok = await confirmModal("Excluir do histórico?", `Apagar de vez o pré-cadastro rejeitado de "${p.nome}"${n ? ` e ${n === 1 ? "o arquivo anexado" : "os " + n + " arquivos anexados"}` : ""}? Não dá pra desfazer.`, "Excluir", "Cancelar");
+  if (!ok) return;
+  const { error } = await sb.from("clientes_pendentes").delete().eq("id", id);
+  if (error) { toast("Erro ao excluir: " + error.message); return; }
+  if (n) sb.storage.from(PRECAD_ANEXOS_BUCKET).remove((p.anexos || []).map(a => a.path).filter(Boolean)).then(({ error: e }) => { if (e) console.warn("Anexos do pré-cadastro ficaram no armazenamento:", e.message); });
+  await registrarLog("clientes", p.nome, "exclusao", "Excluído do histórico de rejeitados", `Pré-cadastro rejeitado excluído do histórico: ${p.nome}`);
+  state.clientesRejeitados = state.clientesRejeitados.filter(x => x.id !== id);
+  renderPreCadastrosClientes();
+  toast("Excluído do histórico.");
 }
 
 /* ---------------- sino de notificações ---------------- */
@@ -12937,10 +13003,14 @@ function aplicarMudancaRealtime(def, payload) {
   if (!list) return;
   if (payload.eventType === "DELETE") {
     state[stateKey] = list.filter(x => x[key] !== payload.old[key]);
+    if (def.soPendente) state.clientesRejeitados = (state.clientesRejeitados || []).filter(x => x[key] !== payload.old[key]);
   } else if (def.soPendente && payload.new.status !== "pendente") {
-    // pré-cadastro que saiu de "pendente" (aprovado/rejeitado em outra aba): some da lista
+    // pré-cadastro que saiu de "pendente" (aprovado/rejeitado em outra aba): some da lista; o rejeitado vai pro histórico
     state[stateKey] = list.filter(x => x[key] !== payload.new[key]);
+    const rej = (state.clientesRejeitados || []).filter(x => x[key] !== payload.new[key]);
+    state.clientesRejeitados = payload.new.status === "rejeitado" ? [payload.new, ...rej] : rej;
   } else {
+    if (def.soPendente) state.clientesRejeitados = (state.clientesRejeitados || []).filter(x => x[key] !== payload.new[key]); // reconsiderado em outra aba
     const row = fromRow(payload.new);
     // acha pelo valor ANTIGO da chave (payload.old), não o novo -- em tabela
     // com chave editável (produtos.codigo, clientes.nome), payload.new já
@@ -13130,6 +13200,7 @@ async function init() {
   document.getElementById("btnArquivosCliente").addEventListener("click", abrirArquivosCliente);
   document.getElementById("btnEmailCliente").addEventListener("click", abrirEmailCreditoCliente);
   document.getElementById("btnClienteArquivosBaixar").addEventListener("click", baixarTodosArquivosCliente);
+  document.querySelectorAll("[data-precadaba]").forEach(b => b.addEventListener("click", () => { preCadAba = b.dataset.precadaba; preCadSelId = null; renderPreCadastrosClientes(); }));
   document.getElementById("preCadBusca").addEventListener("input", renderPreCadastrosClientes);
   document.getElementById("preCadFiltroRep").addEventListener("change", renderPreCadastrosClientes);
   document.getElementById("clienteArquivosClose").addEventListener("click", fecharArquivosCliente);

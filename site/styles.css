@@ -2333,6 +2333,18 @@ body.rom-popup-aberto #confirmOverlay, body.rom-popup-aberto #toast{z-index:130;
 .split-row-meta .fat{font-family:'Space Mono',monospace; font-weight:700; color:var(--ink);}
 .split-row-dupflag{color:var(--warning); font-size:10px; font-weight:800; margin-top:3px;}
 .split-detalhe{flex:1; min-width:0;}
+/* abas Pendentes | Rejeitados da tela Pré-cadastro */
+.precad-abas{display:flex; gap:4px; padding:8px 12px 0; border-bottom:1px solid var(--line);}
+.precad-aba{
+  background:none; border:none; border-bottom:3px solid transparent; padding:7px 10px; cursor:pointer;
+  font-family:'Inter',sans-serif; font-size:12.5px; font-weight:700; color:var(--ink-soft);
+}
+.precad-aba.active{color:var(--ink); border-bottom-color:var(--orange);}
+.precad-aba-cnt{background:var(--paper-2); border-radius:10px; font-size:10.5px; padding:0 6px; margin-left:3px;}
+.precad-aba.active .precad-aba-cnt{background:var(--orange); color:var(--white);}
+.precad-motivo{background:var(--danger-pale); color:var(--danger); border-radius:8px; padding:10px 12px; margin:10px 0; font-size:13px;}
+.precad-motivo b{display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px;}
+.precad-motivo .quem{font-size:11.5px; opacity:.8; margin-top:4px;}
 
 /* ---------------- catálogo ---------------- */
 .catalogo-grid{
