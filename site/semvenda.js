@@ -3189,6 +3189,9 @@ function svNotaSemCusto(resumo) {
 // blocos que o botão "Dashboards" liga e desliga (data-dashcard no index.html)
 const SV_DASH_CARDS = [
   { key: "vendas", label: "Vendas (meta, vendedores e valor vendido)" },
+  { key: "porExecutivo", label: "Faturamento por executivo" },
+  { key: "porRepresentante", label: "Faturamento por representante" },
+  { key: "porCliente", label: "Faturamento por cliente" },
   { key: "estoqueParado", label: "Estoque parado" },
   { key: "armazenagem", label: "Estoque por armazenagem" },
   { key: "parados", label: "Parados há mais tempo" }
@@ -3311,7 +3314,101 @@ function svRenderDashboardVendas() {
     <div class="kpi"><div class="lbl">Vendedores</div><div class="val">${fmt(vendedores)}</div><div class="muted sv-sub sv-kpi-nota">com venda confirmada ${quando}</div></div>
     <div class="kpi accent"><div class="lbl">Valor vendido</div><div class="val">${escapeHtml(formatMoney(total))}</div><div class="muted sv-sub sv-kpi-nota">${notaVendas}</div>${aviso}</div>
   `;
+  svRenderFaturamentoCortes(doPeriodo.map(v => v.r));
 }
+
+/* ---------- Dashboard: faturamento por executivo, representante e cliente ---------- */
+
+// Carteira do Atacado (cliente -> executivo). Vem da função sv_carteira_atacado (sql/sem_venda_carteira_atacado_dashboard.sql);
+// sem o SQL rodado, tenta a tabela direto (só quem já tem acesso à carteira do CRM lê).
+let svCarteiraAtacado = null;      // Map cliente -> nome do executivo; null = ainda não carregou
+let svCarteiraAtacadoEm = 0;
+let svCarteiraAtacadoCarga = null;
+
+function svCarregarCarteiraAtacado() {
+  if (svCarteiraAtacadoCarga) return svCarteiraAtacadoCarga;
+  if (svCarteiraAtacado && Date.now() - svCarteiraAtacadoEm < 60000) return Promise.resolve(true);
+  svCarteiraAtacadoCarga = (async () => {
+    let r = await sb.rpc("sv_carteira_atacado");
+    if (r.error) r = await sb.from("crm_carteira").select("cliente, executivo_nome, executivo_user_id").eq("sistema", "atacado");
+    if (r.error) return false;
+    svCarteiraAtacado = new Map((r.data || []).map(x => [x.cliente, x.executivo_nome || "(sem nome)"]));
+    svCarteiraAtacadoEm = Date.now();
+    return true;
+  })().finally(() => { svCarteiraAtacadoCarga = null; });
+  return svCarteiraAtacadoCarga;
+}
+
+let svDashTopN = 10;
+let svUltimasVendasPeriodo = [];
+
+function svRenderFaturamentoCortes(vendas) {
+  svUltimasVendasPeriodo = vendas;
+  // só pede a carteira uma vez por minuto; quando ela chega, redesenha (as barras por representante não esperam por ela)
+  if (!svCarteiraAtacado || Date.now() - svCarteiraAtacadoEm >= 60000) {
+    svCarregarCarteiraAtacado().then(ok => { if (ok && svUltimasVendasPeriodo === vendas) svDesenharFaturamentoCortes(vendas); });
+  }
+  svDesenharFaturamentoCortes(vendas);
+}
+
+function svDesenharFaturamentoCortes(vendas) {
+  // venda de cliente de outro executivo chega mascarada: não entra nestes cortes
+  const visiveis = vendas.filter(r => r.cliente !== SV_CLIENTE_MASCARADO);
+  const linhas = visiveis.map(r => {
+    const preco = svPrecoDaVenda(r);
+    return { r, valor: preco === null ? 0 : Math.round(preco * r.quantidade * 100) / 100, semPreco: preco === null };
+  });
+  const totalGeral = linhas.reduce((s, l) => s + l.valor, 0);
+  const pct = v => totalGeral > 0 ? Math.round(v / totalGeral * 100) : 0;
+
+  const agrupar = (chave) => {
+    const m = new Map();
+    linhas.forEach(l => {
+      const k = chave(l.r);
+      const g = m.get(k) || { nome: k, valor: 0, qtd: 0, pedidos: new Set(), clientes: new Set() };
+      g.valor += l.valor; g.qtd += l.r.quantidade; g.pedidos.add(l.r.pedidoId || l.r.id); g.clientes.add(l.r.cliente);
+      m.set(k, g);
+    });
+    return [...m.values()].sort((a, b) => b.valor - a.valor || a.nome.localeCompare(b.nome, "pt-BR"));
+  };
+  const barras = (grupos, vazio) => {
+    if (grupos.length === 0) return `<div class="empty-state">${vazio}</div>`;
+    const maior = Math.max(1, ...grupos.map(g => g.valor));
+    return `<div class="sv-bar-lista">${grupos.map(g => `
+      <div>
+        <div class="sv-bar-linha"><b>${escapeHtml(g.nome)}</b><span class="mono">${escapeHtml(formatMoney(g.valor))} · ${pct(g.valor)}%</span></div>
+        <div class="sv-bar-trilho"><div style="width:${Math.max(2, Math.round(g.valor / maior * 100))}%;"></div></div>
+      </div>`).join("")}</div>`;
+  };
+  const semVenda = "Nenhuma venda confirmada no período.";
+
+  const executivoDe = r => svCarteiraAtacado ? (svCarteiraAtacado.get(r.cliente) || "Sem carteira no CRM") : "…";
+  document.getElementById("svDashPorExec").innerHTML = svCarteiraAtacado === null && linhas.length
+    ? `<div class="empty-state">Carregando a carteira…</div>`
+    : barras(agrupar(executivoDe), semVenda);
+  document.getElementById("svDashPorRep").innerHTML = barras(agrupar(r => r.representante || "Sem representante"), semVenda);
+
+  const clientes = agrupar(r => r.cliente);
+  const top = clientes.slice(0, svDashTopN);
+  document.getElementById("svDashPorCliente").innerHTML = top.map((g, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${escapeHtml(g.nome)}</td>
+      <td>${escapeHtml(svCarteiraAtacado ? (svCarteiraAtacado.get(g.nome) || "Sem carteira no CRM") : "…")}</td>
+      <td class="sv-num">${fmt(g.pedidos.size)}</td>
+      <td class="sv-num">${fmt(g.qtd)}</td>
+      <td class="sv-num">${escapeHtml(formatMoney(g.valor))}</td>
+      <td class="sv-num">${pct(g.valor)}%</td>
+    </tr>`).join("");
+  document.getElementById("svDashPorClienteVazio").style.display = top.length === 0 ? "block" : "none";
+}
+
+document.addEventListener("change", e => {
+  if (e.target && e.target.id === "svDashTopN") {
+    svDashTopN = Number(e.target.value) || 10;
+    svDesenharFaturamentoCortes(svUltimasVendasPeriodo);
+  }
+});
 
 /* ---------- Armazenagem ---------- */
 

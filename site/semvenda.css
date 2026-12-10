@@ -568,3 +568,8 @@ td.sv-num{font-family:'Space Mono',monospace;}
 
 .sv-chip-novo.on{background:var(--orange);border-color:var(--orange);color:#fff;}
 .sv-chip-novo.on b{color:#fff;}
+
+/* Dashboard: faturamento por executivo, representante e cliente */
+.sv-dash-fat{margin-top:16px;}
+.sv-dash-fat-cli{margin-top:16px;}
+.sv-dash-fat-cli .card-head select{width:auto;}

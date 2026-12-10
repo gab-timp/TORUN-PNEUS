@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=210">
-<link rel="stylesheet" href="semvenda.css?v=48">
+<link rel="stylesheet" href="semvenda.css?v=49">
 <link rel="stylesheet" href="crm.css?v=49">
 <link rel="stylesheet" href="usuarios.css?v=13">
 <link rel="stylesheet" href="seletores-dash.css?v=2">
@@ -532,6 +532,29 @@
         </div>
       </div>
       <div class="kpis sv-dash-vendas" id="svDashVendas" data-dashcard="vendas"></div>
+      <div class="sv-dash-grid sv-dash-fat">
+        <div class="card" data-dashcard="porExecutivo">
+          <div class="card-head"><h2>Faturamento por executivo</h2></div>
+          <div class="note sv-dash-sub">Dono da carteira do cliente no CRM (Atacado).</div>
+          <div id="svDashPorExec"></div>
+        </div>
+        <div class="card" data-dashcard="porRepresentante">
+          <div class="card-head"><h2>Faturamento por representante</h2></div>
+          <div class="note sv-dash-sub">Venda sem representante aparece como "Sem representante".</div>
+          <div id="svDashPorRep"></div>
+        </div>
+      </div>
+      <div class="card sv-dash-fat-cli" data-dashcard="porCliente">
+        <div class="card-head"><h2>Faturamento por cliente</h2>
+          <select id="svDashTopN" aria-label="Quantos clientes mostrar"><option value="5">Top 5</option><option value="10" selected>Top 10</option><option value="9999">Todos</option></select></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>#</th><th>Cliente</th><th>Executivo</th><th class="sv-num">Pedidos</th><th class="sv-num">Pneus</th><th class="sv-num">Faturamento</th><th class="sv-num">% do total</th></tr></thead>
+            <tbody id="svDashPorCliente"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="svDashPorClienteVazio" style="display:none;">Nenhuma venda confirmada no período.</div>
+      </div>
       <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="estoqueParado"><div><h2 class="sv-dash-vendas-titulo">Estoque parado</h2><div class="note">Não muda com o mês.</div></div></div>
       <div class="kpis" id="svDashKpis" data-dashcard="estoqueParado"></div>
       <div class="sv-dash-grid">
@@ -5519,7 +5542,7 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=86"></script>
+<script src="semvenda.js?v=87"></script>
 <script src="semvenda-relatorios.js?v=3"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="transferir-estoque.js?v=5"></script>
