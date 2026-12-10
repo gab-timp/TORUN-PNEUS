@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=210">
-<link rel="stylesheet" href="semvenda.css?v=51">
+<link rel="stylesheet" href="semvenda.css?v=52">
 <link rel="stylesheet" href="crm.css?v=49">
 <link rel="stylesheet" href="usuarios.css?v=13">
 <link rel="stylesheet" href="seletores-dash.css?v=2">
@@ -579,6 +579,14 @@
           <div class="dash-card-body" id="svBodyPorEstado"></div>
         </div>
       </div>
+      <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="processos"><div><h2 class="sv-dash-vendas-titulo">Processos de importação</h2><div class="note">Não muda com o mês. Cada processo conta uma vez, mesmo com várias medidas; pneus e medidas somam todas as linhas.</div></div></div>
+      <div class="kpis sv-dash-vendas" id="svDashProcKpis" data-dashcard="processos"></div>
+      <div class="sv-dash-grid sv-dash-fat">
+        <div class="dash-card" data-dashcard="procStatus"><div class="dash-card-head"><span>Processos por status</span><div class="dash-card-style" data-dashestilo-for="svProcStatus"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Barra">📊</button><button type="button" class="dash-card-style-opt" data-estilo="rosca" title="Rosca">🍩</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="dash-card-body" id="svBodyProcStatus"></div></div>
+        <div class="dash-card" data-dashcard="procArmazem"><div class="dash-card-head"><span>Processos por armazém</span><div class="dash-card-style" data-dashestilo-for="svProcArmazem"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Barra">📊</button><button type="button" class="dash-card-style-opt" data-estilo="rosca" title="Rosca">🍩</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="note sv-dash-sub">Todos os processos, inclusive os que ainda não chegaram ("Sem armazém").</div><div class="dash-card-body" id="svBodyProcArmazem"></div></div>
+      </div>
+      <div class="dash-card sv-dash-fat" data-dashcard="procMarca"><div class="dash-card-head"><span>Processos por marca e status</span><div class="dash-card-style" data-dashestilo-for="svProcMarca"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Gráfico">📊</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="dash-card-body" id="svBodyProcMarca"></div></div>
+      <div class="dash-card sv-dash-fat" data-dashcard="procMedidas"><div class="dash-card-head"><span>Top 10 medidas</span></div><div class="note sv-dash-sub">Total de pneus por medida, somando todas as linhas.</div><div class="dash-card-body" id="svBodyProcMedidas"></div></div>
       <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="estoqueParado"><div><h2 class="sv-dash-vendas-titulo">Estoque parado</h2><div class="note">Não muda com o mês.</div></div></div>
       <div class="kpis" id="svDashKpis" data-dashcard="estoqueParado"></div>
       <div class="sv-dash-grid">
@@ -5566,7 +5574,7 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=88"></script>
+<script src="semvenda.js?v=89"></script>
 <script src="semvenda-relatorios.js?v=3"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="transferir-estoque.js?v=5"></script>
@@ -5584,6 +5592,6 @@
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="usuarios.js?v=21"></script>
-<script src="app.js?v=343"></script>
+<script src="app.js?v=344"></script>
 </body>
 </html>

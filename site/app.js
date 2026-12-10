@@ -6346,7 +6346,8 @@ const DASH_ESTILO_PADRAO = {
   nfTransportadora: "rosca", freteTransportadora: "barra", fretePercEstado: "barra",
   faturamentoEstado: "rosca", faturamentoCliente: "barra", top5Clientes: "tabela",
   comissaoRepresentante: "barra", formaPagamento: "barra",
-  svFatExecutivo: "barra", svFatRepresentante: "tabela", svFatCliente: "barra", svFatEstado: "rosca" // Dashboard do Sem Venda
+  svFatExecutivo: "barra", svFatRepresentante: "tabela", svFatCliente: "barra", svFatEstado: "rosca",
+  svProcStatus: "barra", svProcArmazem: "rosca", svProcMarca: "barra" // Dashboard do Sem Venda
 };
 
 function loadDashEstilos() {

@@ -3193,6 +3193,11 @@ const SV_DASH_CARDS = [
   { key: "porRepresentante", label: "Faturamento por Representante" },
   { key: "porCliente", label: "Faturamento por Cliente" },
   { key: "porEstado", label: "Faturamento por Estado" },
+  { key: "processos", label: "Processos de importação (totais)" },
+  { key: "procStatus", label: "Processos por status" },
+  { key: "procArmazem", label: "Processos por armazém" },
+  { key: "procMarca", label: "Processos por marca e status" },
+  { key: "procMedidas", label: "Top 10 medidas" },
   { key: "estoqueParado", label: "Estoque parado" },
   { key: "armazenagem", label: "Estoque por armazenagem" },
   { key: "parados", label: "Parados há mais tempo" }
@@ -3249,6 +3254,7 @@ function svRenderDashboard() {
   vazio.textContent = est.length === 0 ? "Nenhum pneu em estoque ainda." : "Nenhum item com data de chegada nos processos.";
 
   svRenderDashboardVendas();
+  svRenderProcessos();
 }
 
 /* ---------- Dashboard: vendas do mês (Vendedores e Valor vendido) ---------- */
@@ -3316,6 +3322,95 @@ function svRenderDashboardVendas() {
     <div class="kpi accent"><div class="lbl">Valor vendido</div><div class="val">${escapeHtml(formatMoney(total))}</div><div class="muted sv-sub sv-kpi-nota">${notaVendas}</div>${aviso}</div>
   `;
   svRenderFaturamentoCortes(doPeriodo.map(v => v.r));
+}
+
+/* ---------- Dashboard: processos de importação (todos os processos do Estoque Previsto, em qualquer status) ---------- */
+
+// Cada processo conta uma vez; itens, pneus e medidas somam todas as linhas (itens) dos processos.
+function svDadosProcessos() {
+  const statusDe = p => p.status || "(sem status)";
+  const marcaDe = codigo => { const pr = svGetProduto(codigo); return pr && pr.marca ? pr.marca : "Sem marca"; };
+  const processos = svState.previsoes;
+  let itens = 0, pneus = 0;
+  const marcas = new Set(), porStatus = new Map(), porArmazem = new Map(), porMarca = new Map(), medidas = new Map();
+  const soma = (m, k, proc, qtd) => { const o = m.get(k) || { nome: k, proc: 0, pneus: 0 }; o.proc += proc; o.pneus += qtd; m.set(k, o); };
+  processos.forEach(p => {
+    const qtdProc = p.itens.reduce((a, it) => a + (Number(it.quantidade) || 0), 0);
+    itens += p.itens.length; pneus += qtdProc;
+    soma(porStatus, statusDe(p), 1, qtdProc);
+    soma(porArmazem, svNomeArmazem(p.armazem), 1, qtdProc);
+    const marcasDoProcesso = new Set(p.itens.map(it => marcaDe(it.codigo)));
+    marcasDoProcesso.forEach(m => {
+      marcas.add(m);
+      const o = porMarca.get(m) || { nome: m, status: {}, proc: 0, pneus: 0 };
+      o.status[statusDe(p)] = (o.status[statusDe(p)] || 0) + 1; o.proc += 1; porMarca.set(m, o);
+    });
+    p.itens.forEach(it => {
+      const q = Number(it.quantidade) || 0;
+      const m = svGetProduto(it.codigo);
+      const o = porMarca.get(marcaDe(it.codigo)); if (o) o.pneus += q;
+      const med = m && m.medida ? m.medida : "(produto removido)";
+      medidas.set(med, (medidas.get(med) || 0) + q);
+    });
+  });
+  const ordemStatus = s => { const i = SV_PREVISTO_STATUS.indexOf(s); return i === -1 ? 99 : i; };
+  return {
+    processos: processos.length, itens, pneus, marcas: marcas.size,
+    status: [...porStatus.values()].sort((a, b) => ordemStatus(a.nome) - ordemStatus(b.nome)),
+    armazens: [...porArmazem.values()].sort((a, b) => b.pneus - a.pneus),
+    marcasLinhas: [...porMarca.values()].sort((a, b) => b.pneus - a.pneus || a.nome.localeCompare(b.nome, "pt-BR")),
+    medidas: [...medidas.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)
+  };
+}
+
+function svRenderProcessos() {
+  if (typeof renderDashCardVariavel !== "function" || !document.getElementById("svDashProcKpis")) return;
+  refreshDashColors();
+  const d = svDadosProcessos();
+  const pct = n => d.processos > 0 ? (Math.round(n / d.processos * 1000) / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 }) + "%" : "—";
+  document.getElementById("svDashProcKpis").innerHTML = `
+    <div class="kpi accent"><div class="lbl">Processos únicos</div><div class="val">${fmt(d.processos)}</div></div>
+    <div class="kpi"><div class="lbl">Linhas / itens</div><div class="val">${fmt(d.itens)}</div></div>
+    <div class="kpi"><div class="lbl">Total de pneus</div><div class="val">${fmt(d.pneus)}</div></div>
+    <div class="kpi"><div class="lbl">Marcas</div><div class="val">${fmt(d.marcas)}</div></div>`;
+
+  const linhasTabela = (grupos, nomeCol) => ({
+    rows: grupos.map(g => ({ nome: g.nome, proc: g.proc, pneus: g.pneus })),
+    columns: [{ key: "nome", label: nomeCol, type: "name" }, { key: "proc", label: "Proc.", type: "num" }, { key: "pneus", label: "Pneus", type: "bar" }]
+  });
+  const opc = (grupos, nomeCol) => ({ valueIsMoney: false, horizontal: true, maxRows: 12, tabelaRica: linhasTabela(grupos, nomeCol) });
+  renderDashCardVariavel("svProcStatus", "svBodyProcStatus", "svChartProcStatus", d.status.map(g => ({ label: g.nome, value: g.proc })), opc(d.status, "Status"));
+  renderDashCardVariavel("svProcArmazem", "svBodyProcArmazem", "svChartProcArmazem", d.armazens.map(g => ({ label: g.nome, value: g.proc })), opc(d.armazens, "Armazém"));
+
+  // marca x status: colunas empilhadas ou tabela
+  const corpo = document.getElementById("svBodyProcMarca");
+  const seletor = document.querySelector('[data-dashestilo-for="svProcMarca"]');
+  const estilo = getDashCardEstilo("svProcMarca");
+  if (seletor) seletor.querySelectorAll("[data-estilo]").forEach(b => b.classList.toggle("active", b.dataset.estilo === estilo));
+  const statusUsados = d.status.map(s => s.nome);
+  if (d.marcasLinhas.length === 0) {
+    corpo.innerHTML = '<div class="empty-state">Nenhum processo cadastrado no Estoque Previsto.</div>';
+  } else if (estilo === "tabela") {
+    corpo.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Marca</th>${statusUsados.map(s => `<th class="sv-num">${escapeHtml(s)}</th>`).join("")}<th class="sv-num">Proc.</th><th class="sv-num">Pneus</th></tr></thead><tbody>${
+      d.marcasLinhas.map(m => `<tr><td><b>${escapeHtml(m.nome)}</b></td>${statusUsados.map(s => `<td class="sv-num">${m.status[s] ? fmt(m.status[s]) : '<span class="muted">0</span>'}</td>`).join("")}<td class="sv-num">${fmt(m.proc)}</td><td class="sv-num">${fmt(m.pneus)}</td></tr>`).join("")
+    }</tbody></table></div>`;
+  } else {
+    corpo.innerHTML = '<div class="dash-canvas-wrap" style="height:300px"><canvas id="svChartProcMarca"></canvas></div>';
+    const cores = ["#EA580C", "#2563EB", "#059669", "#B45309", "#DB2777", "#7C3AED", "#DC2626", "#0D9488"];
+    const eixo = { stacked: true, grid: { color: DASH_COLORS.grid }, ticks: { color: DASH_COLORS.text, font: { size: 10.5 } } };
+    dashChart("svChartProcMarca", {
+      type: "bar",
+      data: { labels: d.marcasLinhas.map(m => m.nome), datasets: statusUsados.map((s, i) => ({ label: s, data: d.marcasLinhas.map(m => m.status[s] || 0), backgroundColor: cores[i % cores.length], borderRadius: 2 })) },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom", labels: { color: DASH_COLORS.text, boxWidth: 10, font: { size: 10 } } } }, scales: { x: { ...eixo, grid: { color: "transparent" } }, y: eixo } }
+    });
+  }
+
+  const maior = Math.max(1, ...d.medidas.map(([, q]) => q));
+  document.getElementById("svBodyProcMedidas").innerHTML = d.medidas.length === 0
+    ? '<div class="empty-state">Nenhum item nos processos.</div>'
+    : `<div class="sv-bar-lista">${d.medidas.map(([m, q]) => `
+      <div><div class="sv-bar-linha"><b>${escapeHtml(m)}</b><span class="mono">${fmt(q)} un.</span></div>
+      <div class="sv-bar-trilho"><div style="width:${Math.max(2, Math.round(q / maior * 100))}%;"></div></div></div>`).join("")}</div>`;
 }
 
 /* ---------- Dashboard: faturamento por executivo, representante e cliente ---------- */
@@ -3403,6 +3498,7 @@ document.addEventListener("click", e => {
   estilos[cardKey] = btn.dataset.estilo;
   try { localStorage.setItem(DASH_ESTILO_KEY, JSON.stringify(estilos)); } catch (err) { /* sem armazenamento: vale só até recarregar */ }
   svDesenharFaturamentoCortes(svUltimasVendasPeriodo);
+  svRenderProcessos();
 });
 
 document.addEventListener("change", e => {

@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dashboard Sem Venda: Organizado</title>
+<meta name="claude:search" content="Mockup de dashboard em três abas (Vendas, Processos de importação, Estoque) para um controle de pneus importados. A aba de processos mostra totais, status, marca por status, armazém e as medidas mais importadas, com números da planilha de 06/12/2026.">
+<style>
+:root{--ink:#161616;--soft:#6B6B6B;--paper:#F7F7F5;--surface:#fff;--line:#E2E0D8;--orange:#FF6A13;--orange-pale:#FFE7D6;--black:#111;--bar:#EDEBE4;--m:ui-monospace,"Space Mono",Consolas,monospace;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f);padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto;display:grid;gap:16px}
+h1{margin:0;font-size:24px}h2{margin:0;font-size:15px}.sub,.note{font-size:12.5px;color:var(--soft)}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{font:inherit;padding:9px 16px;border:0;background:none;cursor:pointer;border-bottom:3px solid transparent;color:var(--soft);font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--orange)}
+button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+@media(max-width:800px){.kpis{grid-template-columns:1fr 1fr}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px}.kpi .l{font-size:11.5px;color:var(--soft);letter-spacing:.05em;text-transform:uppercase}.kpi .v{font-size:26px;font-weight:700;margin-top:4px;font-family:var(--m)}
+.kpi.a{background:var(--orange-pale);border-color:var(--orange)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.full{grid-column:1/-1}
+.tbl{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 5px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);font-weight:600}td.n,th.n{text-align:right;font-family:var(--m)}
+tr.t td{font-weight:700;border-top:2px solid var(--ink)}
+.tr{height:8px;background:var(--bar);border-radius:99px;overflow:hidden;min-width:60px}.tr i{display:block;height:100%;background:var(--orange)}
+.heat{display:inline-block;min-width:34px;text-align:center;border-radius:5px;padding:2px 4px;font-family:var(--m);font-size:12px}
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:4px 0 0}
+.sep{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.blk{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:14px;font-size:13px;color:var(--soft)}
+.regra{background:#FFF8E1;border:1px solid #F1D98A;border-radius:8px;padding:8px 12px;font-size:12.5px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div><h1>Dashboard</h1><div class="sub">Visão geral do Sem Venda, separada em três partes.</div></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="false" data-t="vendas">Vendas</button>
+    <button role="tab" aria-selected="true" data-t="proc">Processos de importação</button>
+    <button role="tab" aria-selected="false" data-t="est">Estoque</button>
+  </div>
+
+  <section id="vendas" hidden class="wrap" style="padding:0">
+    <div class="blk"><b>Vendas</b>: o que já existe, sem mudança. Seletor de meses, Meta / Vendedores / Valor vendido e os 4 cartões de faturamento (executivo, representante, cliente, estado).</div>
+  </section>
+
+  <section id="proc" class="wrap" style="padding:0">
+    <div class="regra">Não depende do mês. Cada processo conta uma vez, mesmo com várias medidas; pneus e medidas somam todas as linhas. Fonte: Estoque Previsto.</div>
+    <div class="kpis">
+      <div class="kpi a"><div class="l">Processos únicos</div><div class="v">103</div></div>
+      <div class="kpi"><div class="l">Linhas / itens</div><div class="v">528</div></div>
+      <div class="kpi"><div class="l">Total de pneus</div><div class="v">159.735</div></div>
+      <div class="kpi"><div class="l">Marcas</div><div class="v">12</div></div>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <h2>Processos por status</h2>
+        <div class="tbl"><table><thead><tr><th>Status</th><th class="n">Proc.</th><th class="n">%</th><th class="n">Pneus</th></tr></thead><tbody id="st"></tbody></table></div>
+      </div>
+      <div class="card">
+        <h2>Processos por armazém</h2>
+        <div class="tbl"><table><thead><tr><th>Armazém</th><th class="n">Proc.</th><th class="n">Pneus</th><th></th></tr></thead><tbody id="ar"></tbody></table></div>
+        <div class="note">Todos os processos, inclusive os que ainda não chegaram ("Sem armazém"). O cartão "Estoque por armazenagem" da aba Estoque mostra só o que já está no galpão.</div>
+      </div>
+      <div class="card full">
+        <h2>Processos por marca e status</h2>
+        <div class="tbl"><table><thead id="mh"></thead><tbody id="mb"></tbody></table></div>
+      </div>
+      <div class="card full">
+        <h2>Top 10 medidas (total de pneus)</h2>
+        <div class="tbl"><table><thead><tr><th>#</th><th>Medida</th><th class="n">Pneus</th><th></th></tr></thead><tbody id="md"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="est" hidden class="wrap" style="padding:0">
+    <div class="blk"><b>Estoque</b>: o que já existe, sem mudança. Pneus em estoque, valor investido parado, tempo médio parado, armazéns com estoque, estoque por armazenagem e parados há mais tempo.</div>
+  </section>
+</div>
+<script>
+const fmt=n=>n.toLocaleString('pt-BR');
+const ST=[['AGUARDANDO EMBARQUE',15,29112],['AGUARDANDO PRONTIDÃO',36,68341],['FINALIZADO',11,7935],['PRESENCIADO',8,11688],['PROCESSO EM AGUA',33,42659]];
+document.getElementById('st').innerHTML=ST.map(s=>`<tr><td>${s[0]}</td><td class="n">${s[1]}</td><td class="n">${(s[1]/103*100).toFixed(1).replace('.',',')}%</td><td class="n">${fmt(s[2])}</td></tr>`).join('')+'<tr class="t"><td>TOTAL</td><td class="n">103</td><td class="n">100,0%</td><td class="n">159.735</td></tr>';
+const AR=[['Sem armazém',84,140112],['Multilog',8,11688],['Nguedes',5,4408],['RF',6,3527]];
+document.getElementById('ar').innerHTML=AR.map(a=>`<tr><td>${a[0]}</td><td class="n">${a[1]}</td><td class="n">${fmt(a[2])}</td><td><div class="tr"><i style="width:${a[2]/140112*100}%"></i></div></td></tr>`).join('');
+const M=[['APTANY',6,0,1,0,6,13,36327],['ASCENSO',0,0,0,0,1,1,22],['BLACKARROW',1,0,0,0,0,1,3390],['HAOHUA',2,0,0,0,0,2,1540],['LANVIGATOR',0,0,0,0,8,8,3168],['LOYFER',0,0,1,0,3,4,2438],['ORIENTX',0,30,4,6,4,44,89548],['PETLAS',0,0,2,0,0,2,134],['ROADCRUZA',5,1,2,0,0,8,6707],['ROYALBLACK',0,1,0,0,7,8,2899],['TORNEL',0,0,0,0,3,3,4894],['TRIANGLE',1,4,1,2,1,9,8668]];
+document.getElementById('mh').innerHTML='<tr><th>Marca</th>'+ST.map(s=>`<th class="n">${s[0].replace('AGUARDANDO ','AG. ')}</th>`).join('')+'<th class="n">Proc.</th><th class="n">Pneus</th></tr>';
+const heat=v=>v?`<span class="heat" style="background:rgba(255,106,19,${Math.min(.15+v/30*.75,.9)})">${v}</span>`:'<span class="heat" style="color:#bbb">·</span>';
+document.getElementById('mb').innerHTML=M.map(r=>`<tr><td><b>${r[0]}</b></td>${r.slice(1,6).map(v=>`<td class="n">${heat(v)}</td>`).join('')}<td class="n">${r[6]}</td><td class="n">${fmt(r[7])}</td></tr>`).join('')+'<tr class="t"><td>TOTAL</td><td class="n">15</td><td class="n">36</td><td class="n">11</td><td class="n">8</td><td class="n">33</td><td class="n">103</td><td class="n">159.735</td></tr>';
+const MD=[['175/70R13 82T TL X HP406',26026],['175/65R14 82H TL X HP406',24112],['175/70R14 84T TL X HP406',18718],['185/65R14 86H TL X HP406',12138],['185/70R14 88T TL X-HP406',8554],['175/75R13 RP203 84 T',5346],['185/60R15 RP203 84 H',5290],['185/65R15 RP203 88H',4810],['175/75R14 RP203 86 T',4433],['215/75R17.5 16PR 135/133L TL TR685',4080]];
+document.getElementById('md').innerHTML=MD.map((m,i)=>`<tr><td>${i+1}</td><td>${m[0]}</td><td class="n">${fmt(m[1])}</td><td><div class="tr"><i style="width:${m[1]/26026*100}%"></i></div></td></tr>`).join('');
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));['vendas','proc','est'].forEach(id=>document.getElementById(id).hidden=id!==b.dataset.t)});
+</script>
+</body>
+</html>
