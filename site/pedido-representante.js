@@ -4367,6 +4367,19 @@ let preCadArquivosPendentes = [];
 let preCadEnviando = false;
 const PRECAD_ANEXO_EXT = ["pdf", "jpg", "jpeg", "png", "doc", "docx", "xls", "xlsx"];
 
+// Cliente do tipo Consumo pode ser enviado sem documento; os demais tipos exigem pelo menos 1 arquivo
+function preCadDocsObrigatorios() {
+  return document.getElementById("preCadTipoCliente").value !== "CONSUMO";
+}
+function atualizarObrigDocsPreCad() {
+  const obrig = preCadDocsObrigatorios();
+  document.querySelector("#repPreCadDocs .rep-precad-obrig").style.display = obrig ? "" : "none";
+  document.getElementById("repPreCadDocsNota").textContent = obrig
+    ? "Anexe a documentação do cliente (cartão CNPJ, contrato social, comprovante de endereço…). Pelo menos 1 arquivo é obrigatório. PDF, imagem, Word ou Excel, até 10 MB cada."
+    : "Para cliente do tipo Consumo o anexo é opcional. Se quiser, anexe a documentação (PDF, imagem, Word ou Excel, até 10 MB cada).";
+  if (!obrig) mostrarErroDocsPreCad(false);
+}
+
 function mostrarErroDocsPreCad(mostrar) {
   document.getElementById("repPreCadDocsErro").style.display = mostrar ? "block" : "none";
   document.getElementById("repPreCadDocs").classList.toggle("erro", mostrar);
@@ -4469,13 +4482,17 @@ function initPreCadastroForm() {
   campoDoc.addEventListener("input", consultarDocPreCad);
   campoDoc.addEventListener("blur", consultarDocPreCad);
   document.getElementById("formPreCadastroCliente").addEventListener("reset", limparAvisoDocPreCad);
+  document.getElementById("preCadTipoCliente").addEventListener("change", atualizarObrigDocsPreCad);
+  // o reset do formulário volta o tipo ao padrão só depois do evento: atualiza no próximo ciclo
+  document.getElementById("formPreCadastroCliente").addEventListener("reset", () => setTimeout(atualizarObrigDocsPreCad, 0));
+  atualizarObrigDocsPreCad();
   document.getElementById("formPreCadastroCliente").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (preCadDocBloqueado) { toast("Esse CNPJ/CPF já está cadastrado ou em análise. Veja o aviso abaixo do campo.", 6000); return; }
     const nome = document.getElementById("preCadNome").value.trim();
     if (!nome) { toast("Informe o nome do cliente."); return; }
     if (!document.getElementById("preCadFormaPagamento").value) { toast("Escolha a forma de pagamento do cliente."); return; }
-    if (!preCadArquivosPendentes.length) { mostrarErroDocsPreCad(true); toast("Anexe pelo menos 1 documento do cliente."); return; }
+    if (preCadDocsObrigatorios() && !preCadArquivosPendentes.length) { mostrarErroDocsPreCad(true); toast("Anexe pelo menos 1 documento do cliente."); return; }
     const btnEnviar = e.target.querySelector('button[type="submit"]');
     // trava de reentrada: um segundo "submit" enquanto o primeiro ainda está em andamento não cria outro registro
     if (preCadEnviando || btnEnviar.disabled) return;
