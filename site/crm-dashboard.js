@@ -145,7 +145,8 @@ function crmDashDados() {
     return dia >= per.de && dia <= per.ate && per.meses.includes(dia.slice(0, 7));
   });
   const soma = (arr) => arr.reduce((t, r) => t + r.valor, 0);
-  const comissao = (arr) => crmFatArred(arr.reduce((t, r) => t + r.valor * crmDashPct(r.exec, r.mes) / 100, 0));
+  // cada linha é um cliente num mês: a comissão dela é arredondada e o total é a soma (a mesma conta da tela de Faturamento)
+  const comissao = (arr) => crmFatArred(arr.reduce((t, r) => t + crmFatComissaoLinha(r.valor, crmDashPct(r.exec, r.mes)), 0));
   // meta do executivo no período: a do mês digitada (mensal) ou a anual (anual)
   const metaDe = (e) => crmDash.modo === "mensal" ? per.meses.reduce((t, m) => t + (crmDash.metasMes.get(e.id + "|" + m) || 0), 0) : (crmDash.metas.get(e.id) || 0);
   // meta do time: a da equipe cadastrada quando a gestão olha todos; senão a soma dos executivos em análise

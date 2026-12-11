@@ -225,46 +225,137 @@ body.sistema-crm .sidebar-divider{display:none;}
 :root[data-theme="dark"] .crm-view tr.crm-rep-linha td{background:#10211F;}
 
 /* faturamento (Beth) */
-.crm-fat-periodo{padding:16px 18px;}
-.crm-fat-prow{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;}
-.crm-fat-ajuda{max-width:240px;margin-left:auto;line-height:1.4;}
-.crm-fat-dias-t{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft);margin:14px 0 8px;padding-top:12px;border-top:1px solid var(--line);}
-.crm-fat-dias{display:flex;gap:4px;flex-wrap:wrap;}
-.crm-fat-dias i{width:26px;height:26px;border-radius:6px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:700 9.5px 'Space Mono',monospace;color:var(--ink-soft);font-style:normal;background:var(--surface);}
+:where(#view-crm-faturamento) .note{font-size:11.5px;color:var(--ink-soft);line-height:1.45;}
+#crmFatCorpo [hidden]{display:none !important;}
+
+/* resumo do mês */
+.crm-fat-resumo{margin-bottom:14px;}
+.crm-fat-resumo .crm-mt-num{font-size:22px;white-space:nowrap;}
+.crm-fat-resumo .crm-mt-num small{font:600 12px 'Inter',sans-serif;color:var(--ink-soft);margin-left:5px;letter-spacing:0;}
+.crm-fat-resumo .crm-mt-num.o{color:var(--orange-deep);}
+.crm-fat-resumo .crm-mt-num.g{color:var(--status-good);}
+.crm-fat-resumo .crm-mt-estado{margin-top:8px;}
+
+/* período do lançamento */
+.crm-fat-periodo{padding:18px 20px;margin-bottom:14px;}
+.crm-fat-prow{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;}
+.crm-fat-prow .field{margin:0;}
+.crm-fat-ajuda{max-width:250px;margin-left:auto;}
+.crm-fat-dias-t{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft);margin:18px 0 8px;}
+.crm-fat-dias{display:grid;grid-template-columns:repeat(var(--dias,31),minmax(0,1fr));gap:3px;}
+.crm-fat-dias i{height:30px;border-radius:6px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:700 9.5px 'Space Mono',monospace;color:var(--ink-soft);font-style:normal;background:var(--surface);}
 .crm-fat-dias i.j{background:var(--black);border-color:var(--black);color:#fff;}
 .crm-fat-dias i.n{background:var(--orange);border-color:var(--orange);color:#fff;}
 .crm-fat-dias i.c{background:var(--danger);border-color:var(--danger);color:#fff;}
-.crm-fat-leg{display:flex;gap:18px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-soft);margin:10px 0 6px;}
-.crm-fat-leg b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;border:1px solid var(--line);}
+.crm-fat-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-soft);margin:10px 0 0;}
+.crm-fat-leg b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px;border:1px solid var(--line);}
 .crm-fat-leg .k1{background:var(--black);border-color:var(--black);}
 .crm-fat-leg .k2{background:var(--orange);border-color:var(--orange);}
+.crm-fat-leg .k3{background:var(--danger);border-color:var(--danger);}
+.crm-fat-lancs{margin-top:16px;border-top:1px solid var(--line);padding-top:4px;}
+.crm-fat-lancs .crm-fat-dias-t{margin:12px 0 4px;}
+.crm-fat-lanc{display:grid;grid-template-columns:12px 112px 118px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:12.5px;}
+.crm-fat-lanc:last-child{border-bottom:0;}
+.crm-fat-lanc > i{width:10px;height:10px;border-radius:3px;background:var(--black);}
+.crm-fat-lanc.corr > i{background:var(--orange);}
+.crm-fat-lanc .valor{font:700 12.5px 'Space Mono',monospace;text-align:right;}
+.crm-fat-lanc .meta{color:var(--ink-soft);font-size:11.5px;}
+.crm-fat-lanc .ac{display:flex;gap:6px;}
+.crm-fat-lanc-vazio{font-size:12.5px;padding:8px 0;}
 .crm-fat-alerta{background:var(--warning-pale);color:var(--warning);font-weight:700;padding:8px 12px;border-radius:8px;font-size:12.5px;}
-.crm-fat-exec{padding:0;overflow:hidden;margin-bottom:14px;}
-.crm-fat-ehead{display:flex;align-items:center;gap:16px;padding:12px 18px;flex-wrap:wrap;}
-.crm-fat-exec.aberto .crm-fat-ehead{background:var(--paper);border-bottom:1px solid var(--line);}
+#crmFatSobr{margin-top:12px;}
+
+/* título da lista, busca e filtros */
+.crm-fat-sec{display:flex;align-items:center;gap:12px;margin:22px 0 10px;flex-wrap:wrap;}
+.crm-fat-sec h2{font-size:15px;font-weight:800;margin:0;}
+.crm-fat-sec .note{flex:1;min-width:200px;}
+.crm-fat-barra{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;}
+.crm-fat-busca{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:6px 11px;min-width:220px;flex:0 1 280px;}
+.crm-fat-busca:focus-within{border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-pale);}
+.crm-fat-busca .ic{width:15px;height:15px;color:var(--ink-soft);flex:none;}
+.crm-fat-busca input{border:0;background:transparent;outline:0;box-shadow:none;font:inherit;font-size:13px;color:var(--ink);width:100%;padding:0;}
+.crm-fat-chip{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:6px 13px;font:700 12px 'Inter',sans-serif;cursor:pointer;}
+.crm-fat-chip:hover{border-color:var(--orange);}
+.crm-fat-chip.on{background:var(--black);border-color:var(--black);color:#fff;}
+.crm-fat-barra-esp{flex:1;}
+.crm-fat-filtro-cont{font-size:11.5px;color:var(--ink-soft);}
+
+/* cartão do executivo (e do representante): colunas fixas, iguais em todos os cartões */
+.crm-fat-exec{padding:0;overflow:hidden;margin-bottom:12px;}
+.crm-fat-ehead{display:grid;grid-template-columns:minmax(200px,1fr) 84px 124px 136px 104px auto;gap:0 16px;align-items:center;padding:14px 18px;}
+.crm-fat-ehead-rep{grid-template-columns:minmax(200px,1fr) 84px 136px 104px;}
+.crm-fat-exec.aberto .crm-fat-ehead,.crm-rep-bloco .crm-fat-ehead{background:var(--paper);border-bottom:1px solid var(--line);}
+.crm-fat-eid{display:flex;align-items:center;gap:12px;min-width:0;}
 .crm-fat-av{width:30px;height:30px;border-radius:50%;background:var(--black);color:var(--orange);font:800 10px/30px 'Inter',sans-serif;text-align:center;flex:none;}
-.crm-fat-en{flex:1;min-width:150px;}.crm-fat-en b{display:block;font-size:14px;}.crm-fat-en span{font-size:11.5px;color:var(--ink-soft);}
-.crm-fat-kv label{display:block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);margin-bottom:3px;}
-.crm-fat-kv b{font:700 13.5px 'Space Mono',monospace;}
-.crm-fat-kv b.g{color:var(--good);}.crm-fat-kv b.o{color:var(--orange-deep);}
-.crm-fat-pc{display:inline-flex;align-items:center;gap:6px;}
-.crm-fat-pct{width:62px;text-align:right;font:700 13px 'Space Mono',monospace;padding:6px 8px;}
+.crm-fat-en{min-width:0;}
+.crm-fat-en b{display:block;font-size:14.5px;}
+.crm-fat-en > span{font-size:11.5px;color:var(--ink-soft);}
+.crm-fat-en .crm-selo{margin-left:6px;font-size:10.5px;padding:1px 8px;}
+.crm-fat-kv > label:not(.crm-mt-campo){display:block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);margin-bottom:4px;text-align:right;white-space:nowrap;}
+.crm-fat-kv b{display:block;text-align:right;font:700 13.5px 'Space Mono',monospace;white-space:nowrap;}
+.crm-fat-kv b.g{color:var(--status-good);}
+.crm-fat-kv b.o{color:var(--orange-deep);}
+.crm-fat-kv b.zero{color:var(--ink-soft);font-weight:500;}
+.crm-fat-kv b.crm-fat-pc{font-weight:600;padding-top:5px;}
+.crm-fat-kv .crm-mt-campo{width:100%;padding:5px 9px;font-size:13px;white-space:nowrap;}
+.crm-fat-ehead .crm-mt-campo > span{flex:none;}
+.crm-mt-campo.crm-fat-din{width:152px;padding:5px 10px;font-size:13px;}
+/* campo preenchido, % mexido, comissão ajustada e valor inválido */
+#view-crm-faturamento .crm-mt-campo:where(:has(.crm-fat-in:not(:placeholder-shown))){border-color:var(--orange);background:var(--tint-orange);}
+#view-crm-faturamento .crm-mt-campo.mudou,#view-crm-faturamento .crm-mt-campo.ajustado{border-color:var(--orange);background:var(--tint-orange);}
+#view-crm-faturamento .crm-mt-campo.invalido{border-color:var(--danger);background:var(--danger-pale);}
+
+/* tabela de clientes */
 .crm-fat-tabela{display:none;}
 .crm-fat-exec.aberto .crm-fat-tabela{display:block;}
+.crm-fat-tabela thead th,.crm-rep-bloco thead th{padding:10px 14px;}
+.crm-fat-tabela tbody td,.crm-rep-bloco tbody td{padding:9px 14px;border-bottom:1px solid var(--line);}
+.crm-fat-tabela tbody tr:last-child td,.crm-rep-bloco tbody tr:last-child td{border-bottom:0;}
 .crm-fat-tabela th small{display:block;font-weight:600;letter-spacing:0;text-transform:none;font-size:10px;margin-top:2px;}
-.crm-fat-in{width:130px;text-align:right;font:500 12.5px 'Space Mono',monospace;padding:7px 9px;}
-.crm-fat-in:not(:placeholder-shown){border-color:var(--orange);background:var(--tint-orange);}
-.crm-fat-in.invalido,.crm-fat-pct.invalido{border-color:var(--danger);background:var(--danger-pale);}
+.crm-fat-tabela td.zero,.crm-rep-bloco td.zero{color:var(--ink-soft);opacity:.55;}
+tr[data-fatcli].tem td{background:var(--tint-orange);}
+tr[data-fatcli].tem td:first-child{box-shadow:inset 3px 0 0 var(--orange);}
 tr.crm-fat-grupo td{background:#D8F1EE;color:#0E6560;font-weight:800;}
 tr.crm-fat-filho td:first-child{padding-left:34px;}
-.crm-fat-rodape{position:sticky;bottom:0;margin-top:6px;border:1.5px solid var(--line-strong);background:var(--surface);border-radius:14px;padding:12px 18px;display:flex;gap:22px;align-items:center;flex-wrap:wrap;}
-.crm-fat-rodape .crm-fat-kv b{font-size:17px;}
-.crm-fat-nt{max-width:230px;line-height:1.4;margin-right:auto;}
-.crm-fat-erro{display:none;color:var(--danger);font-weight:700;flex-basis:100%;order:9;}
+
+/* aviso: o faturamento do cliente mudou depois que a comissão do representante foi salva */
+.crm-fat-aviso{display:flex;gap:10px;align-items:flex-start;background:var(--warning-pale);color:var(--warning);padding:10px 18px;font-size:12.5px;line-height:1.45;border-bottom:1px solid var(--line);}
+.crm-fat-aviso b{font-weight:800;}
+.crm-fat-rep-mud{display:block;font-size:11px;color:var(--warning);font-weight:700;margin-top:2px;}
+tr.crm-fat-mudou td:first-child{box-shadow:inset 3px 0 0 var(--warning);}
+
+/* rodapé fixo */
+.crm-fat-rodape{position:sticky;bottom:12px;z-index:5;margin-top:6px;display:flex;align-items:center;gap:20px 26px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line-strong);border-radius:14px;padding:12px 18px;box-shadow:0 12px 30px -14px rgba(0,0,0,.4);}
+.crm-fat-rod-tot{display:flex;gap:26px;flex-wrap:wrap;}
+.crm-fat-rod-tot label{display:block;font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);margin-bottom:3px;}
+.crm-fat-rod-tot b{font:700 17px 'Space Mono',monospace;}
+.crm-fat-rod-tot b.o{color:var(--orange-deep);}
+.crm-fat-rod-tot small{display:block;font-size:11px;font-weight:700;color:var(--status-good);margin-top:2px;min-height:14px;}
+.crm-fat-rod-btn{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;}
+.crm-fat-erro{display:none;color:var(--danger);font-weight:700;flex-basis:100%;order:9;font-size:12.5px;}
+.crm-fat-rodnota{margin:10px 4px 0;}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]) tr.crm-fat-grupo td{background:#12332F;color:#7FD6CD;}
 }
 :root[data-theme="dark"] tr.crm-fat-grupo td{background:#12332F;color:#7FD6CD;}
+
+/* telas estreitas: o cabeçalho do executivo vira 3 colunas, depois 2 */
+@media (max-width:900px){
+  .crm-fat-ehead,.crm-fat-ehead-rep{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;}
+  .crm-fat-eid{grid-column:1/-1;}
+  .crm-fat-ehead > button{grid-column:1/-1;justify-self:start;}
+  .crm-fat-lanc{grid-template-columns:12px 1fr auto;row-gap:4px;}
+  .crm-fat-lanc .meta{grid-column:2/-1;grid-row:2;}
+  .crm-fat-lanc .ac{grid-column:2/-1;grid-row:3;}
+  .crm-fat-ajuda{margin-left:0;max-width:none;}
+  .crm-fat-rod-btn{margin-left:0;}
+}
+@media (max-width:560px){
+  .crm-fat-ehead,.crm-fat-ehead-rep{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .crm-fat-kv > label:not(.crm-mt-campo),.crm-fat-kv b{text-align:left;}
+  .crm-fat-rod-tot{gap:18px;}
+  .crm-fat-rod-btn .btn{flex:1 1 100%;}
+}
 
 /* relatório de comissão em PDF (mesmo mecanismo do romaneio: #reportPrintArea + window.print) */
 .print-comissao{font-family:'Inter',sans-serif;color:#0b0b0b;page:comissao;}
@@ -285,12 +376,7 @@ tr.crm-fat-filho td:first-child{padding-left:34px;}
   @bottom-left{content:"Relatório de comissão"; font:8pt 'Inter',sans-serif; color:#5a5a55;}
   @bottom-right{content:"Pág. " counter(page); font:8pt 'Inter',sans-serif; color:#5a5a55;}
 }
-.crm-fat-in,.crm-fat-pct{border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);}
-.crm-fat-in:focus,.crm-fat-pct:focus{outline:0;border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-pale);}
-.crm-fat-in:disabled{opacity:.6;}
-
 /* correção de lançamento do faturamento */
-.crm-fat-lanc{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .crm-fat-faixa{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;background:var(--warning-pale);color:var(--warning);padding:10px 16px;border-radius:10px;margin-bottom:12px;font-size:12.5px;}
 
 /* cliente nos dois sistemas: bloco que abre sob a caixa "também compra no outro sistema" */
@@ -455,10 +541,7 @@ tr.crm-rel-sub td{font-weight:800;border-top:2px solid var(--line-strong,#111);}
 /* Painel do representante e comissão dos representantes (Faturamento) */
 .crm-rep-bloco{padding:0;overflow:hidden;margin-bottom:14px;}
 .crm-rep-titulo{margin-top:26px;}
-.crm-rep-in{width:130px;text-align:right;font:500 12.5px 'Space Mono',monospace;padding:7px 9px;}
-.crm-rep-in.ajustado{border-color:var(--orange);background:var(--tint-orange);}
-.crm-rep-in.invalido{border-color:var(--danger);background:var(--danger-pale);}
-.crm-rep-aj{font-size:11px;color:var(--orange-deep);margin-left:6px;}
+.crm-rep-aj{font-size:10.5px;font-weight:700;color:var(--orange-deep);background:var(--orange-pale);border-radius:99px;padding:1px 8px;margin-left:8px;}
 .crm-rep-acoes{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);}
 .crm-rep-acoes .note{flex:1;min-width:220px;}
 .crm-rep-link{display:flex;flex-direction:column;gap:12px;}

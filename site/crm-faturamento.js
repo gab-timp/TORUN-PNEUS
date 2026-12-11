@@ -20,7 +20,9 @@ const crmFat = {
   salvando: false,
   cache: new Map(),   // última busca por sistema|mês: a tela abre na hora com ela e atualiza por trás
   editando: null,     // id do lançamento em correção (null = lançamento novo)
-  execs: []         // estrutura montada na tela (executivo > clientes e representantes)
+  execs: [],          // estrutura montada na tela (executivo > clientes e representantes)
+  base: "",           // retrato dos valores nos campos logo depois de desenhar (na correção, os do lançamento aberto)
+  filtro: { busca: "", soValor: false } // busca de cliente e "só com valor": valem para todos os executivos
 };
 
 function crmPodeVerFaturamento() { const p = crmPapelEfetivo(); return currentUserIsAdmin || p === "financeiro" || p === "gestao"; }
@@ -46,6 +48,26 @@ const crmFatData = (mes, dia) => `${mes}-${String(dia).padStart(2, "0")}`;
 const crmFatDia = (iso) => Number(String(iso).slice(8, 10)) || 0;
 const crmFatDM = (iso) => `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}`;
 const crmFatArred = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+// comissão de uma linha: total do mês do cliente x % do executivo, arredondada ao centavo
+const crmFatComissaoLinha = (total, pct) => crmFatArred(total * pct / 100);
+// comissão do executivo = soma das comissões já arredondadas de cada cliente (a conta fecha na tela, no relatório e no Dashboard)
+const crmFatComissaoExec = (totais, pct) => crmFatArred(totais.reduce((t, v) => t + crmFatComissaoLinha(v, pct), 0));
+// tira acento e caixa: digitar "brasilia" acha "Pneus Brasília"
+const crmFatNorm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
+// a linha do cliente aparece? Bate com a busca e, no "só com valor", tem valor já lançado no mês ou digitado agora
+function crmFatLinhaVisivel(nome, ja, novo, filtro) {
+  if (filtro.busca && !crmFatNorm(nome).includes(crmFatNorm(filtro.busca))) return false;
+  if (filtro.soValor && !(ja > 0 || novo > 0)) return false;
+  return true;
+}
+
+// % que mudaram desde o que está salvo (executivo sem % salvo conta como 0)
+function crmFatPercentuaisAlterados(salvo, novo) {
+  const r = [];
+  novo.forEach((p, id) => { if ((salvo.has(id) ? salvo.get(id) : 0) !== p) r.push({ executivo_user_id: id, percentual: p }); });
+  return r;
+}
 
 /* ---------------- carga ---------------- */
 
@@ -86,8 +108,22 @@ const crmFatAssinatura = (d) => JSON.stringify([d.lanc, d.itens, [...d.pct]]);
 // há algo digitado que uma atualização por trás não pode apagar (valor de cliente ou % de comissão mexido)
 function crmFatTemDigitado() {
   if ([...document.querySelectorAll("#crmFatCorpo .crm-fat-in")].some(i => i.value.trim())) return true;
-  for (const [k, v] of crmFat.pctNovo) if (crmFat.pct.get(k) !== v) return true;
-  return false;
+  return crmFatPercentuaisAlterados(crmFat.pct, crmFat.pctNovo).length > 0;
+}
+
+// o que a pessoa digitou nos clientes (o valor, não o texto: "7.400" e "7.400,00" são o mesmo)
+const crmFatValores = () => JSON.stringify([...document.querySelectorAll("#crmFatCorpo .crm-fat-in")].map(i => crmFatLerValor(i.value)));
+
+// há algo digitado que ainda não foi salvo? Na correção os valores do lançamento já vêm nos campos: só conta o que mudou
+function crmFatTemAlteracao() {
+  if (!document.querySelector("#crmFatCorpo .crm-fat-in")) return false;
+  return crmFatValores() !== crmFat.base || crmFatPercentuaisAlterados(crmFat.pct, crmFat.pctNovo).length > 0;
+}
+
+// antes de trocar de mês, abrir outra correção ou cancelar a correção: o que foi digitado se perde, então pergunta
+function crmFatConfirmarDescarte() {
+  if (!crmFatTemAlteracao()) return Promise.resolve(true);
+  return confirmModal("Descartar o que foi digitado?", "Há valores ou percentuais digitados que ainda não foram salvos. Se continuar, eles se perdem.", "Descartar", "Continuar editando");
 }
 
 // quem aparece na tela: clientes efetivos da carteira do sistema aberto, por executivo (prospect e representante não faturam)
@@ -159,6 +195,7 @@ function crmFatDesenhar() {
   crmFat.execs = crmFatEstrutura();
   if (!crmFat.execs.length) {
     corpo.innerHTML = `<div class="card"><div class="empty-state">Nenhum cliente efetivo na carteira ${CRM_SISTEMAS[crmSistemaAtual()] ? "do " + CRM_SISTEMAS[crmSistemaAtual()] : ""} ainda. Prospects e representantes não faturam.</div></div>`;
+    crmFat.base = "";
     return;
   }
   if (!crmFat.aberto.size) crmFat.aberto.add(crmFat.execs[0].id);
@@ -168,6 +205,8 @@ function crmFatDesenhar() {
   corpo.innerHTML = crmFatHtml();
   crmFatAtualizarPeriodo();
   crmFatCalcular();
+  crmFatAplicarFiltro();
+  crmFat.base = crmFatValores(); // retrato do que os campos têm agora: só o que mudar depois disso conta como "não salvo"
   if (typeof crmRepComDesenhar === "function") crmRepComDesenhar(); // comissão dos representantes (crm-representante.js)
 }
 
@@ -186,14 +225,40 @@ function crmFatSugerirPeriodo(avisar) {
   crmFat.de = crmFatData(mes, de); crmFat.ate = crmFatData(mes, ateDia);
 }
 
+// quantos dias do mês já têm lançamento (dias que se sobrepõem contam uma vez só)
+function crmFatDiasLancados() {
+  const s = new Set();
+  crmFatOutros().forEach(l => { for (let d = crmFatDia(l.de); d <= crmFatDia(l.ate); d++) s.add(d); });
+  return s.size;
+}
+
 function crmFatHtml() {
   const edita = crmPodeLancarFaturamento();
   const mes = crmFat.mes, ultimo = crmFatUltimoDia(mes);
+  const nomeMes = CRM_MESES_NOME[Number(mes.slice(5, 7)) - 1].toLowerCase();
   const dias = Array.from({ length: ultimo }, (_, i) => `<i data-fatdia="${i + 1}">${String(i + 1).padStart(2, "0")}</i>`).join("");
-  const lanc = crmFat.lanc.length
-    ? crmFat.lanc.map(l => `<span class="crm-fat-lanc"><b class="k1"></b>${l.id === crmFat.editando ? "Em correção" : "Já lançado"}: ${crmFatLancTrecho(l)} · ${escapeHtml(formatMoney(l.total))} · salvo em ${crmFatDM(crmDiaLocal(l.quando))} às ${crmHoraLocal(l.quando)}${l.por ? ", por " + escapeHtml(l.por) : ""}${edita ? ` <button type="button" class="btn small outline" data-fatabrir="${escapeAttr(l.id)}" ${l.id === crmFat.editando ? "disabled" : ""}>Abrir</button> <button type="button" class="btn small outline" data-fatexcluir="${escapeAttr(l.id)}">Excluir</button>` : ""}</span>`).join("")
-    : `<span class="muted">Nenhum lançamento neste mês ainda.</span>`;
   const emCorrecao = crmFat.editando && crmFat.lanc.find(l => l.id === crmFat.editando);
+  const ultimoAte = crmFatOutros().reduce((m, l) => l.ate > m ? l.ate : m, "");
+  const fechado = !!ultimoAte && crmFatDia(ultimoAte) >= ultimo;
+
+  // resumo do mês: números que antes só apareciam no rodapé
+  const resumo = `
+    <div class="crm-mt-resumo ${edita ? "crm-mt-resumo-4 " : ""}crm-fat-resumo">
+      <div class="crm-mt-bloco"><div class="crm-mt-rot">Faturamento do mês</div><div class="crm-mt-num" id="crmFatResFat"></div><div class="crm-mt-sub" id="crmFatResFatSub"></div></div>
+      <div class="crm-mt-bloco"><div class="crm-mt-rot">Comissão total</div><div class="crm-mt-num o" id="crmFatResCom"></div><div class="crm-mt-sub">soma da comissão de cada cliente (faturamento × % do executivo)</div></div>
+      ${edita ? `<div class="crm-mt-bloco"><div class="crm-mt-rot">Neste lançamento</div><div class="crm-mt-num g" id="crmFatResNovo"></div><div class="crm-mt-sub" id="crmFatResNovoSub"></div></div>` : ""}
+      <div class="crm-mt-bloco"><div class="crm-mt-rot">Dias já lançados</div><div class="crm-mt-num">${crmFatDiasLancados()}<small>de ${ultimo}</small></div><div><span class="crm-mt-estado ${fechado ? "crm-mt-ok" : "crm-mt-ne"}">● ${fechado ? "Mês fechado" : "Mês parcial"}</span></div></div>
+    </div>`;
+
+  const lancLinhas = crmFat.lanc.length
+    ? crmFat.lanc.map(l => {
+      const corr = l.id === crmFat.editando;
+      return `<div class="crm-fat-lanc ${corr ? "corr" : ""}"><i></i><b>${crmFatLancTrecho(l)}</b><span class="valor">${escapeHtml(formatMoney(l.total))}</span>
+        <span class="meta">${corr ? '<span class="crm-selo crm-selo-novo">Em correção</span> ' : ""}salvo em ${crmFatDM(crmDiaLocal(l.quando))} às ${crmHoraLocal(l.quando)}${l.por ? ", por " + escapeHtml(l.por) : ""}</span>
+        <span class="ac">${edita ? `<button type="button" class="btn small outline" data-fatabrir="${escapeAttr(l.id)}" ${corr ? "disabled" : ""}>Abrir</button><button type="button" class="btn small danger" data-fatexcluir="${escapeAttr(l.id)}">Excluir</button>` : ""}</span></div>`;
+    }).join("")
+    : `<div class="muted crm-fat-lanc-vazio">Nenhum lançamento neste mês ainda.</div>`;
+
   const faixa = emCorrecao ? `
     <div class="crm-fat-faixa" role="status"><span>Corrigindo o lançamento de <b>${crmFatLancTrecho(emCorrecao)}</b>. Ao salvar, ele é substituído pelos valores abaixo. “Já lançado no mês” não conta este lançamento.</span><button type="button" class="btn small outline" id="crmFatCancelar">Cancelar correção</button></div>` : "";
   const periodo = faixa + `
@@ -204,9 +269,10 @@ function crmFatHtml() {
         ${edita ? `<button type="button" class="btn small outline" id="crmFatUlt">Depois do último lançamento</button><button type="button" class="btn small outline" id="crmFatMesTodo">Mês todo</button>` : ""}
         <div class="note crm-fat-ajuda">${edita ? "Você decide o período: pode ser de 01 a 05, de 06 a 07, o que fizer sentido para o lançamento." : "Só o financeiro e o Administrador lançam e editam o faturamento."}</div>
       </div>
-      <div class="crm-fat-dias-t">Dias de ${CRM_MESES_NOME[Number(mes.slice(5, 7)) - 1].toLowerCase()}</div>
-      <div class="crm-fat-dias" id="crmFatDias" aria-label="Dias do mês">${dias}</div>
-      <div class="crm-fat-leg">${lanc}${edita ? `<span><b class="k2"></b><span id="crmFatLegNovo"></span></span>` : ""}<span><b></b>Sem lançamento</span></div>
+      <div class="crm-fat-dias-t">Dias de ${nomeMes}</div>
+      <div class="crm-fat-dias" id="crmFatDias" style="--dias:${ultimo}" aria-label="Dias do mês">${dias}</div>
+      <div class="crm-fat-leg"><span><b class="k1"></b>Já lançado</span>${edita ? `<span><b class="k2"></b><span id="crmFatLegNovo"></span></span>` : ""}<span><b class="k3"></b>Sobreposto</span><span><b></b>Sem lançamento</span></div>
+      <div class="crm-fat-lancs"><div class="crm-fat-dias-t">Lançamentos de ${nomeMes} (${crmFat.lanc.length})</div>${lancLinhas}</div>
       <div class="note" id="crmFatSobr"></div>
     </div>`;
 
@@ -217,8 +283,8 @@ function crmFatHtml() {
       const atual = crmFat.editando ? crmFat.itens.find(i => i.lanc === crmFat.editando && i.cliente === nome) : null;
       return `<tr class="${filho ? "crm-fat-filho" : ""}" data-fatcli="${escapeAttr(nome)}" data-ja="${ja}" data-exec="${escapeAttr(e.id)}" data-rep="${escapeAttr(filho || "")}">
         <td>${escapeHtml(nome)}</td>
-        <td class="num mono">${formatMoney(ja)}</td>
-        <td class="num"><input type="text" inputmode="decimal" class="crm-fat-in" data-fatin="${escapeAttr(nome)}" value="${atual ? escapeAttr(crmNumParaBR(atual.valor)) : ""}" placeholder="0,00" aria-label="Faturado por ${escapeAttr(nome)} neste lançamento" ${edita ? "" : "disabled"}></td>
+        <td class="num mono ${ja ? "" : "zero"}">${ja ? formatMoney(ja) : "—"}</td>
+        <td class="num"><label class="crm-mt-campo crm-fat-din"><span>R$</span><input type="text" inputmode="decimal" class="crm-fat-in" data-fatin="${escapeAttr(nome)}" value="${atual ? escapeAttr(crmNumParaBR(atual.valor)) : ""}" placeholder="0,00" aria-label="Faturado por ${escapeAttr(nome)} neste lançamento" ${edita ? "" : "disabled"}></label></td>
         <td class="num mono crm-fat-tot"></td>
         <td class="num mono crm-fat-com"></td>
       </tr>`;
@@ -232,10 +298,12 @@ function crmFatHtml() {
     return `
       <div class="card crm-fat-exec ${aberto ? "aberto" : ""}" data-fatexec="${escapeAttr(e.id)}">
         <div class="crm-fat-ehead">
-          <div class="crm-fat-av">${escapeHtml(e.nome.split(/\s+/).map(p => p[0]).slice(0, 2).join("").toUpperCase())}</div>
-          <div class="crm-fat-en"><b>${escapeHtml(e.nome)}</b><span>${e.clientes.length} ${e.clientes.length === 1 ? "cliente" : "clientes"}</span></div>
-          <div class="crm-fat-kv"><label for="crmFatPct${i}">% de comissão</label>
-            ${edita ? `<span class="crm-fat-pc"><input type="text" inputmode="decimal" class="crm-fat-pct" id="crmFatPct${i}" data-fatpct="${escapeAttr(e.id)}" value="${escapeAttr(pctVal)}" aria-label="% de comissão de ${escapeAttr(e.nome)}"> %</span>` : `<b>${escapeHtml(pctVal)} %</b>`}</div>
+          <div class="crm-fat-eid">
+            <div class="crm-fat-av">${escapeHtml(e.nome.split(/\s+/).map(p => p[0]).slice(0, 2).join("").toUpperCase())}</div>
+            <div class="crm-fat-en"><b>${escapeHtml(e.nome)}</b><span>${e.clientes.length} ${e.clientes.length === 1 ? "cliente" : "clientes"} · <span class="crm-fat-cont">0</span> com valor</span></div>
+          </div>
+          <div class="crm-fat-kv"><label for="crmFatPct${i}">% comissão</label>
+            ${edita ? `<label class="crm-mt-campo"><input type="text" inputmode="decimal" class="crm-fat-pct" id="crmFatPct${i}" data-fatpct="${escapeAttr(e.id)}" value="${escapeAttr(pctVal)}" aria-label="% de comissão de ${escapeAttr(e.nome)}"><span>%</span></label>` : `<b class="crm-fat-pc">${escapeHtml(pctVal)} %</b>`}</div>
           <div class="crm-fat-kv"><label>Neste lançamento</label><b class="g crm-fat-nl"></b></div>
           <div class="crm-fat-kv"><label>Faturamento do mês</label><b class="crm-fat-fm"></b></div>
           <div class="crm-fat-kv"><label>Comissão</label><b class="o crm-fat-cs"></b></div>
@@ -248,16 +316,33 @@ function crmFatHtml() {
       </div>`;
   }).join("");
 
+  const todosAbertos = crmFat.execs.every(e => crmFat.aberto.has(e.id));
+  const secao = `
+    <div class="crm-fat-sec"><h2>Por executivo</h2><span class="note">Digite quanto cada cliente faturou no período escolhido acima.</span></div>
+    <div class="crm-fat-barra">
+      <label class="crm-fat-busca"><svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="crmFatBusca" placeholder="Buscar cliente" value="${escapeAttr(crmFat.filtro.busca)}" autocomplete="off" aria-label="Buscar cliente"></label>
+      <button type="button" class="crm-fat-chip ${crmFat.filtro.soValor ? "on" : ""}" id="crmFatSoValor" aria-pressed="${crmFat.filtro.soValor}">Só com valor</button>
+      <span class="crm-fat-filtro-cont" id="crmFatContFiltro"></span>
+      <span class="crm-fat-barra-esp"></span>
+      <button type="button" class="btn small outline" id="crmFatTodos" data-acao="${todosAbertos ? "fechar" : "abrir"}">${todosAbertos ? "Recolher todos" : "Abrir todos"}</button>
+      ${edita ? `<button type="button" class="btn small outline" id="crmFatSalvarPct" disabled title="Grava só os percentuais deste mês, sem criar lançamento">Salvar percentuais</button>` : ""}
+    </div>
+    <div class="card crm-fat-vazio" id="crmFatVazio" hidden><div class="empty-state">Nenhum cliente com esses filtros. <button type="button" class="btn small outline" id="crmFatLimpar">Limpar filtros</button></div></div>`;
+
   const rodape = `
     <div class="crm-fat-rodape">
-      <div class="crm-fat-kv"><label>Total geral do mês</label><b id="crmFatTg"></b></div>
-      <div class="crm-fat-kv"><label>Comissão total</label><b class="o" id="crmFatCt"></b></div>
-      <div class="note crm-fat-nt">${edita ? (crmEhAdminCrm() ? "Você edita esta tela como Administrador. Gestores e executivos veem o resultado no Dashboard." : "Só a Beth edita esta tela. Gestores e executivos veem o resultado no Dashboard.") : "Só o financeiro e o Administrador editam esta tela."}</div>
+      <div class="crm-fat-rod-tot">
+        <div><label>Total do mês</label><b id="crmFatTg"></b><small id="crmFatRodNovo"></small></div>
+        <div><label>Comissão total</label><b class="o" id="crmFatCt"></b><small></small></div>
+      </div>
+      <div class="crm-fat-rod-btn">
+        <button type="button" class="btn outline" id="crmFatRelatorio">Relatório do mês</button>
+        ${edita ? `<button type="button" class="btn outline" id="crmFatSalvar">${crmFat.editando ? "Salvar correção" : "Salvar lançamento"}</button><button type="button" class="btn primary" id="crmFatSalvarRel">${crmFat.editando ? "Salvar correção e gerar relatório" : "Salvar e gerar relatório"}</button>` : ""}
+      </div>
       <div class="note crm-fat-erro" id="crmFatErro" role="alert"></div>
-      <button type="button" class="btn outline" id="crmFatRelatorio">Relatório do mês</button>
-      ${edita ? `<button type="button" class="btn outline" id="crmFatSalvar">${crmFat.editando ? "Salvar correção" : "Salvar lançamento"}</button><button type="button" class="btn primary" id="crmFatSalvarRel">${crmFat.editando ? "Salvar correção e gerar relatório" : "Salvar e gerar relatório"}</button>` : ""}
-    </div>`;
-  return periodo + blocos + rodape;
+    </div>
+    <div class="note crm-fat-rodnota">${edita ? (crmEhAdminCrm() ? "Você edita esta tela como Administrador. Gestores e executivos veem o resultado no Dashboard." : "Só a Beth edita esta tela. Gestores e executivos veem o resultado no Dashboard.") : "Só o financeiro e o Administrador editam esta tela."}</div>`;
+  return resumo + periodo + secao + blocos + rodape;
 }
 
 /* ---------------- cálculo ao vivo ---------------- */
@@ -283,23 +368,28 @@ function crmFatCalcular() {
   const mm = crmFat.mes.slice(5, 7);
   const perJa = maxSalvo ? `01/${mm} a ${crmFatDM(maxSalvo)}` : "";
   const perTot = maxTotal ? `01/${mm} a ${crmFatDM(maxTotal)}` : "";
-  let totalGeral = 0, comTotal = 0;
+  // valor zerado vira "—": a coluna fica limpa e os números de verdade aparecem
+  const valor = (el, n, mais) => { el.textContent = n ? (mais ? "+ " : "") + formatMoney(n) : "—"; el.classList.toggle("zero", !n); };
+  let totalGeral = 0, comTotal = 0, novoGeral = 0, clientesNovos = 0, pctMudou = 0;
   raiz.querySelectorAll(".crm-fat-exec").forEach(bloco => {
     const id = bloco.dataset.fatexec;
     const pct = crmFat.pctNovo.has(id) ? crmFat.pctNovo.get(id) : 0;
-    let nl = 0, fm = 0;
+    let nl = 0, fm = 0, cs = 0, comValor = 0;
     const grupos = new Map();
     bloco.querySelectorAll("tr[data-fatcli]").forEach(tr => {
       const ja = Number(tr.dataset.ja) || 0;
       const inp = tr.querySelector(".crm-fat-in");
       const v = crmFatLerValor(inp.value);
+      inp.closest("label").classList.toggle("invalido", v === null);
       inp.classList.toggle("invalido", v === null);
       const novo = v === null ? 0 : v;
       const tot = ja + novo;
-      const com = crmFatArred(tot * pct / 100);
-      tr.querySelector(".crm-fat-tot").textContent = formatMoney(tot);
-      tr.querySelector(".crm-fat-com").textContent = formatMoney(com);
-      nl += novo; fm += tot;
+      const com = crmFatComissaoLinha(tot, pct);
+      tr.classList.toggle("tem", novo > 0);
+      valor(tr.querySelector(".crm-fat-tot"), tot);
+      valor(tr.querySelector(".crm-fat-com"), com);
+      nl += novo; fm += tot; cs += com;
+      if (novo > 0) comValor++;
       if (tr.dataset.rep) {
         const g = grupos.get(tr.dataset.rep) || { ja: 0, novo: 0, tot: 0, com: 0 };
         g.ja += ja; g.novo += novo; g.tot += tot; g.com += com;
@@ -308,23 +398,81 @@ function crmFatCalcular() {
     });
     bloco.querySelectorAll("tr[data-fatgrp]").forEach(tr => {
       const g = grupos.get(tr.dataset.fatgrp) || { ja: 0, novo: 0, tot: 0, com: 0 };
-      tr.querySelector(".g-ja").textContent = formatMoney(g.ja);
-      tr.querySelector(".g-novo").textContent = (g.novo ? "+ " : "") + formatMoney(g.novo);
-      tr.querySelector(".g-tot").textContent = formatMoney(g.tot);
-      tr.querySelector(".g-com").textContent = formatMoney(crmFatArred(g.com));
+      valor(tr.querySelector(".g-ja"), g.ja);
+      valor(tr.querySelector(".g-novo"), g.novo, true);
+      valor(tr.querySelector(".g-tot"), g.tot);
+      valor(tr.querySelector(".g-com"), crmFatArred(g.com));
     });
-    const cs = crmFatArred(fm * pct / 100);
-    bloco.querySelector(".crm-fat-nl").textContent = (nl ? "+ " : "") + formatMoney(nl);
+    cs = crmFatArred(cs); // total do executivo = soma das linhas (cada uma já arredondada)
+    valor(bloco.querySelector(".crm-fat-nl"), nl, true);
     bloco.querySelector(".crm-fat-fm").textContent = formatMoney(fm);
     bloco.querySelector(".crm-fat-cs").textContent = formatMoney(cs);
+    bloco.querySelector(".crm-fat-cont").textContent = comValor;
     bloco.querySelector(".crm-fat-pja").textContent = perJa;
     bloco.querySelector(".crm-fat-pnl").textContent = perNovo;
     bloco.querySelector(".crm-fat-ptot").textContent = perTot;
     bloco.querySelector(".crm-fat-ppct").textContent = `(${String(pct).replace(".", ",")}%)`;
-    totalGeral += fm; comTotal += cs;
+    // % mexido e ainda não salvo: o campo fica destacado (o botão "Salvar percentuais" grava)
+    const campoPct = bloco.querySelector(".crm-fat-pct");
+    const mudou = crmFatPercentuaisAlterados(crmFat.pct, new Map([[id, pct]])).length > 0;
+    if (campoPct) campoPct.closest("label").classList.toggle("mudou", mudou);
+    if (mudou) pctMudou++;
+    totalGeral += fm; comTotal += cs; novoGeral += nl; clientesNovos += comValor;
   });
-  document.getElementById("crmFatTg").textContent = formatMoney(totalGeral);
-  document.getElementById("crmFatCt").textContent = formatMoney(crmFatArred(comTotal));
+  const texto = (idEl, t) => { const el = document.getElementById(idEl); if (el) el.textContent = t; };
+  texto("crmFatResFat", formatMoney(totalGeral));
+  texto("crmFatResFatSub", maxTotal ? `de 01/${mm} a ${crmFatDM(maxTotal)}` : "sem lançamentos ainda");
+  texto("crmFatResCom", formatMoney(crmFatArred(comTotal)));
+  texto("crmFatResNovo", novoGeral ? formatMoney(novoGeral) : "—");
+  texto("crmFatResNovoSub", `${perNovo} · ${clientesNovos} ${clientesNovos === 1 ? "cliente" : "clientes"}`);
+  texto("crmFatRodNovo", novoGeral ? `inclui + ${formatMoney(novoGeral)} deste lançamento` : "");
+  texto("crmFatTg", formatMoney(totalGeral));
+  texto("crmFatCt", formatMoney(crmFatArred(comTotal)));
+  const btnPct = document.getElementById("crmFatSalvarPct");
+  if (btnPct && !crmFat.salvando) { btnPct.disabled = !pctMudou; btnPct.textContent = pctMudou ? `Salvar percentuais (${pctMudou})` : "Salvar percentuais"; }
+}
+
+// busca de cliente e "só com valor": escondem linhas e executivos sem resultado (os valores digitados continuam nos campos)
+function crmFatAplicarFiltro() {
+  const raiz = document.getElementById("crmFatCorpo");
+  if (!raiz || !raiz.querySelector(".crm-fat-exec")) return;
+  const f = crmFat.filtro, ativo = !!f.busca.trim() || f.soValor;
+  let achados = 0;
+  raiz.querySelectorAll(".crm-fat-exec").forEach(card => {
+    const linhas = [...card.querySelectorAll("tr[data-fatcli]")];
+    let visiveis = 0;
+    linhas.forEach(tr => {
+      const v = crmFatLerValor(tr.querySelector(".crm-fat-in").value);
+      const ok = crmFatLinhaVisivel(tr.dataset.fatcli, Number(tr.dataset.ja) || 0, v === null ? 0 : v, f);
+      tr.hidden = !ok;
+      if (ok) visiveis++;
+    });
+    card.querySelectorAll("tr[data-fatgrp]").forEach(g => { g.hidden = !linhas.some(tr => tr.dataset.rep === g.dataset.fatgrp && !tr.hidden); });
+    card.hidden = ativo && !visiveis;
+    achados += visiveis;
+    // com filtro ligado, o executivo que tem resultado abre sozinho
+    crmFatMostrarExec(card, crmFat.aberto.has(card.dataset.fatexec) || (ativo && visiveis > 0));
+  });
+  const vazio = document.getElementById("crmFatVazio");
+  if (vazio) vazio.hidden = !(ativo && achados === 0);
+  const cont = document.getElementById("crmFatContFiltro");
+  if (cont) cont.textContent = ativo ? `${achados} ${achados === 1 ? "cliente" : "clientes"}` : "";
+}
+
+// abre ou fecha a lista de clientes de um executivo na tela (sem mexer no que a pessoa escolheu abrir)
+function crmFatMostrarExec(card, abre) {
+  card.classList.toggle("aberto", abre);
+  const t = card.querySelector("[data-fattoggle]");
+  if (t) { t.textContent = abre ? "Ocultar clientes" : "Mostrar clientes"; t.setAttribute("aria-expanded", String(abre)); }
+}
+
+// o botão "Abrir todos / Recolher todos" acompanha o estado dos executivos
+function crmFatAtualizarTodos() {
+  const b = document.getElementById("crmFatTodos");
+  if (!b) return;
+  const todos = crmFat.execs.length > 0 && crmFat.execs.every(e => crmFat.aberto.has(e.id));
+  b.dataset.acao = todos ? "fechar" : "abrir";
+  b.textContent = todos ? "Recolher todos" : "Abrir todos";
 }
 
 // faixa de dias, legenda e o aviso de sobreposição (só avisa: quem decide é a Beth)
@@ -395,12 +543,37 @@ async function crmFatSalvar(gerarRelatorio) {
   if (gerarRelatorio) crmFatImprimir();
 }
 
+// "Salvar percentuais": grava só o % de comissão do mês (dos executivos que mudaram), sem criar lançamento
+async function crmFatSalvarPercentuais() {
+  if (crmFat.salvando || !crmPodeLancarFaturamento()) return;
+  crmFatErro("");
+  if (document.querySelector("#crmFatCorpo .crm-fat-pct.invalido")) { crmFatErro("Corrija o percentual em vermelho (entre 0 e 100) antes de salvar."); return; }
+  const mudados = crmFatPercentuaisAlterados(crmFat.pct, crmFat.pctNovo);
+  if (!mudados.length) return;
+  crmFat.salvando = true;
+  const btn = document.getElementById("crmFatSalvarPct");
+  if (btn) btn.disabled = true;
+  const { error } = await sb.rpc("crm_salvar_percentuais_comissao", { p_sistema: crmSistemaAtual(), p_mes: crmFat.mes + "-01", p_percentuais: mudados });
+  crmFat.salvando = false;
+  if (error) {
+    crmFatErro("Não foi possível salvar os percentuais: " + error.message);
+    crmFatCalcular();
+    return;
+  }
+  crmFat.pct = new Map(crmFat.pctNovo);
+  crmFat.cache.clear();
+  toast(`Percentuais de ${CRM_MESES_NOME[Number(crmFat.mes.slice(5, 7)) - 1].toLowerCase()} salvos. Nenhum lançamento foi criado.`);
+  crmFatCalcular();
+}
+
 async function crmFatExcluir(id) {
   if (crmFat.salvando || !crmPodeLancarFaturamento()) return;
   const l = crmFat.lanc.find(x => x.id === id);
   if (!l) return;
   const n = new Set(crmFat.itens.filter(i => i.lanc === id).map(i => i.cliente)).size;
-  const ok = await confirmModal("Excluir lançamento", `Excluir o lançamento de ${crmFatLancTrecho(l)} (${formatMoney(l.total)}, ${n} ${n === 1 ? "cliente" : "clientes"})? O valor sai do faturamento do mês e da comissão. Não dá para desfazer; para refazer, é só lançar de novo.`, "Excluir");
+  // a tela é redesenhada depois de excluir: o que estava digitado e não salvo se perde junto
+  const aviso = crmFatTemAlteracao() ? " Os valores digitados e ainda não salvos também serão descartados." : "";
+  const ok = await confirmModal("Excluir lançamento", `Excluir o lançamento de ${crmFatLancTrecho(l)} (${formatMoney(l.total)}, ${n} ${n === 1 ? "cliente" : "clientes"})? O valor sai do faturamento do mês e da comissão. Não dá para desfazer; para refazer, é só lançar de novo.${aviso}`, "Excluir");
   if (!ok) return;
   crmFat.salvando = true;
   const { error } = await sb.rpc("crm_excluir_lancamento", { p_id: id });
@@ -427,7 +600,8 @@ function crmFatRelatorioHtml() {
     const pct = crmFat.pct.has(e.id) ? crmFat.pct.get(e.id) : 0;
     const comFat = e.clientes.filter(n => crmFatJaLancado(n) > 0).length;
     const fm = e.clientes.reduce((t, n) => t + crmFatJaLancado(n), 0);
-    return { nome: e.nome, clientes: comFat, fm, pct, com: crmFatArred(fm * pct / 100) };
+    // mesma conta da tela: soma das comissões de cada cliente, já arredondadas
+    return { nome: e.nome, clientes: comFat, fm, pct, com: crmFatComissaoExec(e.clientes.map(n => crmFatJaLancado(n)), pct) };
   });
   const totFm = linhas.reduce((t, l) => t + l.fm, 0);
   const totCom = crmFatArred(linhas.reduce((t, l) => t + l.com, 0));
@@ -467,13 +641,20 @@ function crmFatImprimir() {
 function crmFatInit() {
   const raiz = document.getElementById("crmFatCorpo");
   if (!raiz) return;
-  document.getElementById("crmFatMes").addEventListener("change", (e) => { crmFat.mes = e.target.value; crmFat.editando = null; crmFat.aberto.clear(); crmRenderFaturamento(); });
+  // trocar de mês descarta o que foi digitado: se há algo, pergunta antes
+  document.getElementById("crmFatMes").addEventListener("change", async (e) => {
+    const novo = e.target.value;
+    if (!(await crmFatConfirmarDescarte())) { e.target.value = crmFat.mes; return; }
+    crmFat.mes = novo; crmFat.editando = null; crmFat.aberto.clear(); crmRenderFaturamento();
+  });
   raiz.addEventListener("input", (e) => {
     const t = e.target;
     if (t.classList.contains("crm-fat-in")) { crmFatErro(""); crmFatCalcular(); }
-    else if (t.classList.contains("crm-fat-pct")) {
+    else if (t.id === "crmFatBusca") { crmFat.filtro.busca = t.value; crmFatAplicarFiltro(); }
+    else if (t.classList.contains("crm-fat-pct") && t.dataset.fatpct) {
       const v = crmFatLerValor(t.value);
       t.classList.toggle("invalido", v === null || v > 100);
+      t.closest("label").classList.toggle("invalido", v === null || v > 100);
       if (v !== null && v <= 100) crmFat.pctNovo.set(t.dataset.fatpct, v);
       crmFatCalcular();
     } else if (t.classList.contains("crm-fat-data")) {
@@ -492,20 +673,36 @@ function crmFatInit() {
       else if (v === 0) t.value = "";
     }
   });
-  raiz.addEventListener("click", (e) => {
+  raiz.addEventListener("click", async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.fatabrir) crmFatAbrir(b.dataset.fatabrir);
+    if (b.dataset.fatabrir) { if (await crmFatConfirmarDescarte()) crmFatAbrir(b.dataset.fatabrir); }
     else if (b.dataset.fatexcluir) crmFatExcluir(b.dataset.fatexcluir);
-    else if (b.id === "crmFatCancelar") { crmFat.editando = null; crmRenderFaturamento(); }
+    else if (b.id === "crmFatCancelar") { if (await crmFatConfirmarDescarte()) { crmFat.editando = null; crmRenderFaturamento(); } }
     else if (b.dataset.fattoggle) {
       const id = b.dataset.fattoggle;
-      if (crmFat.aberto.has(id)) crmFat.aberto.delete(id); else crmFat.aberto.add(id);
-      const aberto = crmFat.aberto.has(id);
-      b.closest(".crm-fat-exec").classList.toggle("aberto", aberto);
-      b.textContent = aberto ? "Ocultar clientes" : "Mostrar clientes";
-      b.setAttribute("aria-expanded", String(aberto));
-    } else if (b.id === "crmFatUlt") {
+      const card = b.closest(".crm-fat-exec");
+      const abre = !card.classList.contains("aberto"); // vale o que a pessoa está vendo (o filtro pode ter aberto o executivo)
+      if (abre) crmFat.aberto.add(id); else crmFat.aberto.delete(id);
+      crmFatMostrarExec(card, abre);
+      crmFatAtualizarTodos();
+    } else if (b.id === "crmFatTodos") {
+      const abrir = b.dataset.acao === "abrir";
+      crmFat.execs.forEach(x => { if (abrir) crmFat.aberto.add(x.id); else crmFat.aberto.delete(x.id); });
+      raiz.querySelectorAll(".crm-fat-exec").forEach(card => crmFatMostrarExec(card, abrir));
+      crmFatAtualizarTodos();
+    } else if (b.id === "crmFatSoValor") {
+      crmFat.filtro.soValor = !crmFat.filtro.soValor;
+      b.classList.toggle("on", crmFat.filtro.soValor);
+      b.setAttribute("aria-pressed", String(crmFat.filtro.soValor));
+      crmFatAplicarFiltro();
+    } else if (b.id === "crmFatLimpar") {
+      crmFat.filtro.busca = ""; crmFat.filtro.soValor = false;
+      const busca = document.getElementById("crmFatBusca"); if (busca) busca.value = "";
+      const chip = document.getElementById("crmFatSoValor"); if (chip) { chip.classList.remove("on"); chip.setAttribute("aria-pressed", "false"); }
+      crmFatAplicarFiltro();
+    } else if (b.id === "crmFatSalvarPct") crmFatSalvarPercentuais();
+    else if (b.id === "crmFatUlt") {
       crmFatSugerirPeriodo(true);
       document.getElementById("crmFatDe").value = crmFat.de; document.getElementById("crmFatAte").value = crmFat.ate;
       crmFatAtualizarPeriodo(); crmFatCalcular();

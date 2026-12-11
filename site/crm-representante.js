@@ -13,7 +13,8 @@ const crmRepCom = {
   chave: "",          // sistema|mês dos dados abaixo
   pct: new Map(),     // representante -> % em vigor no mês (o do mês, ou o último de meses anteriores)
   pctDoMes: new Set(),// representantes que já têm % salvo neste mês
-  linhas: new Map(),  // representante|cliente -> { valor, ajustado } salvos no mês
+  linhas: new Map(),  // representante|cliente -> { valor, ajustado, base } salvos no mês (base = faturamento do cliente quando a comissão foi salva)
+  salvoEm: new Map(), // representante -> quando a comissão do mês foi salva pela última vez
   indisponivel: false,
   salvando: false
 };
@@ -49,18 +50,42 @@ async function crmRepComBuscar() {
   crmRepCom.pct = new Map();
   crmRepCom.pctDoMes = new Set();
   crmRepCom.linhas = new Map();
+  crmRepCom.salvoEm = new Map();
   if (erro) return true;
   (p.data || []).forEach(x => {
     if (!crmRepCom.pct.has(x.representante)) crmRepCom.pct.set(x.representante, Number(x.percentual));
-    if (x.mes === ini) crmRepCom.pctDoMes.add(x.representante);
+    if (x.mes === ini) { crmRepCom.pctDoMes.add(x.representante); crmRepComLembrarData(x.representante, x.atualizado_em); }
   });
-  (c.data || []).forEach(x => crmRepCom.linhas.set(crmRepComChave(x.representante, x.cliente), { valor: Number(x.valor), ajustado: !!x.ajustado }));
+  (c.data || []).forEach(x => {
+    // faturamento_base só existe depois do sql/crm_faturamento_melhorias.sql; sem ele (ou em comissão salva antes) não há como avisar
+    const base = x.faturamento_base === null || x.faturamento_base === undefined ? null : Number(x.faturamento_base);
+    crmRepCom.linhas.set(crmRepComChave(x.representante, x.cliente), { valor: Number(x.valor), ajustado: !!x.ajustado, base });
+    crmRepComLembrarData(x.representante, x.atualizado_em);
+  });
   return true;
+}
+
+// guarda a data mais recente em que a comissão do representante foi salva
+function crmRepComLembrarData(rep, quando) {
+  if (!quando) return;
+  const atual = crmRepCom.salvoEm.get(rep);
+  if (!atual || quando > atual) crmRepCom.salvoEm.set(rep, quando);
 }
 
 // o que o cliente faturou no mês, pelos lançamentos já salvos
 const crmRepComFaturado = (cliente) => crmFat.itens.filter(i => i.cliente === cliente).reduce((t, i) => t + i.valor, 0);
 const crmRepComPct = (v) => String(v).replace(".", ",");
+
+// o faturamento do cliente mudou depois que a comissão foi salva? (sem referência guardada = não dá para saber, então não avisa)
+function crmRepComMudou(base, atual) {
+  return base !== null && base !== undefined && Math.abs(base - atual) > 0.004;
+}
+
+// "A, B e C"
+function crmRepComLista(nomes) {
+  if (nomes.length < 2) return nomes.join("");
+  return nomes.slice(0, -1).join(", ") + " e " + nomes[nomes.length - 1];
+}
 
 function crmRepComMontar(secao, ok) {
   if (!ok) return;
@@ -75,28 +100,36 @@ function crmRepComMontar(secao, ok) {
     const clientes = crmClientesDoRepresentante(rep, s).map(c => c.cliente).sort((a, b) => a.localeCompare(b));
     const pct = crmRepCom.pct.has(rep) ? crmRepCom.pct.get(rep) : 0;
     const salvoMes = crmRepCom.pctDoMes.has(rep);
+    const salvoEm = crmRepCom.salvoEm.get(rep);
+    const salvoEmTxt = salvoEm ? crmFatDM(crmDiaLocal(salvoEm)) : "";
+    const mudaram = []; // clientes cujo faturamento mudou depois que a comissão foi salva
     const linhas = clientes.map(n => {
       const fat = crmRepComFaturado(n);
       const salvo = crmRepCom.linhas.get(crmRepComChave(rep, n));
       const ajustado = !!(salvo && salvo.ajustado);
+      const mudou = !!salvo && crmRepComMudou(salvo.base, fat);
+      if (mudou) mudaram.push(n);
       const valor = salvo ? salvo.valor : crmFatArred(fat * pct / 100);
-      return `<tr data-repcli="${escapeAttr(n)}" data-fat="${fat}" data-ajustado="${ajustado ? "1" : ""}">
-        <td>${escapeHtml(n)}</td>
-        <td class="num mono">${formatMoney(fat)}</td>
-        <td class="num"><input type="text" inputmode="decimal" class="crm-rep-in ${ajustado ? "ajustado" : ""}" data-repval="${escapeAttr(n)}" value="${escapeAttr(crmNumParaBR(valor))}" aria-label="Comissão de ${escapeAttr(n)}" ${edita ? "" : "disabled"}>${ajustado ? ' <span class="crm-rep-aj">ajustado</span>' : ""}</td>
+      return `<tr data-repcli="${escapeAttr(n)}" data-fat="${fat}" data-ajustado="${ajustado ? "1" : ""}" class="${mudou ? "crm-fat-mudou" : ""}">
+        <td>${escapeHtml(n)}${mudou ? `<span class="crm-fat-rep-mud">faturamento mudou: era ${escapeHtml(formatMoney(salvo.base))}, agora ${escapeHtml(formatMoney(fat))}</span>` : ""}</td>
+        <td class="num mono ${fat ? "" : "zero"}">${fat ? formatMoney(fat) : "—"}</td>
+        <td class="num"><label class="crm-mt-campo crm-fat-din ${ajustado ? "ajustado" : ""}"><span>R$</span><input type="text" inputmode="decimal" class="crm-rep-in ${ajustado ? "ajustado" : ""}" data-repval="${escapeAttr(n)}" value="${escapeAttr(crmNumParaBR(valor))}" aria-label="Comissão de ${escapeAttr(n)}" ${edita ? "" : "disabled"}></label>${ajustado ? '<span class="crm-rep-aj">ajustado</span>' : ""}</td>
       </tr>`;
     }).join("");
+    const aviso = mudaram.length ? `<div class="crm-fat-aviso" role="status"><span>O faturamento de ${crmRepComLista(mudaram.map(n => `<b>${escapeHtml(n)}</b>`))} mudou depois que esta comissão foi salva${salvoEmTxt ? " em " + salvoEmTxt : ""}. ${edita ? "Confira os valores abaixo e salve de novo." : "O financeiro precisa conferir e salvar de novo."}</span></div>` : "";
     return `
       <div class="card crm-rep-bloco" data-repbloco="${escapeAttr(rep)}">
-        <div class="crm-fat-ehead">
-          <div class="crm-fat-av">${escapeHtml(rep.split(/\s+/).map(p => p[0]).slice(0, 2).join("").toUpperCase())}</div>
-          <div class="crm-fat-en"><b>${escapeHtml(rep)} <span class="crm-selo crm-selo-rep">Representante</span></b><span>${clientes.length} ${clientes.length === 1 ? "cliente" : "clientes"}${salvoMes ? " · comissão deste mês já lançada" : " · comissão deste mês ainda não lançada"}</span></div>
-          <div class="crm-fat-kv"><label for="crmRepPct${i}">% de comissão</label>
-            ${edita ? `<span class="crm-fat-pc"><input type="text" inputmode="decimal" class="crm-fat-pct" id="crmRepPct${i}" data-reppct="${escapeAttr(rep)}" value="${escapeAttr(crmRepComPct(pct))}" aria-label="% de comissão de ${escapeAttr(rep)}"> %</span>` : `<b>${escapeHtml(crmRepComPct(pct))} %</b>`}</div>
+        <div class="crm-fat-ehead crm-fat-ehead-rep">
+          <div class="crm-fat-eid">
+            <div class="crm-fat-av">${escapeHtml(rep.split(/\s+/).map(p => p[0]).slice(0, 2).join("").toUpperCase())}</div>
+            <div class="crm-fat-en"><b>${escapeHtml(rep)} <span class="crm-selo crm-selo-rep">Representante</span></b><span>${clientes.length} ${clientes.length === 1 ? "cliente" : "clientes"} · ${salvoMes ? "comissão deste mês lançada" + (salvoEmTxt ? " em " + salvoEmTxt : "") : "comissão deste mês ainda não lançada"}</span></div>
+          </div>
+          <div class="crm-fat-kv"><label for="crmRepPct${i}">% comissão</label>
+            ${edita ? `<label class="crm-mt-campo"><input type="text" inputmode="decimal" class="crm-fat-pct" id="crmRepPct${i}" data-reppct="${escapeAttr(rep)}" value="${escapeAttr(crmRepComPct(pct))}" aria-label="% de comissão de ${escapeAttr(rep)}"><span>%</span></label>` : `<b class="crm-fat-pc">${escapeHtml(crmRepComPct(pct))} %</b>`}</div>
           <div class="crm-fat-kv"><label>Faturamento do mês</label><b class="crm-rep-ft"></b></div>
           <div class="crm-fat-kv"><label>Comissão</label><b class="o crm-rep-ct"></b></div>
         </div>
-        ${clientes.length ? `<div class="table-wrap"><table>
+        ${clientes.length ? `${aviso}<div class="table-wrap"><table>
           <thead><tr><th>Cliente</th><th class="num">Faturado no mês</th><th class="num">Comissão (R$)</th></tr></thead>
           <tbody>${linhas}</tbody>
         </table></div>
@@ -104,7 +137,7 @@ function crmRepComMontar(secao, ok) {
       </div>`;
   }).join("");
   secao.innerHTML = `
-    <div class="page-head crm-rep-titulo"><div><h2>Comissão dos representantes</h2><div class="sub">O representante entra com o próprio login e vê só o faturamento e a comissão dele, deste mês e dos anteriores.</div></div></div>
+    <div class="crm-fat-sec crm-rep-titulo"><h2>Comissão dos representantes</h2><span class="note">O representante entra com o próprio login e vê só o faturamento e a comissão dele, deste mês e dos anteriores.</span></div>
     ${blocos}`;
   secao.querySelectorAll(".crm-rep-bloco").forEach(crmRepComTotais);
 }
@@ -114,6 +147,7 @@ function crmRepComTotais(bloco) {
   bloco.querySelectorAll("tr[data-repcli]").forEach(tr => {
     const v = crmFatLerValor(tr.querySelector(".crm-rep-in").value);
     tr.querySelector(".crm-rep-in").classList.toggle("invalido", v === null);
+    tr.querySelector(".crm-rep-in").closest("label").classList.toggle("invalido", v === null);
     ft += Number(tr.dataset.fat) || 0;
     ct += v === null ? 0 : v;
   });
@@ -127,11 +161,13 @@ function crmRepComMudouPct(inp) {
   const bloco = inp.closest(".crm-rep-bloco");
   const pct = crmFatLerValor(inp.value);
   inp.classList.toggle("invalido", pct === null || pct > 100);
+  inp.closest("label").classList.toggle("invalido", pct === null || pct > 100);
   if (pct === null || pct > 100) return;
   bloco.querySelectorAll("tr[data-repcli]").forEach(tr => {
     const campo = tr.querySelector(".crm-rep-in");
     campo.value = crmNumParaBR(crmFatArred((Number(tr.dataset.fat) || 0) * pct / 100));
     campo.classList.remove("ajustado");
+    campo.closest("label").classList.remove("ajustado");
     tr.dataset.ajustado = "";
     const marca = tr.querySelector(".crm-rep-aj");
     if (marca) marca.remove();
@@ -143,7 +179,8 @@ function crmRepComMudouValor(inp) {
   const tr = inp.closest("tr");
   tr.dataset.ajustado = "1";
   inp.classList.add("ajustado");
-  if (!tr.querySelector(".crm-rep-aj")) inp.insertAdjacentHTML("afterend", ' <span class="crm-rep-aj">ajustado</span>');
+  inp.closest("label").classList.add("ajustado");
+  if (!tr.querySelector(".crm-rep-aj")) inp.closest("label").insertAdjacentHTML("afterend", '<span class="crm-rep-aj">ajustado</span>');
   crmRepComTotais(inp.closest(".crm-rep-bloco"));
 }
 
@@ -165,9 +202,13 @@ async function crmRepComSalvar(rep, botao) {
       p_sistema: crmSistemaAtual(), p_representante: rep, p_mes: crmFat.mes + "-01", p_percentual: pct, p_itens: itens
     });
     if (error) { toast("Erro ao salvar a comissão: " + error.message); return; }
+    // guarda quanto cada cliente tinha faturado agora: é com isso que a tela avisa se um lançamento mudar depois.
+    // Não bloqueia nada: se falhar (SQL novo ainda não rodado), a comissão já está salva e só fica sem o aviso.
+    const marca = await sb.rpc("crm_marcar_base_comissao_representante", { p_sistema: crmSistemaAtual(), p_representante: rep, p_mes: crmFat.mes + "-01" });
     crmRepCom.pct.set(rep, pct);
     crmRepCom.pctDoMes.add(rep);
-    itens.forEach(x => crmRepCom.linhas.set(crmRepComChave(rep, x.cliente), { valor: x.valor, ajustado: x.ajustado }));
+    crmRepCom.salvoEm.set(rep, new Date().toISOString());
+    itens.forEach(x => crmRepCom.linhas.set(crmRepComChave(rep, x.cliente), { valor: x.valor, ajustado: x.ajustado, base: marca.error ? null : crmRepComFaturado(x.cliente) }));
     toast(`Comissão de ${rep} salva. Ele já vê o novo valor.`);
     const secao = document.getElementById("crmRepComSecao");
     if (secao) crmRepComMontar(secao, true);

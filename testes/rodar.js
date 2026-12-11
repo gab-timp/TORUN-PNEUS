@@ -208,6 +208,58 @@ grupo('CRM: faturamento da Beth', () => {
   proximos(run('crmFatArred(7400 * 1.8 / 100)'), 133.2, 'comissão: 1,8% de 7.400');
 });
 
+grupo('CRM: faturamento — soma das linhas, busca, % alterados e aviso do representante', () => {
+  const { run } = contexto();
+  run(['const crmFatArred', 'const crmFatComissaoLinha', 'const crmFatComissaoExec', 'const crmFatNorm'].map(c => linha('crm-faturamento.js', c)).join('\n') + '\n' +
+    funcao('crm-faturamento.js', 'crmFatLinhaVisivel') + '\n' + funcao('crm-faturamento.js', 'crmFatPercentuaisAlterados') + '\n' +
+    funcao('crm-representante.js', 'crmRepComMudou') + '\n' + funcao('crm-representante.js', 'crmRepComLista'));
+
+  // total do executivo = soma das comissões já arredondadas de cada cliente (decisão de 11/12/2026): a conta fecha na tela e no relatório
+  proximos(run('crmFatComissaoLinha(100.33, 1.5)'), 1.5, 'comissão da linha: 1,5% de 100,33 arredonda para 1,50');
+  proximos(run('crmFatComissaoExec([100.33, 100.33, 100.33], 1.5)'), 4.5, 'comissão do executivo: soma das linhas arredondadas (3 x 1,50 = 4,50)');
+  proximos(run('crmFatArred(300.99 * 1.5 / 100)'), 4.51, 'a conta antiga (sobre o total) dava 4,51: é por isso que a soma das linhas pode diferir em centavos');
+  proximos(run('crmFatComissaoExec([13500, 7400], 1.5)'), 313.5, 'comissão do executivo: 202,50 + 111,00');
+  proximos(run('crmFatComissaoExec([], 1.5)'), 0, 'comissão do executivo sem clientes é zero');
+  proximos(run('crmFatComissaoExec([5000, 0, 120.4], 0)'), 0, 'comissão com 0% é zero');
+
+  // busca de cliente: sem acento, sem diferença de maiúscula
+  iguais(run('crmFatNorm("  Pneus Brasília ")'), 'pneus brasilia', 'busca: tira acento, caixa e espaços das pontas');
+  iguais(run('crmFatNorm("AÇÃO Ñ")'), 'acao n', 'busca: tira til e cedilha');
+  iguais(run('crmFatNorm(null)'), '', 'busca: nulo vira vazio');
+  const vis = (nome, ja, novo, filtro) => run('crmFatLinhaVisivel(' + JSON.stringify(nome) + ', ' + ja + ', ' + novo + ', ' + JSON.stringify(filtro) + ')');
+  iguais(vis('Pneus Brasília', 0, 0, { busca: '', soValor: false }), true, 'sem filtro, todo cliente aparece');
+  iguais(vis('Pneus Brasília', 0, 0, { busca: 'brasilia', soValor: false }), true, 'busca "brasilia" acha "Pneus Brasília"');
+  iguais(vis('Pneus Brasília', 0, 0, { busca: 'forte', soValor: false }), false, 'busca que não bate esconde o cliente');
+  iguais(vis('Pneu Forte', 0, 0, { busca: '', soValor: true }), false, 'só com valor: sem valor lançado nem digitado, esconde');
+  iguais(vis('Pneu Forte', 4200, 0, { busca: '', soValor: true }), true, 'só com valor: já lançado no mês aparece');
+  iguais(vis('Pneu Forte', 0, 7400, { busca: '', soValor: true }), true, 'só com valor: digitado agora aparece');
+  iguais(vis('Pneu Forte', 4200, 0, { busca: 'brasil', soValor: true }), false, 'busca e "só com valor" valem juntos (os dois têm que bater)');
+  iguais(vis('Pneus Brasil', 4200, 0, { busca: 'brasil', soValor: true }), true, 'busca e "só com valor" juntos, quando os dois batem');
+
+  // "Salvar percentuais": só o que mudou desde o salvo (executivo sem % salvo conta como 0)
+  const alt = (salvo, novo) => run('crmFatPercentuaisAlterados(new Map(' + JSON.stringify(salvo) + '), new Map(' + JSON.stringify(novo) + '))');
+  iguais(alt([['e1', 1.5], ['e2', 2]], [['e1', 1.5], ['e2', 2]]), [], '% sem mudança: nada a salvar');
+  iguais(alt([['e1', 1.5], ['e2', 2]], [['e1', 1.5], ['e2', 2.5]]), [{ executivo_user_id: 'e2', percentual: 2.5 }], '% mudou em um executivo: só ele vai');
+  iguais(alt([['e1', 1.5]], [['e1', 1.5], ['e3', 0]]), [], 'executivo sem % salvo e campo em 0: não é mudança');
+  iguais(alt([['e1', 1.5]], [['e1', 1.5], ['e3', 1]]), [{ executivo_user_id: 'e3', percentual: 1 }], 'executivo sem % salvo que ganhou 1%: é mudança');
+  iguais(alt([], []), [], 'sem nenhum %: nada a salvar');
+
+  // aviso no representante: só avisa quando há referência guardada e o faturamento é outro
+  const mud = (base, atual) => run('crmRepComMudou(' + base + ', ' + atual + ')');
+  iguais(mud('null', 6100), false, 'aviso: sem referência guardada (salvo antes do SQL novo) não avisa');
+  iguais(mud('undefined', 6100), false, 'aviso: referência ausente não avisa');
+  iguais(mud(5000, 5000), false, 'aviso: faturamento igual não avisa');
+  iguais(mud(5000, 6100), true, 'aviso: faturamento subiu depois de salvar');
+  iguais(mud(5000, 0), true, 'aviso: lançamento excluído (faturamento caiu a zero)');
+  iguais(mud(0, 800), true, 'aviso: cliente sem faturamento ganhou lançamento');
+  iguais(mud(5000, 5000.004), false, 'aviso: diferença de meio centavo é ruído de arredondamento');
+  iguais(mud(5000, 5000.01), true, 'aviso: diferença de 1 centavo já conta');
+  iguais(run('crmRepComLista([])'), '', 'lista de nomes: vazia');
+  iguais(run('crmRepComLista(["A"])'), 'A', 'lista de nomes: um');
+  iguais(run('crmRepComLista(["A", "B"])'), 'A e B', 'lista de nomes: dois');
+  iguais(run('crmRepComLista(["A", "B", "C"])'), 'A, B e C', 'lista de nomes: três');
+});
+
 grupo('CRM: desempenho', () => {
   const { run } = contexto();
   run(funcao('crm-desempenho.js', 'crmDesPct').replace(/^function crmDesPct.*$/m, (l) => l) + '\n' + funcao('crm-desempenho.js', 'crmDesResumo'));
