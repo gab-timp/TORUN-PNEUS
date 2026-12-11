@@ -271,6 +271,8 @@ function svReservaToRow(r) {
     situacao: r.situacao, data: r.data, obs: r.obs || null, forma_pagamento: r.formaPagamento || null, unidade_negocio: r.unidadeNegocio || null,
     tipo_transporte: r.tipoTransporte || null, transportadora: r.transportadora || null,
     ...(r.clienteRetira ? { cliente_retira: true } : {}), // só vai quando marcado: reserva comum não depende do SQL novo
+    // preço combinado já na reserva (opcional): fica na mesma coluna do preço da venda, que o "Confirmar venda" sobrescreve
+    ...(r.precoUnitario !== null && r.precoUnitario !== undefined ? { preco_unitario: r.precoUnitario } : {}),
     tipo_pedido: r.tipoPedido === "PARCIAL" ? "PARCIAL" : "TOTAL"
   };
 }
@@ -1716,8 +1718,16 @@ function svAtualizarNotaDisponivel() {
 // todas as linhas do pedido, na ordem da tela
 function svLerItens() {
   return svLinhasItens().map(linha => ({
-    linha, opcao: svOpcaoDaLinha(linha), quantidade: parseInt(linha.querySelector(".sv-item-qtd").value, 10)
+    linha, opcao: svOpcaoDaLinha(linha), quantidade: parseInt(linha.querySelector(".sv-item-qtd").value, 10),
+    preco: svLerPrecoCampo(linha.querySelector(".sv-item-preco"))
   }));
+}
+
+// preço digitado num campo opcional: null se vazio, NaN se negativo ou ilegível, senão o valor arredondado em centavos
+function svLerPrecoCampo(el) {
+  if (!el || el.value.trim() === "") return null;
+  const n = Math.round(Number(el.value) * 100) / 100;
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
 }
 
 // rodapé da janela: resumo do que vai ser reservado e rótulo do botão ("Reservar 30 un.")
@@ -1731,6 +1741,15 @@ function svAtualizarResumoReserva() {
   else if (ok.length > 1) resumo.innerHTML = `${ok.length} produtos, ${fmt(totalUn)} un.${cliente ? " para " + escapeHtml(cliente) : ""}`;
   else if (ok.length === 1) resumo.innerHTML = `${fmt(totalUn)} un. de <span class="mono">${escapeHtml(ok[0].opcao.codigo)}</span>${cliente ? " para " + escapeHtml(cliente) : ""}`;
   else resumo.textContent = "";
+  // total de cada linha e do pedido (produto sem preço fica fora da soma)
+  let valorPedido = 0, comPreco = 0;
+  svLerItens().forEach(x => {
+    const el = x.linha.querySelector(".sv-item-total");
+    const ok2 = x.preco !== null && x.preco >= 0 && x.quantidade > 0;
+    if (ok2) { valorPedido += Math.round(x.preco * x.quantidade * 100) / 100; comPreco++; }
+    if (el) el.textContent = ok2 ? formatMoney(Math.round(x.preco * x.quantidade * 100) / 100) : "";
+  });
+  if (comPreco > 0) resumo.innerHTML += " · <b>Total " + escapeHtml(formatMoney(Math.round(valorPedido * 100) / 100)) + "</b>" + (comPreco < ok.length ? " (produto sem preço fora da soma)" : "");
   document.getElementById("svResPesoCub").innerHTML = htmlPesoCubagem(svResumoPesoCubagem(ok.map(x => ({ codigo: x.opcao.codigo, quantidade: x.quantidade }))));
   const botao = document.getElementById("svBtnSubmitReserva");
   botao.textContent = totalUn > 0 ? `Reservar ${fmt(totalUn)} un.` : "Reservar";
@@ -1753,6 +1772,10 @@ function svAdicionarItem(removivel) {
     <div class="sv-qtd-wrap">
       <input type="number" class="sv-item-qtd" min="1" step="1" placeholder="Qtd." aria-label="Quantidade">
       <span class="sv-qtd-max"></span>
+    </div>
+    <div class="sv-preco-wrap">
+      <input type="number" class="sv-item-preco" min="0" step="0.01" placeholder="Preço un. (opc.)" aria-label="Preço por unidade, opcional">
+      <span class="sv-item-total muted"></span>
     </div>
     ${removivel ? `<button type="button" class="sv-extra-rm" aria-label="Remover produto">✕</button>` : `<span></span>`}
     <div class="sv-erro-msg sv-item-erro" role="alert"></div>`;
@@ -1945,9 +1968,13 @@ function svPedidoAtivas(r) {
 function svPartesReserva(r) {
   const sit = svSituacaoReserva(r);
   const vendido = r.situacao === "VENDIDA";
-  const total = vendido && r.precoUnitario !== null ? Math.round(r.precoUnitario * r.quantidade * 100) / 100 : null;
+  const total = r.precoUnitario !== null ? Math.round(r.precoUnitario * r.quantidade * 100) / 100 : null;
+  // reserva ativa com preço combinado: mostra o valor (a venda confirma ou muda o preço depois)
+  const valorAtiva = r.situacao === "ATIVA" && total !== null
+    ? `<div class="sv-valor sv-valor-res mono">${escapeHtml(formatMoney(total))}</div><div class="muted sv-sub">${fmt(r.quantidade)} × ${escapeHtml(formatMoney(r.precoUnitario))}</div>` : "";
   const sitExtra = sit.chave === "AGUARDANDO"
-    ? `<div class="muted sv-sub">${escapeHtml(svChegadaReserva(r))}</div>`
+    ? `<div class="muted sv-sub">${escapeHtml(svChegadaReserva(r))}</div>${valorAtiva}`
+    : r.situacao === "ATIVA" ? valorAtiva
     : vendido
       ? (total !== null
           ? `<div class="sv-valor mono">${escapeHtml(formatMoney(total))}</div><div class="muted sv-sub">${fmt(r.quantidade)} × ${escapeHtml(formatMoney(r.precoUnitario))}</div>`
@@ -1960,11 +1987,19 @@ function svPartesReserva(r) {
   const acoes = r.situacao === "ATIVA" && !svReservaMascarada(r)
     ? `${vendaDoPedido ? "" : `<button type="button" class="btn small outline sv-write" data-svresedit="${escapeAttr(r.id)}">Editar</button>
        <button type="button" class="btn small outline sv-vender sv-write" data-svresvender="${escapeAttr(r.id)}">Confirmar venda</button>
-       `}<button type="button" class="sv-link sv-cancelar sv-write" data-svrescancelar="${escapeAttr(r.id)}">Cancelar</button>`
+       `}<button type="button" class="sv-link sv-cancelar sv-write" data-svrescancelar="${escapeAttr(r.id)}">Cancelar</button>${vendaDoPedido ? "" : svBotoesDocReserva(r.id)}`
     : vendido && !svReservaMascarada(r)
-      ? `<button type="button" class="btn small outline" data-svpedpdf="${escapeAttr(r.id)}">Pedido (PDF)</button>`
+      ? `<button type="button" class="btn small outline" data-svpedpdf="${escapeAttr(r.id)}">Pedido (PDF)</button>${svBotoesVenda(r.id)}`
       : `<span class="muted">—</span>`;
   return { sit, sitExtra, dataExtra, acoes };
+}
+
+// PDF e Excel da reserva (para mandar ao cliente) e editar/excluir uma venda confirmada
+function svBotoesDocReserva(id) {
+  return `<div class="sv-acoes-doc"><button type="button" class="btn small outline" data-svrespdf="${escapeAttr(id)}">PDF</button><button type="button" class="btn small outline" data-svresxls="${escapeAttr(id)}">Excel</button></div>`;
+}
+function svBotoesVenda(id) {
+  return `<div class="sv-acoes-venda sv-write"><button type="button" class="sv-link" data-svvendaedit="${escapeAttr(id)}">Editar venda</button><button type="button" class="sv-link sv-cancelar" data-svvendadel="${escapeAttr(id)}">Excluir venda</button></div>`;
 }
 
 // peso e cubagem totais por medida (quantidade x unitário do cadastro); itens: [{ codigo, quantidade }]
@@ -2013,6 +2048,15 @@ function svLinhaReserva(r) {
 // pedido com vários produtos: uma linha-resumo que abre e mostra cada produto com a sua situação e os seus botões
 let svPedidosAbertos = new Set();
 
+// valor somado dos produtos do pedido que têm preço (reservados e vendidos; cancelados ficam de fora)
+function svValorPedidoCelula(membros) {
+  const com = membros.filter(r => r.situacao !== "CANCELADA" && r.precoUnitario !== null);
+  if (!com.length) return "";
+  const soma = com.reduce((acc, r) => acc + Math.round(r.precoUnitario * r.quantidade * 100) / 100, 0);
+  const sem = membros.filter(r => r.situacao !== "CANCELADA" && r.precoUnitario === null).length;
+  return `<div class="sv-valor sv-valor-res mono">${escapeHtml(formatMoney(Math.round(soma * 100) / 100))}</div>${sem ? `<div class="muted sv-sub">${sem} sem preço fora da soma</div>` : ""}`;
+}
+
 function svLinhaPedido(membros) {
   const r0 = membros[0];
   const id = r0.pedidoId;
@@ -2034,14 +2078,14 @@ function svLinhaPedido(membros) {
         <td><span class="sv-ped-car" aria-hidden="true">${aberto ? "▾" : "▸"}</span> <b>${membros.length} produtos</b><div class="muted sv-sub mono">${escapeHtml(resumoCodigos)}</div>${svLinhaPesoCubagem(svResumoPesoCubagem(membros))}</td>${svCelulasComunsReserva(r0)}
         <td class="mono">${fmt(total)}</td>
         <td>${svPedidoCelula(r0)}</td>
-        <td><span class="status-pill ${pill}">${escapeHtml(partes.join(" · "))}</span></td>
+        <td><span class="status-pill ${pill}">${escapeHtml(partes.join(" · "))}</span>${svValorPedidoCelula(membros)}</td>
         <td><span class="mono">${r0.data ? formatDateBR(r0.data) : "—"}</span></td>
         <td class="sv-acoes">${svPedidoAtivas(r0).length > 1
           ? `<button type="button" class="btn small outline sv-write" data-svpededit="${escapeAttr(id)}">Editar pedido</button>
              <button type="button" class="btn small outline sv-vender sv-write" data-svpedvender="${escapeAttr(id)}">Confirmar venda do pedido</button>
-             <button type="button" class="sv-link sv-cancelar sv-write" data-svpedcancelar="${escapeAttr(id)}">Cancelar pedido</button>`
+             <button type="button" class="sv-link sv-cancelar sv-write" data-svpedcancelar="${escapeAttr(id)}">Cancelar pedido</button>${svBotoesDocReserva(svPedidoAtivas(r0)[0].id)}`
           : svDocUnicoDoPedido(membros)
-            ? `<button type="button" class="btn small outline" data-svpedpdf="${escapeAttr(svDocUnicoDoPedido(membros).id)}">Pedido (PDF)</button>`
+            ? `<button type="button" class="btn small outline" data-svpedpdf="${escapeAttr(svDocUnicoDoPedido(membros).id)}">Pedido (PDF)</button>${svBotoesVenda(svDocUnicoDoPedido(membros).id)}`
             : `<span class="muted">abrir</span>`}</td>
       </tr>`;
   if (!aberto) return linha;
@@ -2120,6 +2164,18 @@ function svRenderReservaTabela() {
   tbody.querySelectorAll("[data-svpedvender]").forEach(btn => {
     btn.addEventListener("click", () => svVenderPedido(btn.dataset.svpedvender));
   });
+  tbody.querySelectorAll("[data-svrespdf]").forEach(btn => {
+    btn.addEventListener("click", () => svGerarReservaPdf(btn.dataset.svrespdf, btn));
+  });
+  tbody.querySelectorAll("[data-svresxls]").forEach(btn => {
+    btn.addEventListener("click", () => svGerarReservaExcel(btn.dataset.svresxls, btn));
+  });
+  tbody.querySelectorAll("[data-svvendaedit]").forEach(btn => {
+    btn.addEventListener("click", () => svEditarVenda(btn.dataset.svvendaedit));
+  });
+  tbody.querySelectorAll("[data-svvendadel]").forEach(btn => {
+    btn.addEventListener("click", () => svExcluirVenda(btn.dataset.svvendadel));
+  });
   tbody.querySelectorAll("[data-svpedpdf]").forEach(btn => {
     btn.addEventListener("click", () => svGerarPedido(btn.dataset.svpedpdf, btn));
   });
@@ -2176,8 +2232,10 @@ function svCriarLinhaDivisao() {
 // `membros`: os produtos ativos de um pedido (2 ou mais). Com ele a janela vende o pedido inteiro, com um preço por produto;
 // forma de pagamento, divisão e transporte são uma vez só (iguais em todos os produtos do pedido). `r` = o primeiro deles.
 // Resultado do pedido: { precos: { [idDaReserva]: preço }, forma, valorRecebido, divisao, tipo, clienteRetira, transportadora }.
-function svVendaModal(r, membros) {
+// opts.edicao: a mesma janela serve para EDITAR uma venda já confirmada (vem tudo preenchido com o que foi vendido; sem Total/Parcial)
+function svVendaModal(r, membros, opts) {
   const pedido = Array.isArray(membros) && membros.length > 1;
+  const edicao = !!(opts && opts.edicao);
   return new Promise(resolve => {
     const $ = (id) => document.getElementById(id);
     const overlay = $("svVendaOverlay");
@@ -2199,7 +2257,9 @@ function svVendaModal(r, membros) {
     const okBtn = $("svVendaOk");
     const cancelBtn = $("svVendaCancelar");
     const produto = svGetProduto(r.codigo);
-    const temPreco = !!produto && produto.preco !== null;
+    // preço que já vem no campo: o combinado na reserva (ou o da venda, ao editar); senão o preço de proposta do produto
+    const precoInicial = r.precoUnitario !== null ? r.precoUnitario : (produto && produto.preco !== null ? produto.preco : null);
+    const temPreco = precoInicial !== null;
     // venda total (todas as unidades da reserva) ou parcial (só uma parte, e a sobra continua reservada ou é liberada)
     const segModo = $("svVendaModo");
     const btnModoTotal = $("svVendaModoTotal");
@@ -2209,7 +2269,7 @@ function svVendaModal(r, membros) {
     const qtdNota = $("svVendaQtdNota");
     const restoEl = $("svVendaResto");
     const podeParcial = r.quantidade >= 2;
-    let modo = !pedido && podeParcial && (r.tipoPedido === "PARCIAL" || r.pedidoTotal !== null) ? "PARCIAL" : "TOTAL";
+    let modo = !edicao && !pedido && podeParcial && (r.tipoPedido === "PARCIAL" || r.pedidoTotal !== null) ? "PARCIAL" : "TOTAL";
     btnModoTotal.textContent = `Total · ${fmt(r.quantidade)} un.`;
     btnModoParcial.disabled = !podeParcial;
     btnModoParcial.title = podeParcial ? "" : "Só tem 1 unidade reservada: não dá pra dividir.";
@@ -2217,34 +2277,37 @@ function svVendaModal(r, membros) {
     qtdInput.value = "";
     document.querySelector('input[name="svVendaSobra"][value="MANTER"]').checked = true;
     const qtdPedido = pedido ? membros.reduce((s, m) => s + m.quantidade, 0) : r.quantidade;
-    $("svVendaTitulo").textContent = pedido ? "Confirmar venda do pedido?" : "Confirmar venda?";
-    $("svVendaOk").textContent = pedido ? "Confirmar venda do pedido" : "Confirmar venda";
-    $("svVendaTexto").textContent = pedido
-      ? `Pedido de ${r.cliente}: ${membros.length} produtos, ${fmt(qtdPedido)} un. Informe o preço por unidade de cada produto.`
-      : `Reserva de ${r.quantidade} un. de ${r.codigo} para ${r.cliente}.`;
+    $("svVendaTitulo").textContent = edicao ? (pedido ? "Editar venda do pedido" : "Editar venda") : pedido ? "Confirmar venda do pedido?" : "Confirmar venda?";
+    $("svVendaOk").textContent = edicao ? "Salvar venda" : pedido ? "Confirmar venda do pedido" : "Confirmar venda";
+    $("svVendaTexto").textContent = edicao
+      ? (pedido ? `Venda de ${r.cliente}: ${membros.length} produtos, ${fmt(qtdPedido)} un. Corrija o que precisar; as unidades vendidas não mudam.` : `Venda de ${r.quantidade} un. de ${r.codigo} para ${r.cliente}. Corrija o que precisar; as unidades vendidas não mudam.`)
+      : pedido
+        ? `Pedido de ${r.cliente}: ${membros.length} produtos, ${fmt(qtdPedido)} un. Informe o preço por unidade de cada produto.`
+        : `Reserva de ${r.quantidade} un. de ${r.codigo} para ${r.cliente}.`;
     // pedido: sem Total/Parcial e sem o campo de preço único; entra uma linha de preço para cada produto
-    $("svVendaModoCampo").style.display = pedido ? "none" : "";
+    $("svVendaModoCampo").style.display = pedido || edicao ? "none" : "";
     $("svVendaPrecoCampo").style.display = pedido ? "none" : "";
     $("svVendaPedidoBox").style.display = pedido ? "" : "none";
     const listaPrecos = $("svVendaPedidoLinhas");
     listaPrecos.innerHTML = pedido ? membros.map(m => {
       const prod = svGetProduto(m.codigo);
-      const preco = prod && prod.preco !== null ? prod.preco : "";
+      const preco = m.precoUnitario !== null ? m.precoUnitario : (prod && prod.preco !== null ? prod.preco : "");
       return `<div class="sv-ped-preco-linha">
           <div class="sv-ped-preco-prod"><span class="mono">${escapeHtml(m.codigo)}</span><span class="muted sv-sub">${escapeHtml(prod ? prod.medida : "(produto removido)")}</span></div>
           <div class="mono sv-ped-preco-qtd">${fmt(m.quantidade)} un.</div>
           <input type="number" class="sv-ped-preco" data-svpedid="${escapeAttr(m.id)}" min="0" step="0.01" placeholder="0,00" value="${escapeAttr(String(preco))}" aria-label="Preço por unidade de ${escapeAttr(m.codigo)}">
         </div>`;
     }).join("") : "";
-    $("svVendaDica").textContent = temPreco
-      ? "Já vem com o preço registrado do produto. Mude se vendeu por outro valor."
+    $("svVendaDica").textContent = edicao ? "Preço desta venda. Mude para corrigir."
+      : r.precoUnitario !== null ? "Já vem com o preço combinado na reserva. Mude se vendeu por outro valor."
+      : temPreco ? "Já vem com o preço registrado do produto. Mude se vendeu por outro valor."
       : "Digite o preço da venda.";
-    input.value = temPreco ? produto.preco : "";
+    input.value = temPreco ? precoInicial : "";
     erro.style.display = "none";
 
     // forma de pagamento: a da reserva; reserva feita com a lista antiga de condições precisa escolher
     selForma.innerHTML = svOpcoesForma(r.formaPagamento || "");
-    $("svVendaFormaDica").textContent = r.formaPagamento
+    $("svVendaFormaDica").textContent = edicao ? "Forma de pagamento desta venda." : r.formaPagamento
       ? "Veio da reserva. Mude se combinaram outra forma na hora de vender."
       : (r.condicaoPagamento
           ? `Essa reserva tem a condição antiga “${r.condicaoPagamento}”. Escolha a forma de pagamento para confirmar a venda.`
@@ -2254,6 +2317,28 @@ function svVendaModal(r, membros) {
     boxDiv.style.display = "none";
     listaDiv.innerHTML = "";
     resumoDiv.innerHTML = "";
+    if (edicao) {
+      // valor recebido e divisão do pagamento da venda: somados entre os produtos do pedido (cada um guarda a sua parte)
+      const lista = pedido ? membros : [r];
+      const rec = lista.filter(m => m.valorRecebido !== null);
+      if (rec.length) recebido.value = String(Math.round(rec.reduce((acc, m) => acc + m.valorRecebido, 0) * 100) / 100);
+      const porForma = [];
+      lista.forEach(m => (Array.isArray(m.divisaoPagamento) ? m.divisaoPagamento : []).forEach(d => {
+        const achou = porForma.find(x => x.forma === d.forma_pagamento);
+        if (achou) achou.valor = Math.round((achou.valor + Number(d.valor)) * 100) / 100;
+        else porForma.push({ forma: d.forma_pagamento, valor: Math.round(Number(d.valor) * 100) / 100 });
+      }));
+      if (porForma.length) {
+        chkDividir.checked = true;
+        boxDiv.style.display = "";
+        porForma.forEach(d => {
+          const l = svCriarLinhaDivisao();
+          l.querySelector(".sv-div-forma").innerHTML = svOpcoesForma(d.forma);
+          l.querySelector(".sv-div-valor").value = String(d.valor);
+          listaDiv.appendChild(l);
+        });
+      }
+    }
 
     // tipo de transporte (duas opções fixas) e transportadora (lista do admin, mais a que a reserva já tem)
     selTipo.innerHTML = `<option value="">Selecione…</option>` +
@@ -2275,7 +2360,7 @@ function svVendaModal(r, membros) {
     selTipo.onchange = atualizarRetira;
     caixaRetira.onchange = atualizarRetira;
     atualizarRetira();
-    $("svVendaTranspDica").textContent = r.tipoTransporte && (r.transportadora || r.clienteRetira)
+    $("svVendaTranspDica").textContent = edicao ? "" : r.tipoTransporte && (r.transportadora || r.clienteRetira)
       ? "O transporte veio da reserva. Mude se combinaram outra coisa na hora de vender."
       : "Essa reserva é de antes do campo existir e veio sem transporte. Escolha para confirmar a venda.";
 
@@ -2520,7 +2605,7 @@ async function svVenderPedido(pedidoId) {
     let desfeitos = 0;
     for (const f of feitas) {
       const { error } = await sb.from("sv_reservas").update({
-        situacao: "ATIVA", preco_unitario: null, vendido_em: null, valor_recebido: null, divisao_pagamento: null,
+        situacao: "ATIVA", preco_unitario: f.antes.precoUnitario, vendido_em: null, valor_recebido: null, divisao_pagamento: null,
         forma_pagamento: f.antes.formaPagamento || null, tipo_transporte: f.antes.tipoTransporte || null, transportadora: f.antes.transportadora || null,
         cliente_retira: !!f.antes.clienteRetira
       }).eq("id", f.antes.id);
@@ -2599,6 +2684,7 @@ function svAbrirEdicaoReserva(id) {
     ids: membros.map(m => m.id), pedidoId: r0.pedidoId || null, data: base.data, tipoPedido: base.tipoPedido, salvando: false,
     itens: membros.map(m => ({
       id: m.id, codigo: m.codigo, previsaoId: m.previsaoId, armazem: m.armazem, novo: false, qOrig: m.quantidade, q: m.quantidade,
+      preco: m.precoUnitario, precoOrig: m.precoUnitario,
       max: svLivreDoLote(m, calc) + m.quantidade, chave: svChaveLoteReserva(m), origem: svOrigemReserva(m)
     })),
     orig: {
@@ -2656,6 +2742,7 @@ function svDesenharEdicaoProdutos() {
     return `<div class="sv-edit-linha${it.novo ? " novo" : ""}">
         <div class="sv-edit-prod"><b class="mono">${escapeHtml(it.codigo)}</b> ${escapeHtml(prod ? prod.medida : "(produto removido)")}${it.novo ? ' <span class="sv-edit-novo">novo</span>' : ""}<span class="muted sv-sub">${escapeHtml(it.origem)}</span></div>
         <div class="sv-edit-qtdbox"><input type="number" class="sv-edit-qtd" min="1" step="1" value="${Number.isFinite(it.q) ? it.q : ""}" data-svedn="${n}" aria-label="Quantidade de ${escapeAttr(it.codigo)}"><span class="sv-edit-max" id="svEditMax${n}"></span></div>
+        <div class="sv-edit-qtdbox"><input type="number" class="sv-edit-preco" min="0" step="0.01" placeholder="Preço un." value="${it.preco !== null && it.preco !== undefined && !Number.isNaN(it.preco) ? escapeAttr(String(it.preco)) : ""}" data-svedp="${n}" aria-label="Preço por unidade de ${escapeAttr(it.codigo)}, opcional"><span class="sv-edit-ptotal" id="svEditPT${n}"></span></div>
         <button type="button" class="sv-edit-rm" data-svedrm="${n}" aria-label="Tirar ${escapeAttr(it.codigo)} do pedido"${itens.length < 2 ? ' disabled title="Para liberar tudo, use Cancelar."' : ""}>×</button>
       </div>`;
   }).join("");
@@ -2672,6 +2759,9 @@ function svDesenharEdicaoProdutos() {
 function svLerEdicaoQtds() {
   document.querySelectorAll("#svEditResProds .sv-edit-qtd").forEach(el => {
     svEdit.itens[Number(el.dataset.svedn)].q = el.value.trim() === "" ? NaN : Number(el.value);
+  });
+  document.querySelectorAll("#svEditResProds .sv-edit-preco").forEach(el => {
+    svEdit.itens[Number(el.dataset.svedp)].preco = svLerPrecoCampo(el);
   });
 }
 
@@ -2743,7 +2833,13 @@ function svAtualizarEdicao() {
       if (r) mud.push(`<b>− ${escapeHtml(r.codigo)}</b> sai do pedido (${fmt(r.quantidade)} un. voltam ao estoque)`);
     }
   });
-  const falta = [...erros, ...(qtdRuim ? ["corrigir a quantidade em vermelho"] : [])];
+  const precoRuim = svEdit.itens.some(it => Number.isNaN(it.preco));
+  svEdit.itens.forEach((it, n) => {
+    const pt = document.getElementById("svEditPT" + n);
+    if (pt) pt.textContent = it.preco !== null && it.preco >= 0 && Number.isFinite(it.q) && it.q > 0 ? formatMoney(Math.round(it.preco * it.q * 100) / 100) : "";
+    if (!it.novo && it.preco !== it.precoOrig && !Number.isNaN(it.preco)) mud.push(`${escapeHtml(it.codigo)}: preço ${it.precoOrig === null ? "—" : escapeHtml(formatMoney(it.precoOrig))} → <b>${it.preco === null ? "—" : escapeHtml(formatMoney(it.preco))}</b>`);
+  });
+  const falta = [...erros, ...(qtdRuim ? ["corrigir a quantidade em vermelho"] : []), ...(precoRuim ? ["corrigir o preço (não pode ser negativo)"] : [])];
   document.getElementById("svEditResMud").innerHTML = falta.length
     ? `Falta ${falta.join(", ")}.${mud.length ? "<br>" : ""}${mud.length ? "<b>Vai mudar:</b> " + mud.join(" · ") : ""}`
     : (mud.length ? "<b>Vai mudar:</b> " + mud.join(" · ") : "Nenhuma alteração ainda.");
@@ -2754,7 +2850,7 @@ async function svSalvarEdicaoReserva() {
   if (!svEdit || svEdit.salvando) return;
   svLerEdicaoQtds();
   const { erros, c } = svLerEdicaoCampos();
-  if (erros.length || svEdit.itens.some(it => !svQtdEdicaoOk(it))) return;
+  if (erros.length || svEdit.itens.some(it => !svQtdEdicaoOk(it) || Number.isNaN(it.preco))) return;
   const erro = (msg) => { const e = document.getElementById("svEditResErro"); e.textContent = msg; e.style.display = "block"; };
   document.getElementById("svEditResErro").style.display = "none";
   svEdit.salvando = true;
@@ -2813,7 +2909,7 @@ async function svSalvarEdicaoReserva() {
   const reducoes = mantidos.filter(it => it.q <= it.qOrig), aumentos = mantidos.filter(it => it.q > it.qOrig);
   for (const it of [...reducoes, ...aumentos]) {
     if (falha) break;
-    falha = await atualizar(it.id, { ...comuns, quantidade: it.q, ...(!svEdit.pedidoId && novos.length ? { pedido_id: pedidoId } : {}) });
+    falha = await atualizar(it.id, { ...comuns, quantidade: it.q, preco_unitario: it.preco === undefined ? null : it.preco, ...(!svEdit.pedidoId && novos.length ? { pedido_id: pedidoId } : {}) });
     if (!falha) feitas.push(it.codigo);
   }
   if (!falha && novos.length) {
@@ -2824,7 +2920,7 @@ async function svSalvarEdicaoReserva() {
       representante: c.representante === SV_SEM_REPRESENTANTE ? null : c.representante,
       armazem: opcoesNovos[i].tipo === "E" ? opcoesNovos[i].armazem : null, previsaoId: opcoesNovos[i].tipo === "P" ? opcoesNovos[i].previsaoId : null,
       formaPagamento: c.forma, unidadeNegocio: c.unidade, tipoTransporte: c.tipo, transportadora: c.retira ? "" : c.transp, clienteRetira: c.retira,
-      tipoPedido: svEdit.tipoPedido, pedidoId, ordem: ordemBase + i + 1, situacao: "ATIVA", data: svEdit.data, obs: c.obs
+      tipoPedido: svEdit.tipoPedido, pedidoId, ordem: ordemBase + i + 1, precoUnitario: novos[i].preco === undefined ? null : novos[i].preco, situacao: "ATIVA", data: svEdit.data, obs: c.obs
     }));
     const { data, error } = await sb.from("sv_reservas").insert(linhas.map(n => ({ ...svReservaToRow(n), created_by: currentUser ? currentUser.id : null }))).select();
     if (error) falha = error.message;
@@ -2869,7 +2965,7 @@ function svLigarEdicaoReserva() {
       const op = svEdit.opcoes[Number($("svEditResNovoProd").value)];
       if (!op) return;
       svLerEdicaoQtds();
-      svEdit.itens.push({ id: null, codigo: op.codigo, previsaoId: op.previsaoId || null, armazem: op.armazem || null, novo: true,
+      svEdit.itens.push({ id: null, codigo: op.codigo, previsaoId: op.previsaoId || null, armazem: op.armazem || null, novo: true, preco: null, precoOrig: null,
         qOrig: 0, q: 1, max: op.disp, chave: svChaveOpcao(op), origem: op.origem });
       svDesenharEdicaoProdutos();
       svAtualizarEdicao();
@@ -3045,6 +3141,7 @@ async function svSalvarReservaDados() {
       usado.set(k, soma);
       if (soma > x.opcao.disp) msg = `Só há ${fmt(x.opcao.disp)} un. disponíveis neste produto${soma > x.quantidade ? " (somando as outras linhas dele)" : ""}.`;
     }
+    if (!msg && Number.isNaN(x.preco)) msg = "O preço não pode ser negativo.";
     x.linha.querySelector(".sv-item-erro").textContent = msg;
     if (msg) erroItem = true;
   });
@@ -3097,7 +3194,7 @@ async function svSalvarReservaDados() {
     previsaoId: it.opcao.tipo === "P" ? it.opcao.previsaoId : null,
     formaPagamento: forma, unidadeNegocio: unidade, tipoTransporte, transportadora, clienteRetira,
     tipoPedido: svTipoPedidoReserva(), pedidoId, ordem: pedidoId ? i + 1 : null,
-    situacao: "ATIVA", data, obs
+    precoUnitario: it.preco, situacao: "ATIVA", data, obs
   }));
   // um insert só: ou entram todos os produtos ou nenhum
   const { data: inseridas, error } = await sb.from("sv_reservas")
@@ -4653,6 +4750,211 @@ async function svGerarPedido(id, botao) {
     svGerandoPedido = false;
     if (botao) botao.disabled = false;
   }
+}
+
+/* ---- Reserva para o cliente (PDF e Excel), editar e excluir venda confirmada ---- */
+
+// os produtos da reserva de um botão: o pedido inteiro (só os ativos) ou a reserva avulsa
+function svMembrosDaReserva(id) {
+  const r = svState.reservas.find(x => x.id === id);
+  if (!r || r.situacao !== "ATIVA" || svReservaMascarada(r)) return [];
+  return (r.pedidoId ? svPedidoAtivas(r) : [r]).slice().sort(svOrdemNoPedido);
+}
+
+function svDadosReservaDoc(membros) {
+  const r0 = membros[0];
+  const itens = membros.map(r => {
+    const p = svGetProduto(r.codigo);
+    const subtotal = r.precoUnitario !== null ? Math.round(r.precoUnitario * r.quantidade * 100) / 100 : null;
+    return {
+      codigo: r.codigo, medida: p ? p.medida : "(produto removido)", marca: (p && p.marca) || "", quantidade: r.quantidade,
+      preco: r.precoUnitario, subtotal,
+      peso: p && p.pesoKg != null ? p.pesoKg * r.quantidade : null, cub: p && p.cubagemM3 != null ? p.cubagemM3 * r.quantidade : null
+    };
+  });
+  const comPreco = itens.filter(i => i.subtotal !== null);
+  const resumo = svResumoPesoCubagem(membros);
+  const frete = r0.clienteRetira ? "Cliente retira" : (SV_TIPOS_TRANSPORTE[r0.tipoTransporte] || "");
+  return {
+    cliente: r0.cliente, data: r0.data, forma: r0.formaPagamento ? svRotuloForma(r0.formaPagamento) : "",
+    transporte: [frete, r0.clienteRetira ? "" : r0.transportadora].filter(Boolean).join(" · "),
+    obs: [...new Set(membros.map(r => (r.obs || "").trim()).filter(Boolean))].join(" · "),
+    itens, qtd: itens.reduce((s, i) => s + i.quantidade, 0),
+    valor: comPreco.length ? Math.round(comPreco.reduce((s, i) => s + i.subtotal, 0) * 100) / 100 : null,
+    semPreco: itens.length - comPreco.length,
+    peso: resumo.peso, cub: resumo.cub, parcial: resumo.parcial
+  };
+}
+
+function svBuildReservaHtml(d) {
+  const trs = d.itens.map(i => `<tr>
+        <td class="mono">${escapeHtml(i.codigo)}</td><td>${escapeHtml(i.medida)}</td><td>${i.marca ? escapeHtml(i.marca) : '<span class="vazio">—</span>'}</td>
+        <td class="num">${fmt(i.quantidade)}</td>
+        <td class="num">${i.preco === null ? '<span class="vazio">—</span>' : escapeHtml(formatMoney(i.preco))}</td>
+        <td class="num">${i.subtotal === null ? '<span class="vazio">—</span>' : escapeHtml(formatMoney(i.subtotal))}</td>
+        <td class="num">${i.peso === null ? '<span class="vazio">—</span>' : escapeHtml(fmtPesoKg(i.peso))}</td>
+        <td class="num">${i.cub === null ? '<span class="vazio">—</span>' : escapeHtml(fmtCubM3(i.cub))}</td>
+      </tr>`).join("");
+  const sub = [`Cliente: ${d.cliente}`, d.data ? `Reserva de ${formatDateBR(d.data)}` : "", d.forma ? `Pagamento: ${d.forma}` : "", d.transporte ? `Transporte: ${d.transporte}` : ""].filter(Boolean);
+  return `
+    <div class="print-reserva">
+      <div class="pp-topo"><div><h1>Reserva de pneus</h1>${sub.map(t => `<div class="pp-sub">${escapeHtml(t)}</div>`).join("")}</div></div>
+      <table class="pp-tabela">
+        <thead><tr><th>Código</th><th>Medida</th><th>Marca</th><th class="num">Qtd.</th><th class="num">Preço/un.</th><th class="num">Total</th><th class="num">Peso</th><th class="num">Cubagem</th></tr></thead>
+        <tbody>${trs}</tbody>
+        <tfoot><tr class="pr-total"><td colspan="3">Total</td><td class="num">${fmt(d.qtd)}</td><td></td>
+          <td class="num">${d.valor === null ? "—" : escapeHtml(formatMoney(d.valor))}</td>
+          <td class="num">${escapeHtml(fmtPesoKg(d.peso))}</td><td class="num">${escapeHtml(fmtCubM3(d.cub))}</td></tr></tfoot>
+      </table>
+      ${d.semPreco && d.valor !== null ? `<div class="pp-rodape">${d.semPreco === 1 ? "1 produto sem preço informado, fora do total." : `${d.semPreco} produtos sem preço informado, fora do total.`}</div>` : ""}
+      ${d.parcial ? `<div class="pp-rodape">Peso e cubagem parciais: há medida sem peso ou cubagem cadastrados.</div>` : ""}
+      ${d.obs ? `<div class="pp-rodape">Observações: ${escapeHtml(d.obs)}</div>` : ""}
+    </div>`;
+}
+
+function svLimparImpressaoReserva() {
+  document.body.classList.remove("imprimindo-doc");
+  document.getElementById("reportPrintArea").innerHTML = "";
+}
+
+let svGerandoReservaDoc = false;
+// recarrega do banco (a aba pode estar aberta há horas e o documento vai pro cliente) e devolve os produtos atuais da reserva
+async function svMembrosAtualizados(id, botao) {
+  if (svGerandoReservaDoc) return null;
+  svGerandoReservaDoc = true;
+  if (botao) botao.disabled = true;
+  try {
+    if (!(await svCarregarDados(true))) return null;
+    const membros = svMembrosDaReserva(id);
+    if (!membros.length) { toast("Essa reserva não está mais ativa. Atualizei a lista."); svRenderReserva(); return null; }
+    return membros;
+  } finally {
+    svGerandoReservaDoc = false;
+    if (botao) botao.disabled = false;
+  }
+}
+
+async function svGerarReservaPdf(id, botao) {
+  try {
+    const membros = await svMembrosAtualizados(id, botao);
+    if (!membros) return;
+    const area = document.getElementById("reportPrintArea");
+    document.body.classList.remove("imprimindo-doc"); // caso uma impressão anterior tenha sido interrompida
+    document.body.classList.add("imprimindo-doc");
+    area.innerHTML = svBuildReservaHtml(svDadosReservaDoc(membros));
+    window.addEventListener("afterprint", svLimparImpressaoReserva, { once: true });
+    window.print();
+  } catch (err) {
+    console.error("Erro ao gerar o PDF da reserva:", err);
+    svLimparImpressaoReserva();
+    toast("Não foi possível gerar o PDF da reserva: " + (err.message || err));
+  }
+}
+
+async function svGerarReservaExcel(id, botao) {
+  try {
+    const membros = await svMembrosAtualizados(id, botao);
+    if (!membros) return;
+    const d = svDadosReservaDoc(membros);
+    const aoa = [
+      ["Reserva de pneus"],
+      ["Cliente", d.cliente],
+      ["Data da reserva", d.data ? formatDateBR(d.data) : ""],
+      ["Forma de pagamento", d.forma],
+      ["Transporte", d.transporte],
+      ...(d.obs ? [["Observações", d.obs]] : []),
+      [],
+      ["Código", "Medida", "Marca", "Qtd.", "Preço/un. (R$)", "Total (R$)", "Peso (kg)", "Cubagem (m³)"],
+      ...d.itens.map(i => [i.codigo, i.medida, i.marca, i.quantidade, i.preco === null ? "" : i.preco, i.subtotal === null ? "" : i.subtotal,
+        i.peso === null ? "" : Math.round(i.peso * 10) / 10, i.cub === null ? "" : Math.round(i.cub * 100) / 100]),
+      ["Total", "", "", d.qtd, "", d.valor === null ? "" : d.valor, Math.round(d.peso * 10) / 10, Math.round(d.cub * 100) / 100]
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws["!cols"] = [{ wch: 14 }, { wch: 22 }, { wch: 16 }, { wch: 8 }, { wch: 16 }, { wch: 16 }, { wch: 12 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Reserva");
+    const nome = d.cliente.replace(/[^A-Za-z0-9À-ÿ]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40) || "cliente";
+    XLSX.writeFile(wb, `Reserva_${nome}_${todayISO()}.xlsx`);
+  } catch (err) {
+    console.error("Erro ao gerar o Excel da reserva:", err);
+    toast("Não foi possível gerar o Excel da reserva: " + (err.message || err));
+  }
+}
+
+// Editar venda confirmada: a mesma janela do "Confirmar venda", já preenchida. Preço, forma de pagamento, valor recebido,
+// divisão e transporte mudam; as unidades vendidas não (para isso, exclua a venda e refaça). O dia da venda não muda.
+async function svEditarVenda(id) {
+  if (!(await svCarregarDados(true))) return;
+  const r = svState.reservas.find(x => x.id === id);
+  if (!r || r.situacao !== "VENDIDA" || svReservaMascarada(r)) { toast("Essa venda não está mais confirmada. Atualizei a lista."); svRenderReserva(); return; }
+  const membros = svDocVenda(r);
+  if (!membros.length) return;
+  const venda = await svVendaModal(membros[0], membros.length > 1 ? membros : null, { edicao: true });
+  if (venda === null) return;
+  const precos = membros.length > 1 ? venda.precos : { [membros[0].id]: venda.preco };
+  const valores = membros.map(m => Math.round(precos[m.id] * m.quantidade * 100) / 100);
+  const recebidoPartes = venda.valorRecebido !== null ? svRatear(venda.valorRecebido, valores) : null;
+  const divisaoPartes = venda.divisao ? venda.divisao.map(d => svRatear(d.valor, valores)) : null; // [forma][produto]
+  const feitas = [];
+  let falha = "";
+  for (let i = 0; i < membros.length; i++) {
+    const m = membros[i];
+    const campos = {
+      preco_unitario: precos[m.id], forma_pagamento: venda.forma,
+      valor_recebido: recebidoPartes ? recebidoPartes[i] : null,
+      divisao_pagamento: venda.divisao ? venda.divisao.map((d, k) => ({ forma_pagamento: d.forma_pagamento, valor: divisaoPartes[k][i] })) : null,
+      tipo_transporte: venda.tipo, transportadora: venda.transportadora,
+      ...(venda.clienteRetira || m.clienteRetira ? { cliente_retira: !!venda.clienteRetira } : {})
+    };
+    const { data, error } = await sb.from("sv_reservas").update(campos).eq("id", m.id).eq("situacao", "VENDIDA").select();
+    if (error || !data || data.length === 0) { falha = error ? error.message : "essa venda já foi alterada por outra pessoa"; break; }
+    feitas.push({ antes: m, linha: data[0] });
+  }
+  if (falha) {
+    let desfeitos = 0;
+    for (const f of feitas) {
+      const a = f.antes;
+      const { error } = await sb.from("sv_reservas").update({
+        preco_unitario: a.precoUnitario, forma_pagamento: a.formaPagamento || null, valor_recebido: a.valorRecebido, divisao_pagamento: a.divisaoPagamento,
+        tipo_transporte: a.tipoTransporte || null, transportadora: a.transportadora || null, ...(a.clienteRetira || venda.clienteRetira ? { cliente_retira: !!a.clienteRetira } : {})
+      }).eq("id", a.id);
+      if (!error) desfeitos++;
+    }
+    await svCarregarDados(true);
+    svRenderReserva();
+    toast(feitas.length === 0 ? `Não foi possível salvar a venda: ${falha}. Nada foi alterado.`
+      : desfeitos === feitas.length ? `Não foi possível salvar a venda: ${falha}. As alterações já feitas foram desfeitas.`
+      : `A edição falhou no meio (${falha}). Confira a venda na lista.`);
+    return;
+  }
+  feitas.forEach(f => { const x = svState.reservas.find(y => y.id === f.antes.id); if (x) Object.assign(x, svReservaFromRow(f.linha)); });
+  svRenderReserva();
+  toast("Venda atualizada.");
+}
+
+// Excluir venda confirmada: a venda é desfeita e a reserva volta a "Reservado" (o estoque continua comprometido pelo cliente).
+// O preço fica na reserva, como preço combinado.
+async function svExcluirVenda(id) {
+  if (!(await svCarregarDados(true))) return;
+  const r = svState.reservas.find(x => x.id === id);
+  if (!r || r.situacao !== "VENDIDA" || svReservaMascarada(r)) { toast("Essa venda não está mais confirmada. Atualizei a lista."); svRenderReserva(); return; }
+  const membros = svDocVenda(r);
+  const un = membros.reduce((s, m) => s + m.quantidade, 0);
+  const alvo = membros.length > 1 ? `${membros.length} produtos (${fmt(un)} un.)` : `${fmt(un)} un. de ${r.codigo}`;
+  if (!(await confirmModal("Excluir venda?", `A venda de ${alvo} para ${r.cliente} é desfeita e a reserva volta a ficar Reservada. O estoque continua separado para esse cliente. Para soltar o estoque, cancele a reserva depois.`, "Desfazer venda", "Voltar"))) return;
+  const { data, error } = await sb.from("sv_reservas")
+    .update({ situacao: "ATIVA", vendido_em: null, valor_recebido: null, divisao_pagamento: null })
+    .in("id", membros.map(m => m.id)).eq("situacao", "VENDIDA").select();
+  if (error) { toast("Erro ao desfazer a venda: " + error.message); return; }
+  if (!data || data.length !== membros.length) {
+    toast("Alguma venda já foi alterada por outra pessoa. Atualizando a lista.");
+    await svCarregarDados(true);
+    svRenderReserva();
+    return;
+  }
+  data.forEach(l => { const x = svState.reservas.find(y => y.id === l.id); if (x) Object.assign(x, svReservaFromRow(l)); });
+  svRenderReserva();
+  toast("Venda desfeita: a reserva voltou a Reservado.");
 }
 
 function initSemVendaTelas() {

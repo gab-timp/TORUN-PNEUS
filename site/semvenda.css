@@ -392,13 +392,16 @@ td.sv-num{font-family:'Space Mono',monospace;}
 .sv-ped-item{display:grid;grid-template-columns:minmax(180px,2fr) 80px minmax(120px,1fr) minmax(150px,auto);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;}
 .sv-res-extras{display:grid;gap:10px;margin-top:2px;}
 .sv-res-extras:empty{display:none;}
-.sv-item{display:grid;grid-template-columns:minmax(0,1fr) 150px 34px;gap:8px;align-items:start;}
+.sv-item{display:grid;grid-template-columns:minmax(0,1fr) 150px 150px 34px;gap:8px;align-items:start;}
 .sv-item-prod{min-width:0;}
+.sv-preco-wrap{min-width:0;}
+.sv-preco-wrap input{width:100%;box-sizing:border-box;height:40px;text-align:right;font-family:'Space Mono',monospace;font-weight:700;}
+.sv-item-total{display:block;text-align:right;font-size:11.5px;margin-top:3px;min-height:14px;}
 .sv-item .sv-qtd-wrap input{width:100%;box-sizing:border-box;height:40px;padding-right:66px;}
 .sv-extra-rm{height:40px;border:1px solid var(--line);background:var(--surface);border-radius:6px;cursor:pointer;color:var(--ink-soft);}
 .sv-extra-rm:hover{color:var(--danger);border-color:var(--danger);}
 .sv-item-erro{grid-column:1 / -1;}
-@media (max-width:600px){.sv-item{grid-template-columns:minmax(0,1fr) 96px 34px;}.sv-item .sv-qtd-max{display:none;}.sv-item .sv-qtd-wrap input{padding-right:10px;}}
+@media (max-width:600px){.sv-item{grid-template-columns:minmax(0,1fr) 96px 96px 34px;}.sv-item .sv-qtd-max{display:none;}.sv-item .sv-qtd-wrap input{padding-right:10px;}}
 #svResAddProduto{margin-top:8px;}
 @media (max-width: 760px){.sv-ped-item{grid-template-columns:1fr;}}
 
@@ -489,7 +492,7 @@ td.sv-num{font-family:'Space Mono',monospace;}
 .sv-edit-corpo > .field{flex:0 0 auto; margin:0;}
 .sv-edit-corpo .sv-res-linha{margin:0;}
 .sv-edit-prods{display:flex; flex-direction:column; border:1px solid var(--line); border-radius:12px;}
-.sv-edit-linha{display:grid; grid-template-columns:minmax(0,1fr) 150px 34px; gap:12px; align-items:center; padding:10px 12px; border-top:1px solid var(--line);}
+.sv-edit-linha{display:grid; grid-template-columns:minmax(0,1fr) 150px 140px 34px; gap:12px; align-items:center; padding:10px 12px; border-top:1px solid var(--line);}
 .sv-edit-linha:first-child{border-top:0;}
 .sv-edit-prod{min-width:0;}
 .sv-edit-prod .sv-sub{display:block;}
@@ -506,7 +509,9 @@ td.sv-num{font-family:'Space Mono',monospace;}
 .sv-edit-add select{flex:1 1 280px; max-width:480px;}
 .sv-edit-mud{flex:1 1 260px; min-width:0; line-height:1.5;}
 .sv-edit-mud b{color:var(--ink);}
-@media (max-width:560px){ .sv-edit-linha{grid-template-columns:minmax(0,1fr) 110px 34px;} }
+@media (max-width:560px){ .sv-edit-linha{grid-template-columns:minmax(0,1fr) 90px 100px 34px;} }
+.sv-edit-preco{width:100%; min-width:0; box-sizing:border-box; text-align:right; font-family:'Space Mono',monospace; font-weight:700;}
+.sv-edit-ptotal{display:block; text-align:right; font-size:11px; color:var(--ink-soft); margin-top:3px; min-height:13px;}
 
 /* ---- Pedido de venda em PDF -- svBuildPedidoHtml em semvenda.js (layout da planilha de pedido; sem marca) ---- */
 .print-pedido{font-family:'Inter',sans-serif;color:#0b0b0b;page:pedido;border:1px solid #000;font-size:11px;line-height:1.35;--pv-lar:#d9d4c8;--pv-pes:#FDE6D4;--pv-ouro:#C97B0F;--pv-tx:#3c4752;}
@@ -595,3 +600,21 @@ td.sv-num{font-family:'Space Mono',monospace;}
 @media (max-width: 700px){#svBodyProcMedidas .sv-bar-lista{grid-template-columns:1fr;}}
 #view-sv-dashboard .dash-card .sv-dash-sub{margin:-2px 0 10px;}
 #svDashArmazens,#view-sv-dashboard .dash-card .table-wrap{justify-content:flex-start;}
+
+/* ---- Reserva: valor, PDF/Excel, venda editável ---- */
+.sv-valor-res{font-weight:800;}
+.sv-acoes-doc{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
+.sv-acoes-venda{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
+
+/* PDF da reserva para o cliente (svBuildReservaHtml): mesmo desenho da proposta, rodapé próprio */
+.print-reserva{font-family:'Inter',sans-serif;color:#0b0b0b;page:reserva;}
+.print-reserva, .print-reserva *{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+.print-reserva .pp-tabela{font-size:11px;}
+.print-reserva .pp-tabela tfoot td{font-weight:800;background:#F2F2F2;border-top:2px solid #0b0b0b;}
+@page reserva{
+  size:A4;
+  margin:14mm;
+  @top-left{content:"";} @top-center{content:"";} @top-right{content:"";}
+  @bottom-left{content:"Reserva de pneus"; font:8pt 'Inter',sans-serif; color:#5a5a55;}
+  @bottom-right{content:"Pág. " counter(page); font:8pt 'Inter',sans-serif; color:#5a5a55;}
+}

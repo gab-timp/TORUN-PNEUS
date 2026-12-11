@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Sem Venda · Reserva: valor, PDF/Excel e editar venda</title>
+<meta name="claude:search" content="Mockup do Sistema Sem Venda no visual do site: lista de Reserva com valores, botões PDF e Excel, janela de nova reserva com preço e total, prévia do PDF com peso e cubagem e janela de editar venda confirmada.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap">
+<style>
+:root{--ink:#161616;--ink-soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--paper-2:#EFEEEA;--line:#E2E0D8;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--tint:#FFF4EC;--good:#15803D;--good-pale:#DFF3E6;--warn:#B45309;--warn-pale:#FEF3C7;--danger:#B91C1C;--danger-pale:#FDE6E6;--shadow:0 1px 2px rgba(0,0,0,.05),0 10px 24px -14px rgba(0,0,0,.16);--shadow-modal:0 20px 60px -20px rgba(0,0,0,.4)}
+html{color-scheme:light}*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;font-size:14px}
+.mono{font-family:'Space Mono',monospace}
+.shell{display:flex}
+.side{width:224px;flex:0 0 224px;background:#000;color:#d8d8d8;padding:20px 12px;display:flex;flex-direction:column;gap:16px;min-height:100vh}
+.brand{font-weight:800;letter-spacing:.04em;color:#fff;padding:0 10px}
+.brand small{display:block;font-weight:600;font-size:11px;color:var(--orange);text-transform:uppercase;letter-spacing:.1em;margin-top:2px}
+.grp{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:#7d7d7d;padding:0 10px;margin-bottom:4px}
+.nav{display:flex;flex-direction:column;gap:2px}.nav div{padding:9px 10px;border-radius:9px;font-weight:600;font-size:13px}.nav div.on{background:var(--orange);color:#000}
+main{flex:1;min-width:0;padding:24px 28px 60px}
+.page-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+h1{margin:0;font-size:24px;letter-spacing:-.01em}.sub{color:var(--ink-soft);margin-top:4px;max-width:68ch;line-height:1.45}
+.btn{border:0;background:var(--orange);color:#000;font:inherit;font-weight:800;font-size:13px;border-radius:10px;padding:10px 14px;cursor:pointer}
+.btn.sm{font-size:12px;padding:7px 12px;border-radius:9px}.btn.out{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.btn.dng{background:var(--danger-pale);color:var(--danger);border:1px solid #F3B9B9}
+.link{all:unset;cursor:pointer;color:var(--ink-soft);font-weight:600;font-size:12px;text-decoration:underline}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 12px}.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 13px;font-weight:600;font-size:12.5px}.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}.tbw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-soft);text-align:left;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--paper)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}.n{text-align:right}
+.sub2{display:block;font-size:11.5px;color:var(--ink-soft);margin-top:2px}
+.pill{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 9px;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;display:inline-block}
+.p-res{background:var(--warn-pale);color:var(--warn)}.p-ven{background:var(--good-pale);color:var(--good)}
+.tt{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:#DBEAFE;color:#1E40AF}.un{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--orange-pale);color:var(--orange-deep)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+h2.tit{font-size:15px;font-weight:800;margin:34px 0 4px}.nota{color:var(--ink-soft);font-size:12.5px;margin:0 0 12px}
+.modal{background:var(--surface);border-radius:20px;box-shadow:var(--shadow-modal);width:min(760px,100%);padding:22px 24px 24px;border-top:5px solid var(--orange)}
+.mh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.modal h2{margin:0;font-size:21px}.lead{color:var(--ink-soft);margin:4px 0 0;line-height:1.4}
+.x{border:0;background:var(--paper-2);width:34px;height:34px;border-radius:10px;font-size:18px}
+.sec{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.rot{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--ink-soft);margin-bottom:8px}
+.pt th{background:none;padding:0 8px 7px}.pt td{padding:9px 8px;vertical-align:middle}.pt tfoot td{border-bottom:0;font-weight:800;font-size:14px;border-top:2px solid var(--ink)}
+.preco,.sel{padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit}
+.preco{width:112px;text-align:right;font-family:'Space Mono',monospace;font-weight:700}.sel{width:100%;border-radius:10px;padding:10px 12px}
+.qtd{width:72px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fld{display:flex;flex-direction:column;gap:5px}.fld label{font-size:12px;font-weight:700}
+.dica{font-size:11.5px;color:var(--ink-soft)}
+.pc{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.pc span{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12.5px;font-weight:600}
+.acoes{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.mark{margin-top:12px;background:var(--tint);border-left:3px solid var(--orange);border-radius:6px;padding:10px 12px;font-size:12.5px;line-height:1.5;max-width:760px}
+.folha{background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);padding:30px 34px;max-width:760px}
+.folha .hd{display:flex;justify-content:space-between;gap:20px;border-bottom:3px solid var(--orange);padding-bottom:12px;margin-bottom:16px}
+.folha h3{margin:0;font-size:20px}.folha th{background:var(--paper)}.folha tfoot td{font-weight:800;border-top:2px solid var(--ink);border-bottom:0}
+@media(max-width:860px){.side{display:none}main{padding:18px 16px}.g2{grid-template-columns:1fr}}
+</style></head><body>
+<div class="shell">
+<aside class="side"><div class="brand">TORUN<small>Sem Venda</small></div>
+<div><div class="grp">Geral</div><div class="nav"><div>Dashboard</div><div>Estoque</div><div>Estoque Previsto</div><div>Produtos</div><div>Catálogo</div></div></div>
+<div><div class="grp">Comercial</div><div class="nav"><div>Clientes</div><div class="on">Reserva</div><div>Propostas</div><div>Armazenagem</div></div></div></aside>
+<main>
+<div class="page-head"><div><h1>Reserva</h1><div class="sub">Reserve pneus para um cliente. A reserva trava o item; ao fechar, confirme a venda.</div></div><button class="btn" type="button">+ Nova reserva</button></div>
+<div class="chips"><span class="chip on">Ativas e vendidas</span><span class="chip">Só ativas</span><span class="chip">Canceladas e liberadas</span><span class="chip">Todas</span></div>
+
+<h2 class="tit" style="margin-top:0">1 · Lista: coluna Valor e botões PDF / Excel</h2>
+<p class="nota">Reserva com preço mostra o total; sem preço mostra "—". Vendida ganha Editar e Excluir (desfaz a venda).</p>
+<div class="card"><div class="tbw"><table>
+<thead><tr><th>Produto</th><th>Cliente</th><th>Vendedor</th><th>Forma</th><th>Transporte</th><th>Qtd.</th><th class="n">Valor</th><th>Situação</th><th>Ações</th></tr></thead><tbody>
+<tr><td><b>▸ 3 produtos</b><span class="sub2 mono">TR295, TR315, TR11R</span><span class="sub2 mono">7.420 kg · 38,6 m³</span></td><td>TRANSPORTES SIQUEIRA LTDA</td><td>Marcos</td><td>BOLETO</td><td><span class="tt">Frete nosso</span></td><td class="mono">280</td>
+<td class="n mono"><b>R$ 469.500,00</b><span class="sub2">1 produto sem preço</span></td><td><span class="pill p-res">3 ativas</span></td>
+<td><div class="acts"><button class="btn sm out">PDF</button><button class="btn sm out">Excel</button><button class="btn sm">Confirmar venda do pedido</button></div><div style="margin-top:6px"><button class="link">Editar pedido</button> · <button class="link">Cancelar pedido</button></div></td></tr>
+<tr><td><span class="mono">TR295</span><span class="sub2">295/80R22.5</span><span class="sub2 mono">2.600 kg · 12,1 m³</span></td><td>MOTA PNEUS</td><td>Rita</td><td>PIX</td><td><span class="tt">Frete do cliente</span></td><td class="mono">100</td>
+<td class="n mono"><b>R$ 185.000,00</b><span class="sub2">100 × R$ 1.850,00</span></td><td><span class="pill p-ven">Vendido</span><span class="sub2 mono">09/12/2026</span></td>
+<td><div class="acts"><button class="btn sm out">PDF</button><button class="btn sm out">Excel</button><button class="btn sm out">Editar venda</button><button class="btn sm dng">Excluir venda</button></div></td></tr>
+</tbody></table></div></div>
+
+<h2 class="tit">2 · Nova reserva: preço unitário opcional e total na hora</h2>
+<div class="modal"><div class="mh"><div><h2>Nova reserva</h2><p class="lead">Escolha o cliente e os produtos. O preço é opcional; o total aparece na hora.</p></div><button class="x">×</button></div>
+<div class="sec"><div class="rot">Produtos</div>
+<table class="pt"><thead><tr><th>Produto</th><th class="n">Qtd.</th><th class="n">Preço unit. (opcional)</th><th class="n">Total</th></tr></thead><tbody>
+<tr><td><span class="mono"><b>TR295</b></span> <span class="sub2">295/80R22.5 · saldo 420</span></td><td class="n"><input class="preco qtd" value="200"></td><td class="n"><input class="preco" value="1.850,00"></td><td class="n mono">R$ 370.000,00</td></tr>
+<tr><td><span class="mono"><b>TR315</b></span> <span class="sub2">315/80R22.5 · saldo 150</span></td><td class="n"><input class="preco qtd" value="50"></td><td class="n"><input class="preco" value="1.990,00"></td><td class="n mono">R$ 99.500,00</td></tr>
+<tr><td><span class="mono"><b>TR11R</b></span> <span class="sub2">11R22.5 · saldo 90</span></td><td class="n"><input class="preco qtd" value="30"></td><td class="n"><input class="preco" placeholder="sem preço"></td><td class="n mono">—</td></tr>
+</tbody><tfoot><tr><td colspan="3">Total do pedido</td><td class="n mono">R$ 469.500,00</td></tr></tfoot></table>
+<div class="pc"><span>280 un.</span><span>Peso 7.420 kg</span><span>Cubagem 38,6 m³</span></div>
+<div class="dica" style="margin-top:8px">Produto sem preço fica fora da soma. Ao confirmar a venda, o preço da reserva já vem preenchido e continua editável.</div></div>
+<div class="acoes"><button class="btn out">Cancelar</button><button class="btn">Reservar 280 un.</button></div></div>
+
+<h2 class="tit">3 · PDF para o cliente (prévia)</h2>
+<p class="nota">Sem a marca Torun, igual aos outros relatórios do Sem Venda. O Excel traz as mesmas colunas.</p>
+<div class="folha"><div class="hd"><div><h3>Reserva de pneus</h3><div class="sub2">Emitida em 11/12/2026</div></div><div style="text-align:right"><b>TRANSPORTES SIQUEIRA LTDA</b><span class="sub2">Pagamento: BOLETO · Transporte: Frete nosso (Rodonaves)</span></div></div>
+<table><thead><tr><th>Código</th><th>Medida</th><th class="n">Qtd.</th><th class="n">Unit.</th><th class="n">Total</th><th class="n">Peso</th><th class="n">Cubagem</th></tr></thead><tbody>
+<tr><td class="mono">TR295</td><td>295/80R22.5</td><td class="n mono">200</td><td class="n mono">1.850,00</td><td class="n mono">370.000,00</td><td class="n mono">5.200 kg</td><td class="n mono">26,4 m³</td></tr>
+<tr><td class="mono">TR315</td><td>315/80R22.5</td><td class="n mono">50</td><td class="n mono">1.990,00</td><td class="n mono">99.500,00</td><td class="n mono">1.420 kg</td><td class="n mono">7,9 m³</td></tr>
+<tr><td class="mono">TR11R</td><td>11R22.5</td><td class="n mono">30</td><td class="n">—</td><td class="n">—</td><td class="n mono">800 kg</td><td class="n mono">4,3 m³</td></tr></tbody>
+<tfoot><tr><td colspan="2">Total</td><td class="n mono">280</td><td></td><td class="n mono">R$ 469.500,00</td><td class="n mono">7.420 kg</td><td class="n mono">38,6 m³</td></tr></tfoot></table></div>
+
+<h2 class="tit">4 · Editar venda confirmada e Excluir venda</h2>
+<div class="modal" style="width:min(560px,100%)"><div class="mh"><div><h2>Editar venda</h2><p class="lead">MOTA PNEUS · TR295 · vendida em 09/12/2026</p></div><button class="x">×</button></div>
+<div class="sec" style="border:0;padding-top:0"><div class="g2"><div class="fld"><label>Quantidade</label><input class="preco" style="width:100%;text-align:left" value="100"></div><div class="fld"><label>Preço unitário</label><input class="preco" style="width:100%;text-align:left" value="1.850,00"></div>
+<div class="fld"><label>Forma de pagamento</label><select class="sel"><option>PIX</option></select></div><div class="fld"><label>Transporte</label><select class="sel"><option>Frete do cliente</option></select></div></div>
+<div class="pc"><span>Total R$ 185.000,00</span></div><div class="dica" style="margin-top:8px">Reduzir a quantidade devolve a diferença como reserva ativa.</div></div>
+<div class="acoes"><button class="btn out">Cancelar</button><button class="btn">Salvar</button></div></div>
+<div class="modal" style="width:min(560px,100%);margin-top:16px;border-top-color:var(--danger)"><h2>Excluir venda?</h2><p class="lead">A venda de 100 un. de TR295 para MOTA PNEUS volta a ser <b>Reservado</b>. O preço e a data da venda são apagados; o estoque continua comprometido pelo cliente.</p>
+<div class="acoes"><button class="btn out">Voltar</button><button class="btn dng">Desfazer venda</button></div></div>
+<div class="mark"><b>Permissão:</b> quem já edita e cancela reservas também edita e exclui vendas confirmadas.</div>
+</main></div></body></html>
