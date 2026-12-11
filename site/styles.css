@@ -3060,3 +3060,15 @@ tr.tre-det table{font-size:12px;}
 /* perfil do cliente: 6 cartões numa fileira só -- com 24px o valor em R$ (ex: "R$ 7.000,00")
    quebrava no meio do número ("R$ 7.000,0" / "0"); 18px cabe sem quebrar */
 #clienteModalKpis .kpi .val{font-size:18px;}
+
+/* peso e cubagem totais por medida (pedidos do Varejo, Sem Venda e portal) */
+.peso-cub-box{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface);}
+.peso-cub-box h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);}
+.peso-cub-tab{width:100%;border-collapse:collapse;font-size:12.5px;}
+.peso-cub-tab th,.peso-cub-tab td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right;}
+.peso-cub-tab th:first-child,.peso-cub-tab td:first-child{text-align:left;}
+.peso-cub-tab th{color:var(--ink-soft);font-weight:600;font-size:11.5px;}
+.peso-cub-tab td:not(:first-child){font-family:'Space Mono',monospace;}
+.peso-cub-tab tfoot td{font-weight:800;border-top:2px solid var(--ink);border-bottom:0;}
+.peso-cub-sem{color:var(--danger);font-family:inherit !important;text-align:right;}
+.peso-cub-aviso{margin-top:6px;font-size:11.5px;color:var(--warning);background:var(--orange-pale);border-radius:6px;padding:5px 8px;}

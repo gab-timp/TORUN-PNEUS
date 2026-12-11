@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Peso e cubagem no cadastro e nos pedidos</title>
+<meta name="claude:search" content="Mockup de telas de um sistema de controle de estoque de pneus: cadastro de produto com peso e cubagem unitários obrigatórios, e pedidos (Varejo, Sem Venda e portal do representante) mostrando peso e cubagem totais por medida. Tem abas para alternar entre as telas e quantidades editáveis que recalculam os totais.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--ink:#161616;--soft:#6B6B6B;--paper:#F7F7F5;--surface:#fff;--line:#E2E0D8;--orange:#FF6A13;--orange-pale:#FFE7D6;--black:#111;--bar:#EDEBE4;--danger:#B91C1C;--ok:#1E7A46;--f:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--f);padding:20px 16px}
+.wrap{max-width:780px;margin:0 auto;display:grid;gap:14px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;padding:7px 14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--black);color:#fff;border-color:var(--black)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.note{font-size:12.5px;color:var(--soft);margin:0}
+.modal{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px}
+.modal h3{margin:0;font-size:18px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{font-size:12px;color:var(--soft);display:block;margin-bottom:4px}
+label b{color:var(--danger)}
+input,select{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+input.err{border-color:var(--danger);background:#FDF2F2}
+.errmsg{font-size:11.5px;color:var(--danger);margin-top:3px}
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:0}
+.item{display:grid;grid-template-columns:1fr 90px;gap:10px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--paper)}
+.item b{font-size:14px}.item span{display:block;font-size:12px;color:var(--soft);margin-top:2px}
+.pc{font-size:12px;color:var(--ink);margin-top:5px;display:flex;gap:14px;flex-wrap:wrap}
+.pc i{font-style:normal;color:var(--soft)}
+.sem{color:var(--danger)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--soft);font-weight:500;font-size:12px}
+tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface)}
+.box h4{margin:0 0 6px;font-size:13px}
+.foot{display:flex;justify-content:flex-end;gap:8px}
+.primary{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700}
+.warn{background:var(--orange-pale);color:#9A4310;border-radius:6px;padding:7px 10px;font-size:12.5px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="tabs" role="group" aria-label="Tela">
+    <button data-t="cad" aria-pressed="true">1 · Cadastro do produto</button>
+    <button data-t="var" aria-pressed="false">2 · Pedido do Varejo</button>
+    <button data-t="sv" aria-pressed="false">3 · Reserva do Sem Venda</button>
+    <button data-t="rep" aria-pressed="false">4 · Portal do representante</button>
+  </div>
+
+  <!-- 1 CADASTRO -->
+  <div id="v-cad" class="modal">
+    <h3>Novo produto</h3>
+    <p class="note">Mesmo bloco nos dois sistemas (Varejo e Sem Venda). Peso e cubagem passam a ser obrigatórios; clique em "Salvar" sem preencher para ver o aviso.</p>
+    <p class="sec">3 · Especificações</p>
+    <div class="row">
+      <div><label>PR (lonas)</label><input value="18PR"></div>
+      <div><label>Cintas</label><input value="6"></div>
+      <div><label>Cap. carga</label><input value="3550 kg"></div>
+      <div><label>PSI</label><input value="120"></div>
+    </div>
+    <div class="row">
+      <div><label>Sulco (mm)</label><input value="18"></div>
+      <div><label>Larg. banda (mm)</label><input value="245"></div>
+      <div><label>Peso unitário (kg) <b>*</b></label><input id="cPeso" inputmode="decimal" placeholder="68"><div class="errmsg" id="ePeso" hidden>Informe o peso unitário.</div></div>
+      <div><label>Cubagem unitária (m³) <b>*</b></label><input id="cCub" inputmode="decimal" placeholder="0,12"><div class="errmsg" id="eCub" hidden>Informe a cubagem unitária.</div></div>
+    </div>
+    <div class="warn" id="cWarn" hidden>Preencha peso e cubagem para salvar o produto.</div>
+    <div class="foot"><button>Cancelar</button><button class="primary" id="cSalvar">Salvar produto</button></div>
+    <p class="note">Produtos já cadastrados sem esses dados continuam funcionando; só são cobrados quando alguém abrir e salvar o cadastro. No pedido, aparecem como "sem peso/cubagem" (telas 2 a 4).</p>
+  </div>
+
+  <!-- 2 VAREJO -->
+  <div id="v-var" class="modal" hidden>
+    <h3>Novo pedido <span class="note">· Varejo</span></h3>
+    <div class="row">
+      <div><label>Cliente</label><input value="ROMEU PNEUS LTDA"></div>
+      <div><label>Nº do pedido</label><input value="148"></div>
+      <div><label>Data</label><input value="11/12/2026"></div>
+    </div>
+    <p class="sec">Medidas do pedido</p>
+    <div class="itens" id="i-var"></div>
+    <div class="box"><h4>Peso e cubagem por medida</h4><div id="t-var"></div></div>
+    <div class="foot"><button>Cancelar</button><button class="primary">Salvar pedido</button></div>
+  </div>
+
+  <!-- 3 SEM VENDA -->
+  <div id="v-sv" class="modal" hidden>
+    <h3>Nova reserva <span class="note">· Sem Venda</span></h3>
+    <div class="row">
+      <div><label>Cliente</label><input value="ROMEU PNEUS LTDA"></div>
+      <div><label>Unidade de negócio</label><select><option>Atacado</option></select></div>
+      <div><label>Forma de pagamento</label><select><option>PIX</option></select></div>
+    </div>
+    <p class="sec">Produtos da reserva</p>
+    <div class="itens" id="i-sv"></div>
+    <div class="box"><h4>Peso e cubagem por medida</h4><div id="t-sv"></div></div>
+    <div class="foot"><button>Cancelar</button><button class="primary">Reservar</button></div>
+  </div>
+
+  <!-- 4 REP -->
+  <div id="v-rep" class="modal" hidden>
+    <h3>Nova proposta <span class="note">· Portal do representante</span></h3>
+    <p class="sec">Itens da proposta</p>
+    <div class="itens" id="i-rep"></div>
+    <div class="box"><h4>Peso e cubagem por medida</h4><div id="t-rep"></div></div>
+    <div class="foot"><button>Cancelar</button><button class="primary">Enviar proposta</button></div>
+  </div>
+</div>
+<script>
+const P=[
+ {m:"295/80R22.5 · ROADTRACK",peso:68,cub:0.62,q:20},
+ {m:"11R22.5 · ROADCRUZA",peso:58.5,cub:0.52,q:12},
+ {m:"1000R20 · ROADTRACK",peso:null,cub:null,q:8}
+];
+const f=(n,d)=>n.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+function build(id){
+  const box=document.getElementById("i-"+id);
+  box.innerHTML="";
+  P.forEach((p,i)=>{
+    const d=document.createElement("div");d.className="item";
+    d.innerHTML=`<div><b>${p.m}</b><span>${p.peso==null?'':'Unit.: '+f(p.peso,1)+' kg · '+f(p.cub,2)+' m³'}</span><div class="pc" id="pc-${id}-${i}"></div></div><div><label>Qtd</label><input type="number" min="0" value="${p.q}" data-i="${i}"></div>`;
+    box.appendChild(d);
+  });
+  box.addEventListener("input",e=>{if(e.target.dataset.i!=null){P[e.target.dataset.i].q=+e.target.value||0;renderAll()}});
+}
+function render(id){
+  let tp=0,tc=0,tq=0,falta=false,rows="";
+  P.forEach((p,i)=>{
+    const el=document.getElementById(`pc-${id}-${i}`);
+    if(p.peso==null){falta=true;el.innerHTML='<span class="sem">Produto sem peso/cubagem cadastrados</span>';
+      rows+=`<tr><td>${p.m}</td><td>${p.q}</td><td class="sem" colspan="2">sem cadastro</td></tr>`;tq+=p.q;return}
+    const pe=p.peso*p.q,cu=p.cub*p.q;tp+=pe;tc+=cu;tq+=p.q;
+    el.innerHTML=`<span><i>Peso:</i> <b>${f(pe,1)} kg</b></span><span><i>Cubagem:</i> <b>${f(cu,2)} m³</b></span>`;
+    rows+=`<tr><td>${p.m}</td><td>${p.q}</td><td>${f(pe,1)} kg</td><td>${f(cu,2)} m³</td></tr>`;
+  });
+  document.getElementById("t-"+id).innerHTML=`<table><thead><tr><th>Medida</th><th>Qtd</th><th>Peso total</th><th>Cubagem total</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total do pedido</td><td>${tq}</td><td>${f(tp,1)} kg</td><td>${f(tc,2)} m³</td></tr></tfoot></table>`+(falta?'<div class="warn" style="margin-top:8px">Total parcial: há medida sem peso/cubagem cadastrados.</div>':'');
+}
+function renderAll(){["var","sv","rep"].forEach(render)}
+["var","sv","rep"].forEach(build);renderAll();
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  ["cad","var","sv","rep"].forEach(t=>document.getElementById("v-"+t).hidden=t!==b.dataset.t);
+});
+document.getElementById("cSalvar").onclick=()=>{
+  const a=document.getElementById("cPeso"),c=document.getElementById("cCub");
+  const ba=!a.value.trim(),bc=!c.value.trim();
+  a.classList.toggle("err",ba);c.classList.toggle("err",bc);
+  document.getElementById("ePeso").hidden=!ba;document.getElementById("eCub").hidden=!bc;
+  document.getElementById("cWarn").hidden=!(ba||bc);
+};
+</script>
+</body>
+</html>

@@ -15,7 +15,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=210">
+<link rel="stylesheet" href="styles.css?v=211">
 <link rel="stylesheet" href="semvenda.css?v=53">
 <link rel="stylesheet" href="crm.css?v=51">
 <link rel="stylesheet" href="usuarios.css?v=14">
@@ -876,7 +876,21 @@
           </div>
 
           <div class="form-section">
-            <div class="form-section-label"><span class="n">3</span>Foto (opcional)</div>
+            <div class="form-section-label"><span class="n">3</span>Peso e cubagem (obrigatório)</div>
+            <div class="form-row">
+              <div class="field small">
+                <label>Peso unitário (kg) *</label>
+                <input type="text" inputmode="decimal" id="svProdPeso" placeholder="68" required>
+              </div>
+              <div class="field small">
+                <label>Cubagem unitária (m³) *</label>
+                <input type="text" inputmode="decimal" id="svProdCubagem" placeholder="0,12" required>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="form-section-label"><span class="n">4</span>Foto (opcional)</div>
             <div class="sv-foto-row">
               <div class="sv-foto-preview" id="svProdFotoPreview"><span>Sem foto</span></div>
               <div class="sv-foto-acoes">
@@ -2009,8 +2023,12 @@
                 <input type="text" id="prodLargBanda" placeholder="245">
               </div>
               <div class="field small">
-                <label>Peso (kg)</label>
-                <input type="text" id="prodPeso" placeholder="68">
+                <label>Peso unitário (kg) *</label>
+                <input type="text" inputmode="decimal" id="prodPeso" placeholder="68" required>
+              </div>
+              <div class="field small">
+                <label>Cubagem unitária (m³) *</label>
+                <input type="text" inputmode="decimal" id="prodCubagem" placeholder="0,12" required>
               </div>
             </div>
           </div>
@@ -3971,8 +3989,12 @@
           <input type="text" id="prodEditLargBanda" placeholder="245">
         </div>
         <div class="drawer-field">
-          <label>Peso (kg)</label>
-          <input type="text" id="prodEditPeso" placeholder="68">
+          <label>Peso unitário (kg) *</label>
+          <input type="text" inputmode="decimal" id="prodEditPeso" placeholder="68">
+        </div>
+        <div class="drawer-field">
+          <label>Cubagem unitária (m³) *</label>
+          <input type="text" inputmode="decimal" id="prodEditCubagem" placeholder="0,12">
         </div>
       </div>
 
@@ -4721,6 +4743,7 @@
         <input type="text" id="svResObs" placeholder="Ex: aguardando confirmação de pagamento">
         <div class="note">Aparece na lista, embaixo do nome do cliente.</div>
       </div>
+      <div id="svResPesoCub"></div>
       <div class="sv-res-rodape">
         <div class="muted sv-sub" id="svResResumo"></div>
         <div class="form-actions">
@@ -4970,6 +4993,7 @@
         <tbody id="pedidoResumoItens"></tbody>
       </table>
     </div>
+    <div id="pedidoResumoPesoCub"></div>
     <div id="pedidoResumoObsWrap" style="display:none;"><div class="lbl">Observações</div><div id="pedidoResumoObs" style="white-space:pre-wrap;"></div></div>
     <div id="pedidoResumoAnexosWrap" style="display:none;"><div class="lbl">Anexos</div><div class="anexos-list" id="pedidoResumoAnexos"></div></div>
     <div class="form-actions">
@@ -5203,6 +5227,7 @@
         <div id="pedItens" class="item-list"></div>
         <button type="button" class="btn small outline" id="btnAddItemPedido" style="margin-top:8px;">+ Adicionar medida</button>
         <div id="pedItensTotal" class="ped-itens-total" style="display:none;"></div>
+        <div id="pedPesoCubagem" class="peso-cub"></div>
       </div>
 
       <div id="pedCreditoBloco" class="ped-credito" style="display:none;">
@@ -5625,7 +5650,7 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=90"></script>
+<script src="semvenda.js?v=91"></script>
 <script src="semvenda-relatorios.js?v=3"></script>
 <script src="transferir-processo.js?v=5"></script>
 <script src="transferir-estoque.js?v=5"></script>
@@ -5643,6 +5668,6 @@
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=4"></script>
 <script src="usuarios.js?v=22"></script>
-<script src="app.js?v=344"></script>
+<script src="app.js?v=345"></script>
 </body>
 </html>

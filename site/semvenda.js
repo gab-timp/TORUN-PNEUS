@@ -226,6 +226,9 @@ function svProdutoFromRow(r) {
     codigo: r.codigo, medida: r.medida, marca: r.marca || "", modelo: r.modelo || "",
     categoria: r.categoria || "", carcaca: r.carcaca || "", situacao: r.situacao || "ATIVO",
     icIv: r.ic_iv || "", pr: r.pr || "", capCarga: r.cap_carga || "", fotoPath: r.foto_path || null,
+    // sql/peso_cubagem_produtos.sql: peso e cubagem unitários (vazios nos produtos antigos)
+    pesoKg: r.peso_kg === null || r.peso_kg === undefined ? null : Number(r.peso_kg),
+    cubagemM3: r.cubagem_m3 === null || r.cubagem_m3 === undefined ? null : Number(r.cubagem_m3),
     preco: r.preco_proposta === null || r.preco_proposta === undefined ? null : Number(r.preco_proposta)
   };
 }
@@ -283,6 +286,8 @@ function svProdutoToRow(p) {
     codigo: p.codigo, medida: p.medida, marca: p.marca || null, modelo: p.modelo || null,
     categoria: p.categoria || null, carcaca: p.carcaca || null, situacao: p.situacao || "ATIVO",
     ic_iv: p.icIv || null, pr: p.pr || null, cap_carga: p.capCarga || null,
+    peso_kg: p.pesoKg === null || p.pesoKg === undefined ? null : p.pesoKg,
+    cubagem_m3: p.cubagemM3 === null || p.cubagemM3 === undefined ? null : p.cubagemM3,
     preco_proposta: p.preco === null || p.preco === undefined ? null : p.preco
   };
 }
@@ -502,6 +507,8 @@ function svIniciarEdicaoProduto(codigo) {
   document.getElementById("svProdIcIv").value = p.icIv;
   document.getElementById("svProdPr").value = p.pr;
   document.getElementById("svProdCapCarga").value = p.capCarga;
+  document.getElementById("svProdPeso").value = p.pesoKg != null ? String(p.pesoKg).replace(".", ",") : "";
+  document.getElementById("svProdCubagem").value = p.cubagemM3 != null ? String(p.cubagemM3).replace(".", ",") : "";
   document.getElementById("svProdFormTitle").textContent = "Editar produto";
   document.getElementById("svProdEditBanner").style.display = "block";
   document.getElementById("svBtnSubmitProduto").textContent = "Salvar alterações";
@@ -626,10 +633,14 @@ async function svSalvarProdutoDados(e) {
     icIv: document.getElementById("svProdIcIv").value.trim(),
     pr: document.getElementById("svProdPr").value.trim(),
     capCarga: document.getElementById("svProdCapCarga").value.trim(),
+    pesoKg: lerNumeroPositivoBR(document.getElementById("svProdPeso").value),
+    cubagemM3: lerNumeroPositivoBR(document.getElementById("svProdCubagem").value),
     // o valor não é tabelado: o cadastro não pede preço; produto já cadastrado mantém o que tinha
     preco: svEditandoProduto ? ((svState.produtos.find(x => x.codigo === svEditandoProduto) || {}).preco ?? null) : null
   };
   if (!dados.codigo || !dados.medida) { toast("Informe o código e a medida."); return; }
+  if (dados.pesoKg === null) { toast("Informe o peso unitário (kg), maior que zero."); document.getElementById("svProdPeso").focus(); return; }
+  if (dados.cubagemM3 === null) { toast("Informe a cubagem unitária (m³), maior que zero."); document.getElementById("svProdCubagem").focus(); return; }
 
   if (svEditandoProduto) {
     const { codigo, ...campos } = svProdutoToRow({ ...dados, codigo: svEditandoProduto });
@@ -1720,6 +1731,7 @@ function svAtualizarResumoReserva() {
   else if (ok.length > 1) resumo.innerHTML = `${ok.length} produtos, ${fmt(totalUn)} un.${cliente ? " para " + escapeHtml(cliente) : ""}`;
   else if (ok.length === 1) resumo.innerHTML = `${fmt(totalUn)} un. de <span class="mono">${escapeHtml(ok[0].opcao.codigo)}</span>${cliente ? " para " + escapeHtml(cliente) : ""}`;
   else resumo.textContent = "";
+  document.getElementById("svResPesoCub").innerHTML = htmlPesoCubagem(svResumoPesoCubagem(ok.map(x => ({ codigo: x.opcao.codigo, quantidade: x.quantidade }))));
   const botao = document.getElementById("svBtnSubmitReserva");
   botao.textContent = totalUn > 0 ? `Reservar ${fmt(totalUn)} un.` : "Reservar";
   botao.disabled = !temProduto || svSalvandoReserva;
@@ -1955,9 +1967,23 @@ function svPartesReserva(r) {
   return { sit, sitExtra, dataExtra, acoes };
 }
 
+// peso e cubagem totais por medida (quantidade x unitário do cadastro); itens: [{ codigo, quantidade }]
+function svResumoPesoCubagem(itens) {
+  return resumoPesoCubagem((itens || []).map(it => {
+    const p = svGetProduto(it.codigo);
+    return { medida: p ? p.medida : it.codigo, qtd: it.quantidade, pesoUnit: p ? p.pesoKg : null, cubUnit: p ? p.cubagemM3 : null };
+  }));
+}
+
+// linha curta "680,0 kg · 1,20 m³" pra colocar embaixo do produto/pedido na lista
+function svLinhaPesoCubagem(resumo) {
+  if (!resumo || resumo.linhas.length === 0 || (resumo.peso === 0 && resumo.cub === 0)) return "";
+  return `<div class="muted sv-sub mono">${resumo.parcial ? "parcial: " : ""}${fmtPesoKg(resumo.peso)} · ${fmtCubM3(resumo.cub)}</div>`;
+}
+
 function svProdutoCelula(r) {
   const p = svGetProduto(r.codigo);
-  return `<span class="mono">${escapeHtml(r.codigo)}</span><div class="muted sv-sub">${escapeHtml(p ? p.medida : "(produto removido)")}</div><div class="muted sv-sub">${escapeHtml(svOrigemReserva(r))}</div>`;
+  return `<span class="mono">${escapeHtml(r.codigo)}</span><div class="muted sv-sub">${escapeHtml(p ? p.medida : "(produto removido)")}</div><div class="muted sv-sub">${escapeHtml(svOrigemReserva(r))}</div>${svLinhaPesoCubagem(svResumoPesoCubagem([r]))}`;
 }
 
 // cliente, vendedor, representante, forma, transporte e unidade: iguais em todos os produtos do pedido
@@ -2005,7 +2031,7 @@ function svLinhaPedido(membros) {
   const resumoCodigos = codigos.slice(0, 3).join(", ") + (codigos.length > 3 ? ` +${codigos.length - 3}` : "");
   const linha = `
       <tr class="sv-ped-linha${aberto ? " aberto" : ""}" data-svpedido="${escapeAttr(id)}" tabindex="0" role="button" aria-expanded="${aberto}" aria-label="Pedido de ${escapeAttr(r0.cliente)} com ${membros.length} produtos. ${aberto ? "Fechar" : "Abrir"} os produtos">
-        <td><span class="sv-ped-car" aria-hidden="true">${aberto ? "▾" : "▸"}</span> <b>${membros.length} produtos</b><div class="muted sv-sub mono">${escapeHtml(resumoCodigos)}</div></td>${svCelulasComunsReserva(r0)}
+        <td><span class="sv-ped-car" aria-hidden="true">${aberto ? "▾" : "▸"}</span> <b>${membros.length} produtos</b><div class="muted sv-sub mono">${escapeHtml(resumoCodigos)}</div>${svLinhaPesoCubagem(svResumoPesoCubagem(membros))}</td>${svCelulasComunsReserva(r0)}
         <td class="mono">${fmt(total)}</td>
         <td>${svPedidoCelula(r0)}</td>
         <td><span class="status-pill ${pill}">${escapeHtml(partes.join(" · "))}</span></td>
@@ -2029,7 +2055,7 @@ function svLinhaPedido(membros) {
       </div>`;
   }).join("");
   return linha + `
-      <tr class="sv-ped-det"><td colspan="12"><div class="sv-ped-itens">${itens}</div></td></tr>`;
+      <tr class="sv-ped-det"><td colspan="12"><div class="sv-ped-itens">${itens}</div>${htmlPesoCubagem(svResumoPesoCubagem(membros))}</td></tr>`;
 }
 
 function svRenderReservaTabela() {

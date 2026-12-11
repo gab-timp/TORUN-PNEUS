@@ -696,7 +696,7 @@ async function afterLogin() {
   document.getElementById("btnTrocarSistemaRep").style.display = temOutroSistema ? "" : "none";
 
   const [produtosRes, precosRes, movimentosRes, entregasRes, vendasRes, clientesRes, previsoesRes, preCadastrosRes, prefRes, configRes, vinculosRes] = await Promise.all([
-    sb.from("produtos").select("codigo, medida, categoria, modelo, marca, carcaca, ic_iv, pr, cintas, cap_carga, psi, sulco_mm, larg_banda_mm, peso_kg, ncm, situacao, foto_path, foto_path_2").order("codigo"),
+    sb.from("produtos").select("codigo, medida, categoria, modelo, marca, carcaca, ic_iv, pr, cintas, cap_carga, psi, sulco_mm, larg_banda_mm, peso_kg, cubagem_m3, ncm, situacao, foto_path, foto_path_2").order("codigo"),
     selectTudoPaginadoRep("produtos_precos", "id, codigo, regiao, tipo_cliente, condicao_pagamento, frete, preco", "id"),
     selectTudoPaginadoRep("movimentos", "id, codigo, tipo, quantidade, data, entrega_id", "id"),
     sb.from("entregas").select("*").order("data", { ascending: false }),
@@ -2381,6 +2381,42 @@ function valorLinhaRep(tr) {
   return { unit, sug, efetivo, desconto };
 }
 
+/* ---------------- peso e cubagem totais por medida (sql/peso_cubagem_produtos.sql) ---------------- */
+
+function lerNumeroPositivoRep(texto) {
+  const n = parseFloat(String(texto == null ? "" : texto).trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+function fmtPesoKgRep(n) { return n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " kg"; }
+function fmtCubM3Rep(n) { return n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " m³"; }
+
+// itens: [{ codigo, quantidade }]; várias linhas da mesma medida somam numa só
+function htmlPesoCubagemRep(itens) {
+  const porMedida = new Map();
+  (itens || []).forEach(it => {
+    const qtd = Number(it.quantidade) || 0;
+    if (!it.codigo || qtd <= 0) return;
+    const p = produtos.find(x => x.codigo === it.codigo);
+    const chave = p ? p.medida : it.codigo;
+    const peso = p ? lerNumeroPositivoRep(p.peso_kg) : null;
+    const cub = p && p.cubagem_m3 != null ? Number(p.cubagem_m3) : null;
+    const r = porMedida.get(chave) || { medida: chave, qtd: 0, peso: 0, cub: 0, sem: false };
+    r.qtd += qtd;
+    if (peso != null && cub != null) { r.peso += peso * qtd; r.cub += cub * qtd; } else r.sem = true;
+    porMedida.set(chave, r);
+  });
+  const linhas = [...porMedida.values()];
+  if (!linhas.length) return "";
+  const tq = linhas.reduce((a, l) => a + l.qtd, 0), tp = linhas.reduce((a, l) => a + l.peso, 0), tc = linhas.reduce((a, l) => a + l.cub, 0);
+  return `<div class="peso-cub-box"><h4>Peso e cubagem por medida</h4>
+    <table class="peso-cub-tab"><thead><tr><th>Medida</th><th>Qtd</th><th>Peso total</th><th>Cubagem total</th></tr></thead><tbody>${
+      linhas.map(l => l.sem
+        ? `<tr><td>${escapeHtml(l.medida)}</td><td>${l.qtd}</td><td colspan="2" class="peso-cub-sem">sem peso/cubagem cadastrados</td></tr>`
+        : `<tr><td>${escapeHtml(l.medida)}</td><td>${l.qtd}</td><td>${fmtPesoKgRep(l.peso)}</td><td>${fmtCubM3Rep(l.cub)}</td></tr>`).join("")
+    }</tbody><tfoot><tr><td>Total do pedido</td><td>${tq}</td><td>${fmtPesoKgRep(tp)}</td><td>${fmtCubM3Rep(tc)}</td></tr></tfoot></table>${
+      linhas.some(l => l.sem) ? `<div class="peso-cub-aviso">Total parcial: há medida sem peso/cubagem cadastrados no produto.</div>` : ""}</div>`;
+}
+
 function recalcularTotais() {
   let total = 0;
   document.querySelectorAll("#repItens tr").forEach(tr => {
@@ -2394,6 +2430,9 @@ function recalcularTotais() {
     total += valorTotal;
   });
   document.getElementById("repTotalGeral").textContent = formatMoney(total);
+  document.getElementById("repPesoCub").innerHTML = htmlPesoCubagemRep([...document.querySelectorAll("#repItens tr")].map(tr => ({
+    codigo: tr.querySelector(".rep-item-produto").value, quantidade: parseFloat(tr.querySelector(".rep-item-qtd").value) || 0
+  })));
   totalFormularioRep = total;
   atualizarPainelCreditoRep();
 }
@@ -3842,6 +3881,7 @@ function abrirDetalheEntregaRep(id) {
       }).join("") + (temValores ? `<tr><td colspan="5" style="text-align:right;font-weight:800;">Total</td><td class="num mono" style="font-weight:800;">${formatMoney(itens.reduce((a, it) => a + (it.valorTotal || 0), 0))}</td></tr>` : "")
     : `<tr><td colspan="3" style="text-align:center;color:var(--ink-soft);">Nenhum item.</td></tr>`;
 
+  document.getElementById("repEntregaDetalhePesoCub").innerHTML = htmlPesoCubagemRep(itens);
   renderReservaEConfirmarVenda(e);
   renderCreditoDetalheRep(e);
   document.getElementById("repEntregaDetalheOverlay").classList.add("show");
