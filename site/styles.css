@@ -3072,3 +3072,11 @@ tr.tre-det table{font-size:12px;}
 .peso-cub-tab tfoot td{font-weight:800;border-top:2px solid var(--ink);border-bottom:0;}
 .peso-cub-sem{color:var(--danger);font-family:inherit !important;text-align:right;}
 .peso-cub-aviso{margin-top:6px;font-size:11.5px;color:var(--warning);background:var(--orange-pale);border-radius:6px;padding:5px 8px;}
+
+/* peso e cubagem no card do pedido (Entregas) */
+.kc-pc{font-family:'Space Mono',monospace; font-size:10px; color:var(--ink); margin-top:2px;}
+.kc-pc.sem{font-family:inherit; color:var(--danger);}
+.kc-pc-total{display:flex; justify-content:space-between; gap:6px 10px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:6px; margin-top:4px; font-size:11px;}
+.kc-pc-total .lbl{color:var(--ink-soft);}
+.kc-pc-total b{font-family:'Space Mono',monospace;}
+.kc-pc-total.parcial{background:var(--orange-pale); color:var(--warning); border-radius:6px; border-top:0; padding:5px 8px;}

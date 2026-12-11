@@ -5086,9 +5086,18 @@ function cardEntregaHtml(e, etapa, saldoDe) {
   const ehRep = e.origem === "representante";
   const avisos = etapa === "PRE_VENDA" ? avisosEstoquePedido(e, saldoDe) : {};
 
+  // peso e cubagem: por medida (linha do item) e total do pedido
+  const resumoPC = resumoPesoCubagemEntrega(itens);
+  const pcPorMedida = {};
+  resumoPC.linhas.forEach(l => { pcPorMedida[l.medida] = l; });
+
   const itensHtml = itens.map(it => {
     const prod = getProduto(it.codigo);
     const av = avisos[it.codigo];
+    const pc = pcPorMedida[prod ? prod.medida : it.codigo];
+    const pcHtml = !pc ? "" : pc.semDados
+      ? `<div class="kc-pc sem">sem peso/cubagem cadastrados</div>`
+      : `<div class="kc-pc">${fmtPesoKg(pc.peso)} · ${fmtCubM3(pc.cub)}</div>`;
     return `
       <li class="kc-item">
         <span class="kc-qtd">${fmt(it.quantidade)}×</span>
@@ -5098,6 +5107,7 @@ function cardEntregaHtml(e, etapa, saldoDe) {
             <span>${escapeHtml(it.codigo)}</span>
           </div>
           ${valoresItemEntregaHtml(it, false)}
+          ${pcHtml}
           ${av ? (av.nivel === "falta"
             ? `<div class="kc-aviso zera">▲ Estoque insuficiente · faltam ${fmt(av.falta)} un.</div>`
             : av.nivel === "zera"
@@ -5148,6 +5158,9 @@ function cardEntregaHtml(e, etapa, saldoDe) {
           ${ehRep ? `<span class="kc-rep-chip">Representante</span>` : ""}
         </div>` : ""}
       ${itens.length ? `<ul class="kc-itens">${itensHtml}</ul>` : ""}
+      ${itens.length ? (resumoPC.parcial
+        ? `<div class="kc-pc-total parcial"><span>Parcial: <b>${fmtPesoKg(resumoPC.peso)}</b> · <b>${fmtCubM3(resumoPC.cub)}</b></span><span>falta medida</span></div>`
+        : `<div class="kc-pc-total"><span><span class="lbl">Peso total</span> <b>${fmtPesoKg(resumoPC.peso)}</b></span><span><span class="lbl">Cubagem total</span> <b>${fmtCubM3(resumoPC.cub)}</b></span></div>`) : ""}
       ${temValores ? `<div class="kc-total"><span>Total${itens.length > 1 ? ` · ${fmt(totalPneus)} pneus` : ""}</span><b>${formatMoney(totalPedido)}</b></div>` : ""}
       ${(pagamento || frete) ? `
         <div class="kc-cond">
