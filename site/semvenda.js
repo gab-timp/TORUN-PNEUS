@@ -4761,8 +4761,10 @@ function svMembrosDaReserva(id) {
   return (r.pedidoId ? svPedidoAtivas(r) : [r]).slice().sort(svOrdemNoPedido);
 }
 
-function svDadosReservaDoc(membros) {
+function svDadosReservaDoc(membros, cliente) {
   const r0 = membros[0];
+  const c = cliente || null;
+  const agora = new Date();
   const itens = membros.map(r => {
     const p = svGetProduto(r.codigo);
     const subtotal = r.precoUnitario !== null ? Math.round(r.precoUnitario * r.quantidade * 100) / 100 : null;
@@ -4778,6 +4780,13 @@ function svDadosReservaDoc(membros) {
   return {
     cliente: r0.cliente, data: r0.data, forma: r0.formaPagamento ? svRotuloForma(r0.formaPagamento) : "",
     transporte: [frete, r0.clienteRetira ? "" : r0.transportadora].filter(Boolean).join(" · "),
+    frete, transportadora: r0.clienteRetira ? "" : r0.transportadora,
+    razao: c ? (c.razaoSocial || c.nome) : "", documento: c ? c.documento : "", docRotulo: c && c.tipoPessoa === "PF" ? "CPF" : "CNPJ",
+    endereco: c && c.endereco ? [c.endereco, [c.cidade, c.estado].filter(Boolean).join("/"), c.cep ? `CEP ${c.cep}` : ""].filter(Boolean).join(" · ") : "",
+    contato: c ? [c.contato, c.telefone].filter(Boolean).join(" · ") : "", email: c ? c.email : "",
+    vendedor: r0.vendedorInterno, representante: r0.representante || "Sem representante", unidade: SV_UNIDADES[r0.unidadeNegocio] || "",
+    geradoPor: [currentUserNome, currentUser && currentUser.email ? `(${currentUser.email})` : ""].filter(Boolean).join(" "),
+    geradoEm: `${agora.toLocaleDateString("pt-BR")} às ${agora.toLocaleTimeString("pt-BR")}`,
     obs: [...new Set(membros.map(r => (r.obs || "").trim()).filter(Boolean))].join(" · "),
     itens, qtd: itens.reduce((s, i) => s + i.quantidade, 0),
     valor: comPreco.length ? Math.round(comPreco.reduce((s, i) => s + i.subtotal, 0) * 100) / 100 : null,
@@ -4787,28 +4796,42 @@ function svDadosReservaDoc(membros) {
 }
 
 function svBuildReservaHtml(d) {
+  const ni = (v) => v && String(v).trim() ? escapeHtml(v) : `<span class="pv-ni">não informado</span>`;
+  const dinheiro = (v) => v === null || v === undefined ? "—" : `<i>R$</i><span>${escapeHtml(formatMoney(v).replace(/^R\$\s*/, ""))}</span>`;
   const trs = d.itens.map(i => `<tr>
-        <td class="mono">${escapeHtml(i.codigo)}</td><td>${escapeHtml(i.medida)}</td><td>${i.marca ? escapeHtml(i.marca) : '<span class="vazio">—</span>'}</td>
-        <td class="num">${fmt(i.quantidade)}</td>
-        <td class="num">${i.preco === null ? '<span class="vazio">—</span>' : escapeHtml(formatMoney(i.preco))}</td>
-        <td class="num">${i.subtotal === null ? '<span class="vazio">—</span>' : escapeHtml(formatMoney(i.subtotal))}</td>
-        <td class="num">${i.peso === null ? '<span class="vazio">—</span>' : escapeHtml(fmtPesoKg(i.peso))}</td>
-        <td class="num">${i.cub === null ? '<span class="vazio">—</span>' : escapeHtml(fmtCubM3(i.cub))}</td>
+        <td class="c mono">${escapeHtml(i.codigo)}</td><td>${escapeHtml([i.medida, i.marca].filter(Boolean).join(" · "))}</td>
+        <td class="c">${fmt(i.quantidade)}</td><td class="m"><div class="rs">${dinheiro(i.preco)}</div></td><td class="m"><div class="rs">${dinheiro(i.subtotal)}</div></td>
+        <td class="c">${i.peso === null ? "—" : escapeHtml(fmtPesoKg(i.peso))}</td><td class="c">${i.cub === null ? "—" : escapeHtml(fmtCubM3(i.cub))}</td>
       </tr>`).join("");
-  const sub = [`Cliente: ${d.cliente}`, d.data ? `Reserva de ${formatDateBR(d.data)}` : "", d.forma ? `Pagamento: ${d.forma}` : "", d.transporte ? `Transporte: ${d.transporte}` : ""].filter(Boolean);
+  const avisos = [
+    d.semPreco && d.valor !== null ? (d.semPreco === 1 ? "1 produto sem preço informado, fora do total." : `${d.semPreco} produtos sem preço informado, fora do total.`) : "",
+    d.parcial ? "Peso e cubagem parciais: há medida sem peso ou cubagem cadastrados." : ""
+  ].filter(Boolean);
+  const obs = [d.obs, ...avisos].filter(Boolean).join(" · ");
   return `
-    <div class="print-reserva">
-      <div class="pp-topo"><div><h1>Reserva de pneus</h1>${sub.map(t => `<div class="pp-sub">${escapeHtml(t)}</div>`).join("")}</div></div>
-      <table class="pp-tabela">
-        <thead><tr><th>Código</th><th>Medida</th><th>Marca</th><th class="num">Qtd.</th><th class="num">Preço/un.</th><th class="num">Total</th><th class="num">Peso</th><th class="num">Cubagem</th></tr></thead>
-        <tbody>${trs}</tbody>
-        <tfoot><tr class="pr-total"><td colspan="3">Total</td><td class="num">${fmt(d.qtd)}</td><td></td>
-          <td class="num">${d.valor === null ? "—" : escapeHtml(formatMoney(d.valor))}</td>
-          <td class="num">${escapeHtml(fmtPesoKg(d.peso))}</td><td class="num">${escapeHtml(fmtCubM3(d.cub))}</td></tr></tfoot>
-      </table>
-      ${d.semPreco && d.valor !== null ? `<div class="pp-rodape">${d.semPreco === 1 ? "1 produto sem preço informado, fora do total." : `${d.semPreco} produtos sem preço informado, fora do total.`}</div>` : ""}
-      ${d.parcial ? `<div class="pp-rodape">Peso e cubagem parciais: há medida sem peso ou cubagem cadastrados.</div>` : ""}
-      ${d.obs ? `<div class="pp-rodape">Observações: ${escapeHtml(d.obs)}</div>` : ""}
+    <div class="print-pedido print-reserva">
+      <div class="pv-faixa">
+        <div class="pv-meio"><small>RESERVA DE PNEUS</small><b class="pv-cli">${escapeHtml(d.cliente)}</b></div>
+        <div class="pv-dt"><small>DATA DA RESERVA</small><b>${d.data ? formatDateBR(d.data) : "—"}</b></div>
+      </div>
+      <div class="pv-dados">
+        <span>Cliente</span><b>${ni(d.cliente)}</b><span class="sep">Frete</span><b class="d">${ni(d.frete)}</b>
+        <span>Razão social</span><b>${ni(d.razao)}</b><span class="sep">Transportadora</span><b class="d">${d.transportadora ? escapeHtml(d.transportadora) : "—"}</b>
+        <span>${d.docRotulo}</span><b>${ni(d.documento)}</b><span class="sep">Unidade</span><b class="d">${ni(d.unidade)}</b>
+        <span>Endereço entrega</span><b>${ni(d.endereco)}</b><span class="sep">Representante</span><b class="d">${ni(d.representante)}</b>
+        <span>Contato</span><b>${ni(d.contato)}</b><span class="sep">Forma de pagamento</span><b class="d">${ni(d.forma)}</b>
+        <span>Vendedor</span><b>${ni(d.vendedor)}</b><span class="sep">E-mail</span><b class="d pv-mail">${ni(d.email)}</b>
+      </div>
+      <div class="pv-sec">ITENS DA RESERVA</div>
+      <table class="pv-tabela"><thead><tr><th class="pv-c-cod">CÓDIGO</th><th>PRODUTO</th><th class="pv-c-qtd">QUANTIDADE</th><th class="pv-c-val">VALOR UNITÁRIO</th><th class="pv-c-tot">VALOR TOTAL</th><th class="pv-c-pc">PESO</th><th class="pv-c-pc">CUBAGEM</th></tr></thead>
+        <tbody>${trs}</tbody></table>
+      <div class="pv-tot pv-tot-res">
+        <div class="pv-obs"><span>Observações</span>${obs ? escapeHtml(obs) : ""}</div>
+        <div class="pv-qt">${fmt(d.qtd)} un.</div>
+        <div class="pv-pc"><span>PESO TOTAL</span><b>${escapeHtml(fmtPesoKg(d.peso))}</b><span>CUBAGEM TOTAL</span><b>${escapeHtml(fmtCubM3(d.cub))}</b></div>
+        <div class="pv-tt"><span>TOTAL</span><b>${d.valor === null ? "—" : escapeHtml(formatMoney(d.valor))}</b></div>
+      </div>
+      <div class="pv-pe"><span><b>Documento gerado por</b> ${escapeHtml(d.geradoPor)} <b>em</b> ${escapeHtml(d.geradoEm)}</span><span>Reserva de ${d.data ? escapeHtml(formatDateBR(d.data)) : "—"}</span></div>
     </div>`;
 }
 
@@ -4841,7 +4864,9 @@ async function svGerarReservaPdf(id, botao) {
     const area = document.getElementById("reportPrintArea");
     document.body.classList.remove("imprimindo-doc"); // caso uma impressão anterior tenha sido interrompida
     document.body.classList.add("imprimindo-doc");
-    area.innerHTML = svBuildReservaHtml(svDadosReservaDoc(membros));
+    await svCarregarClientes(true); // dados cadastrais do cliente no documento
+    const cliente = svClientes.find(c => c.nome.toLowerCase() === membros[0].cliente.toLowerCase()) || null;
+    area.innerHTML = svBuildReservaHtml(svDadosReservaDoc(membros, cliente));
     window.addEventListener("afterprint", svLimparImpressaoReserva, { once: true });
     window.print();
   } catch (err) {
