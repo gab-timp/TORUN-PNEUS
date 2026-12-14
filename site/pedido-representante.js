@@ -4477,7 +4477,37 @@ async function consultarDocPreCad() {
   aviso.style.display = "";
 }
 
+// CEP automático a partir do endereço (ViaCEP: UF + cidade + logradouro). Só preenche quando acha UM único CEP
+// e nunca sobrescreve um CEP digitado à mão.
+let preCadCepSeq = 0, preCadCepAuto = "";
+async function preencherCepPreCad() {
+  const campoCep = document.getElementById("preCadCep");
+  if (campoCep.value.trim() && campoCep.value !== preCadCepAuto) return; // digitado à mão
+  const uf = document.getElementById("preCadEstado").value;
+  const cidade = document.getElementById("preCadCidade").value.trim();
+  // tira número/complemento/bairro: "Rua X, 123 - Centro" -> "Rua X"
+  const rua = document.getElementById("preCadEndereco").value.split(/[,\-–]|\s\d/)[0].trim();
+  if (!uf || cidade.length < 3 || rua.length < 3) return;
+  const seq = ++preCadCepSeq;
+  try {
+    const resp = await fetch(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(cidade)}/${encodeURIComponent(rua)}/json/`);
+    if (!resp.ok) return;
+    const lista = await resp.json();
+    if (seq !== preCadCepSeq) return;
+    const ceps = Array.isArray(lista) ? [...new Set(lista.map(x => x.cep).filter(Boolean))] : [];
+    if (ceps.length === 1) { campoCep.value = ceps[0]; preCadCepAuto = ceps[0]; }
+    else if (campoCep.value === preCadCepAuto) { campoCep.value = ""; preCadCepAuto = ""; }
+  } catch (_) { /* sem internet/ViaCEP fora: segue sem preencher */ }
+}
+
 function initPreCadastroForm() {
+  ["preCadEndereco", "preCadCidade"].forEach(id => document.getElementById(id).addEventListener("blur", preencherCepPreCad));
+  document.getElementById("preCadEstado").addEventListener("change", preencherCepPreCad);
+  document.getElementById("preCadCep").addEventListener("input", (e) => {
+    const d = e.target.value.replace(/\D/g, "").slice(0, 8);
+    e.target.value = d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d;
+  });
+  document.getElementById("formPreCadastroCliente").addEventListener("reset", () => { preCadCepAuto = ""; });
   const campoDoc = document.getElementById("preCadDocumento");
   campoDoc.addEventListener("input", consultarDocPreCad);
   campoDoc.addEventListener("blur", consultarDocPreCad);
@@ -4516,6 +4546,8 @@ function initPreCadastroForm() {
       documento: document.getElementById("preCadDocumento").value.trim() || null,
       // só vai no envio quando preenchido: assim um pré-cadastro sem inscrição não depende da coluna nova do banco
       ...(document.getElementById("preCadInscricaoEstadual").value.trim() ? { inscricao_estadual: document.getElementById("preCadInscricaoEstadual").value.trim() } : {}),
+      // só vai quando preenchido: pré-cadastro sem CEP não depende da coluna nova (sql/precadastro_cep.sql)
+      ...(document.getElementById("preCadCep").value.trim() ? { cep: document.getElementById("preCadCep").value.trim() } : {}),
       razao_social: document.getElementById("preCadRazaoSocial").value.trim() || null,
       contato: document.getElementById("preCadContato").value.trim() || null,
       telefone: document.getElementById("preCadTelefone").value.trim() || null,

@@ -7627,6 +7627,7 @@ function renderDetalhePreCadastro() {
       ${campo("Tipo de cliente", TIPO_CLIENTE_LABEL[p.tipo_cliente])}
       ${campo("Cidade / UF", [p.cidade, p.estado].filter(Boolean).join(" / "))}
       ${campo("Endereço", p.endereco)}
+      ${campo("CEP", p.cep)}
       ${campo("Contato", p.contato)}
       ${campo("Telefone", p.telefone)}
       ${campo("E-mail", p.email)}
@@ -7681,7 +7682,7 @@ async function aprovarPreCadastro(id) {
   const novoCliente = {
     nome: p.nome, estado: p.estado || "", cidade: p.cidade || "",
     documento: p.documento || "", razaoSocial: p.razao_social || "", inscricaoEstadual: p.inscricao_estadual || "",
-    telefone: p.telefone || "", email: p.email || "", endereco: p.endereco || "", contato: p.contato || "",
+    telefone: p.telefone || "", email: p.email || "", endereco: p.endereco || "", cep: p.cep || "", contato: p.contato || "",
     tipoCliente: p.tipo_cliente || null,
     formaPagamento: p.forma_pagamento || "",
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento
