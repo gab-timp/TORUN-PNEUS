@@ -4546,13 +4546,28 @@ const UF_NOMES = {
 };
 const semAcentoPreCad = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const preCadMunicipios = {}; // uf -> Promise<string[] | null>
+// BrasilAPI (nomes em MAIÚSCULAS, convertidos aqui) com o IBGE direto como reserva: o IBGE costuma ficar fora do ar
+function nomeMunicipioBonito(n) {
+  return String(n || "").toLowerCase()
+    .replace(/(^|[\s\-'])([a-zà-ú])/g, (m, p, c) => p + c.toUpperCase())
+    .replace(/\s(De|Do|Da|Dos|Das|E)(?=\s)/g, x => x.toLowerCase());
+}
+async function buscarMunicipiosUmaFonte(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const l = await r.json();
+    return Array.isArray(l) && l.length ? l.map(m => nomeMunicipioBonito(m.nome)) : null;
+  } catch (_) { return null; }
+}
 function carregarMunicipiosPreCad(uf) {
   if (!preCadMunicipios[uf]) {
-    preCadMunicipios[uf] = fetch(`https://servicos.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`)
-      .then(r => r.ok ? r.json() : null)
-      .then(l => Array.isArray(l) && l.length ? l.map(m => m.nome).sort((a, b) => a.localeCompare(b, "pt-BR")) : null)
-      .catch(() => null)
-      .then(l => { if (!l) delete preCadMunicipios[uf]; return l; }); // falhou: deixa tentar de novo depois
+    preCadMunicipios[uf] = (async () => {
+      const lista = await buscarMunicipiosUmaFonte(`https://brasilapi.com.br/api/ibge/municipios/v1/${uf}`)
+        || await buscarMunicipiosUmaFonte(`https://servicos.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`);
+      if (!lista) { delete preCadMunicipios[uf]; return null; } // falhou: deixa tentar de novo depois
+      return lista.sort((x, y) => x.localeCompare(y, "pt-BR"));
+    })();
   }
   return preCadMunicipios[uf];
 }
