@@ -895,6 +895,9 @@ tr.fc-total td{border-top:2px solid var(--line-strong); font-weight:800; backgro
    preencheu sozinha -- só pra ficar claro pra quem tá olhando o que veio
    automático, sem precisar reler campo por campo */
 .field input.auto-filled, .field select.auto-filled{background:var(--orange-pale);}
+/* modo escuro: o laranja-claro fixo deixava o texto claro ilegível; usa o tom escuro do tema */
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .field input.auto-filled, :root:not([data-theme="light"]) .field select.auto-filled{background:var(--tint-orange);}}
+:root[data-theme="dark"] .field input.auto-filled, :root[data-theme="dark"] .field select.auto-filled{background:var(--tint-orange);}
 .autofill-spinner{
   display:none; position:absolute; right:10px; top:31px; width:13px; height:13px; border-radius:50%;
   border:2px solid var(--line); border-top-color:var(--orange);
