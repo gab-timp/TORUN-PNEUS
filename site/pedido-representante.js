@@ -8,6 +8,7 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
 let currentUserNome = "";
+let nomesApelidosRep = []; // outras grafias do nome do representante nas vendas (minúsculas)
 let produtos = [];
 let produtosPrecos = [];
 let movimentos = [];
@@ -681,6 +682,10 @@ async function afterLogin() {
   }
   currentUserNome = roleData.nome || currentUser.email;
   document.getElementById("repNomeVendedor").textContent = currentUserNome;
+  try {
+    const { data: nomesRpc, error: erroNomes } = await sb.rpc("meus_nomes_representante");
+    nomesApelidosRep = erroNomes || !Array.isArray(nomesRpc) ? [] : nomesRpc.map(n => String(n).trim().toLowerCase());
+  } catch (_) { nomesApelidosRep = []; }
   // telefone e foto do perfil: consulta à parte e tolerante (se falhar, só fica sem foto)
   const { data: perfilExtra } = await sb.from("user_roles").select("telefone, avatar_path, pode_acessar_sem_venda").eq("user_id", currentUser.id).maybeSingle();
   currentUserTelefone = (perfilExtra && perfilExtra.telefone) || "";
@@ -3376,9 +3381,12 @@ function initMobileMenuRep() {
 // mesmo risco de digitação que já existe hoje em qualquer relatório por vendedor.
 // Venda com sub-representante: quem é sub vê a venda inteira no faturamento dele, com a comissão que lhe cabe
 // (a cópia leva a comissão do sub no lugar da do principal, então todas as telas abaixo já somam certo).
+// Apelidos (ex.: "Fran" = "FRANCIANE") vêm de meus_nomes_representante() (sql/representantes_apelidos_portal.sql);
+// sem o SQL rodado, vale só o nome do login, como antes.
 function minhasVendas() {
   const meuNome = (currentUserNome || "").trim().toLowerCase();
-  const sou = (n) => (n || "").trim().toLowerCase() === meuNome;
+  const nomes = new Set([meuNome, ...nomesApelidosRep]);
+  const sou = (n) => nomes.has((n || "").trim().toLowerCase());
   const minhas = [];
   vendas.forEach(v => {
     if (sou(v.vendedor)) { minhas.push(v); return; }
