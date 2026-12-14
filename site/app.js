@@ -12285,6 +12285,15 @@ const REPORT_DEFS = {
         .sort((a, b) => a.dataRef.localeCompare(b.dataRef));
       const pct = (valor, base) => valor != null && base ? (valor / base * 100).toFixed(1).replace(".", ",") + "%" : "—";
 
+      // Estado: a UF digitada na localidade ("Belo Horizonte/MG"); sem ela, o estado do cliente da venda ligada
+      const ufDe = f => {
+        const m = (f.localidade || "").toUpperCase().match(/(?:^|[\s\/\-,])([A-Z]{2})\s*$/);
+        if (m && UF_LIST.includes(m[1])) return m[1];
+        const lig = ligacoes.get(f.id);
+        const cli = lig && lig.vendas.length ? getCliente(lig.vendas[0].cliente) : null;
+        return (cli && cli.estado) || "";
+      };
+
       if (agrupar === "pedido") {
         const columns = [
           { key: "pedido", label: "Pedido" },
@@ -12295,14 +12304,6 @@ const REPORT_DEFS = {
           { key: "pct", label: "% sobre a NF" }
         ];
         const rows = [];
-        // Estado: a UF digitada na localidade ("Belo Horizonte/MG"); sem ela, o estado do cliente da venda ligada
-        const ufDe = f => {
-          const m = (f.localidade || "").toUpperCase().match(/(?:^|[\s\/\-,])([A-Z]{2})\s*$/);
-          if (m && UF_LIST.includes(m[1])) return m[1];
-          const lig = ligacoes.get(f.id);
-          const cli = lig && lig.vendas.length ? getCliente(lig.vendas[0].cliente) : null;
-          return (cli && cli.estado) || "";
-        };
         fretes.forEach(f => {
           const cotacoes = f.cotacoes || [];
           const estado = ufDe(f);
@@ -12375,6 +12376,7 @@ const REPORT_DEFS = {
         { key: "pedido", label: "Pedido" },
         { key: "data", label: "Data" },
         { key: "destino", label: "Destino" },
+        { key: "estado", label: "Estado" },
         { key: "valorNF", label: "Valor NF", money: true },
         { key: "transportadora", label: "Transportadora" },
         { key: "cotado", label: "Frete cotado", money: true },
@@ -12395,6 +12397,7 @@ const REPORT_DEFS = {
         return {
           pedido: f.referencia, data: formatDateBR(dataRef),
           destino: [f.localidade, f.cep].filter(Boolean).join(" · ") || "—",
+          estado: ufDe(f),
           valorNF: f.valorNF,
           transportadora: contratada ? contratada.transportadora : "—",
           cotado, valorFrete: valor, pct: pct(valor, f.valorNF), status
