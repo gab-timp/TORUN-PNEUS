@@ -3327,7 +3327,45 @@ const SV_DASH_CARDS = [
 ];
 let svDashEscolher = null;
 
+// Gavetas da faixa do topo: abrem e fecham as 3 partes do Dashboard (Vendas, Estoque parado, Processos).
+// O que ficou fechado é lembrado neste navegador; o botão "Dashboards" continua escolhendo blocos dentro de cada parte.
+const SV_GAV_KEY = "sv_dash_gavetas_v1";
+const SV_GAVETAS = { vendas: "svGavVendas", estoque: "svGavEstoque", proc: "svGavProc" };
+function svGavetasFechadas() {
+  try { const o = JSON.parse(localStorage.getItem(SV_GAV_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; }
+}
+function svAplicarGavetas() {
+  const fechadas = svGavetasFechadas();
+  Object.keys(SV_GAVETAS).forEach(k => {
+    const fechada = !!fechadas[k];
+    const bloco = document.getElementById(SV_GAVETAS[k]);
+    if (bloco) bloco.style.display = fechada ? "none" : "";
+    const aba = document.querySelector(`#view-sv-dashboard .sv-gav-aba[data-gav="${k}"]`);
+    if (!aba) return;
+    aba.classList.toggle("aberta", !fechada);
+    aba.setAttribute("aria-expanded", fechada ? "false" : "true");
+    const txt = aba.querySelector(".sv-gav-estado-txt"); if (txt) txt.textContent = fechada ? "Fechada" : "Aberta";
+  });
+}
+function svGavNumeros(k, num, sub, barraPct) {
+  const id = { vendas: "Vendas", estoque: "Est", proc: "Proc" }[k];
+  const n = document.getElementById("svGav" + id + "Num"), t = document.getElementById("svGav" + id + "Sub");
+  if (n) n.textContent = num;
+  if (t) t.textContent = sub;
+  if (barraPct !== undefined) { const b = document.getElementById("svGavVendasBarra"); if (b) b.style.width = Math.max(0, Math.min(100, barraPct)) + "%"; }
+}
+document.addEventListener("click", e => {
+  const aba = e.target.closest("#view-sv-dashboard .sv-gav-aba");
+  if (!aba) return;
+  const o = svGavetasFechadas();
+  o[aba.dataset.gav] = !o[aba.dataset.gav];
+  try { localStorage.setItem(SV_GAV_KEY, JSON.stringify(o)); } catch (err) { /* sem armazenamento: vale só até recarregar */ }
+  svAplicarGavetas();
+  if (!o[aba.dataset.gav]) svRenderDashboard(); // reabriu: redesenha os gráficos, que não medem o tamanho escondidos
+});
+
 function svAplicarVisibilidadeDash() {
+  svAplicarGavetas();
   SV_DASH_CARDS.forEach(({ key }) => {
     const mostrar = !svDashEscolher || svDashEscolher.visivel(key);
     document.querySelectorAll(`#view-sv-dashboard [data-dashcard="${key}"]`).forEach(el => { el.style.display = mostrar ? "" : "none"; });
@@ -3372,6 +3410,7 @@ function svRenderDashboard() {
       <td>${escapeHtml(svNomeArmazem(l.armazem))}</td>
       <td class="sv-num"><span class="sv-dias ${l.dias >= 120 ? "alto" : l.dias >= 75 ? "medio" : "baixo"}">${fmt(l.dias)} d.</span></td>
     </tr>`).join("");
+  svGavNumeros("estoque", `${fmt(total)} un.`, mediaDias === null ? "sem data de chegada nos processos" : `${fmt(mediaDias)} dias parado em média`);
   const vazio = document.getElementById("svDashEmpty");
   vazio.style.display = parados.length === 0 ? "block" : "none";
   vazio.textContent = est.length === 0 ? "Nenhum pneu em estoque ainda." : "Nenhum item com data de chegada nos processos.";
@@ -3436,16 +3475,80 @@ function svRenderDashboardVendas() {
   });
   const n = doPeriodo.length;
   const notaVendas = n === 0 ? `nenhuma venda confirmada ${quando}` : `${fmt(n)} ${n === 1 ? "venda confirmada" : "vendas confirmadas"} ${quando}`;
-  const aviso = semPreco > 0
-    ? `<div class="sv-kpi-aviso">${fmt(semPreco)} ${semPreco === 1 ? "venda sem preço ficou" : "vendas sem preço ficaram"} fora da soma</div>`
-    : "";
+  // meta: valor fixo, sempre o mesmo, mesmo com vários meses no período
+  const pctNum = SV_META_VALOR > 0 ? total / SV_META_VALOR * 100 : 0;
+  const pctTxt = pctNum.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const falta = Math.max(0, SV_META_VALOR - total);
+  // o ritmo só faz sentido no mês em andamento
+  const hoje = todayISO();
+  const soMesAtual = mesesEscolhidos.size === 1 && mesesEscolhidos.has(atual);
+  const diasMes = new Date(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0).getDate();
+  const diaHoje = Number(hoje.slice(8, 10));
+  const esperado = diaHoje / diasMes * 100;
+  const esperadoTxt = esperado.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const situacao = pctNum >= 100 ? { t: "Meta batida", c: "ok" } : soMesAtual ? (pctNum >= esperado ? { t: "À frente do ritmo", c: "ok" } : { t: "Atrás do ritmo", c: "atras" }) : null;
   document.getElementById("svDashVendas").innerHTML = `
-    <div class="kpi sv-kpi-meta"><div class="lbl">Meta</div><div class="val">${escapeHtml(formatMoney(SV_META_VALOR))}</div><div class="muted sv-sub sv-kpi-nota">valor fixo</div></div>
-    <div class="kpi accent"><div class="lbl">Valor vendido</div><div class="val">${escapeHtml(formatMoney(total))}</div><div class="muted sv-sub sv-kpi-nota">${notaVendas}</div>${aviso}</div>
+    <div class="kpi sv-meta-card">
+      <div class="sv-meta-topo">
+        <div><div class="lbl">Meta ${soMesAtual || mesesEscolhidos.size === 1 ? "do mês" : "(valor fixo)"}</div><div class="sv-meta-pct">${pctTxt}%<small> atingido</small></div></div>
+        <div class="sv-meta-nums">
+          <div><span>Valor vendido</span><b>${escapeHtml(formatMoney(total))}</b></div>
+          <div><span>Meta (valor fixo)</span><b>${escapeHtml(formatMoney(SV_META_VALOR))}</b></div>
+          <div><span>Falta</span><b class="falta">${escapeHtml(formatMoney(falta))}</b></div>
+        </div>
+      </div>
+      <div class="sv-meta-trilho"><div class="sv-meta-feito" style="width:${Math.min(100, pctNum)}%"></div>${soMesAtual ? `<div class="sv-meta-ritmo" style="left:${Math.min(100, esperado)}%" title="Onde deveria estar hoje: dia ${diaHoje} de ${diasMes}"></div>` : ""}</div>
+      <div class="sv-meta-leg"><span><i class="d feito"></i>vendido</span>${soMesAtual ? `<span><i class="d ritmo"></i>ritmo esperado hoje (dia ${diaHoje} de ${diasMes} = ${esperadoTxt}%)</span>` : ""}${situacao ? `<span class="sv-meta-sit ${situacao.c}">${situacao.t}</span>` : ""}</div>
+      <div class="muted sv-sub sv-kpi-nota">${notaVendas}</div>
+    </div>
     <div class="kpi"><div class="lbl">Vendedores</div><div class="val">${fmt(vendedores)}</div><div class="muted sv-sub sv-kpi-nota">com venda confirmada ${quando}</div></div>
   `;
+  svGavNumeros("vendas", formatMoney(total), `${pctTxt}% da meta de R$ ${(SV_META_VALOR / 1e6).toLocaleString("pt-BR")} mi`, pctNum);
+  svRenderSemPreco(doPeriodo.filter(v => svPrecoDaVenda(v.r) === null));
   svRenderFaturamentoCortes(doPeriodo.map(v => v.r));
 }
+
+// Vendas confirmadas sem preço (nem gravado, nem de proposta no produto): ficam fora da soma. A lista deixa corrigir pela janela de editar venda.
+let svSemPrecoAberto = false;
+function svRenderSemPreco(vendas) {
+  const el = document.getElementById("svDashSemPreco");
+  if (!el) return;
+  if (vendas.length === 0) { el.innerHTML = ""; return; }
+  const n = vendas.length;
+  const linhas = vendas.map(({ r, dia }) => {
+    const p = svGetProduto(r.codigo);
+    const podeEditar = !svReservaMascarada(r);
+    return `<tr>
+      <td class="mono">${dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "—"}</td>
+      <td>${escapeHtml(r.cliente || "—")}</td>
+      <td>${escapeHtml(p ? p.medida : r.codigo)}</td>
+      <td class="sv-num">${fmt(r.quantidade)}</td>
+      <td>${escapeHtml(r.vendedorInterno || "—")}</td>
+      <td>${podeEditar ? `<button type="button" class="btn small outline sv-write" data-svsempreco="${escapeAttr(r.id)}">Informar preço</button>` : '<span class="muted">—</span>'}</td>
+    </tr>`;
+  }).join("");
+  el.innerHTML = `
+    <button type="button" class="sv-sempreco-btn" data-svsemprecotoggle aria-expanded="${svSemPrecoAberto}"><span class="sv-sempreco-ico">!</span><span><b>${fmt(n)} ${n === 1 ? "venda sem preço ficou" : "vendas sem preço ficaram"}</b> fora da soma · <u>Ver quais</u></span><svg class="sv-sempreco-seta" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+    <div class="sv-sempreco-lista" style="display:${svSemPrecoAberto ? "block" : "none"}">
+      <div class="note">Vendas confirmadas sem preço gravado e sem preço de proposta no produto. Informe o preço e elas entram na soma.</div>
+      <div class="table-wrap"><table><thead><tr><th>Dia</th><th>Cliente</th><th>Produto</th><th class="sv-num">Qtd</th><th>Vendedor</th><th></th></tr></thead><tbody>${linhas}</tbody></table></div>
+    </div>`;
+}
+document.addEventListener("click", async e => {
+  const tg = e.target.closest("#view-sv-dashboard [data-svsemprecotoggle]");
+  if (tg) {
+    svSemPrecoAberto = !svSemPrecoAberto;
+    tg.setAttribute("aria-expanded", String(svSemPrecoAberto));
+    const lista = tg.parentElement.querySelector(".sv-sempreco-lista");
+    if (lista) lista.style.display = svSemPrecoAberto ? "block" : "none";
+    return;
+  }
+  const ed = e.target.closest("#view-sv-dashboard [data-svsempreco]");
+  if (ed) {
+    await svEditarVenda(ed.dataset.svsempreco);
+    if (document.getElementById("view-sv-dashboard").classList.contains("active")) svRenderDashboardVendas();
+  }
+});
 
 /* ---------- Dashboard: processos de importação (todos os processos do Estoque Previsto, em qualquer status) ---------- */
 
@@ -3490,6 +3593,7 @@ function svRenderProcessos() {
   if (typeof renderDashCardVariavel !== "function" || !document.getElementById("svDashProcKpis")) return;
   refreshDashColors();
   const d = svDadosProcessos();
+  svGavNumeros("proc", fmt(d.processos), `${fmt(d.pneus)} pneus em ${fmt(d.marcas)} ${d.marcas === 1 ? "marca" : "marcas"}`);
   const pct = n => d.processos > 0 ? (Math.round(n / d.processos * 1000) / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 }) + "%" : "—";
   document.getElementById("svDashProcKpis").innerHTML = `
     <div class="kpi accent"><div class="lbl">Processos únicos</div><div class="val">${fmt(d.processos)}</div></div>

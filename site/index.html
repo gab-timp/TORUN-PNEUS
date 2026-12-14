@@ -534,16 +534,23 @@
     <section id="view-sv-dashboard" class="view">
       <div class="page-head"><div><h1>Dashboard</h1><div class="sub">Visão geral do estoque comprado a mais, ainda sem venda.</div></div>
         <div class="page-head-actions"><div id="svDashEscolherMount"></div></div></div>
-      <div class="sv-dash-vendas-topo" data-dashcard="vendas">
-        <div>
-          <h2 class="sv-dash-vendas-titulo">Vendas</h2>
-          <div class="note">Valor vendido e vendedores seguem os meses escolhidos. A meta é fixa.</div>
-        </div>
-        <div class="field sv-dash-mes">
-          <div id="svDashPeriodoMount"></div>
+      <div class="sv-gav-faixa">
+        <div class="sv-gav-periodo"><span class="lbl">Período</span><div id="svDashPeriodoMount"></div><span class="note">muda só <b>Vendas</b></span></div>
+        <div class="sv-gav-lista">
+        <button type="button" class="sv-gav-aba aberta" data-gav="vendas" aria-expanded="true"><span class="sv-gav-top"><span class="sv-gav-nome">Vendas</span><span class="sv-gav-estado"><span class="sv-gav-estado-txt">Aberta</span><svg class="sv-gav-seta" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span><span class="sv-gav-num" id="svGavVendasNum">—</span><span class="sv-gav-mini"><i id="svGavVendasBarra" style="width:0"></i></span><span class="sv-gav-sub" id="svGavVendasSub"></span><span class="sv-gav-tag periodo">segue o período</span></button>
+        <button type="button" class="sv-gav-aba aberta" data-gav="estoque" aria-expanded="true"><span class="sv-gav-top"><span class="sv-gav-nome">Estoque parado</span><span class="sv-gav-estado"><span class="sv-gav-estado-txt">Aberta</span><svg class="sv-gav-seta" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span><span class="sv-gav-num" id="svGavEstNum">—</span><span class="sv-gav-mini vazio"></span><span class="sv-gav-sub" id="svGavEstSub"></span><span class="sv-gav-tag">foto de hoje</span></button>
+        <button type="button" class="sv-gav-aba aberta" data-gav="proc" aria-expanded="true"><span class="sv-gav-top"><span class="sv-gav-nome">Processos</span><span class="sv-gav-estado"><span class="sv-gav-estado-txt">Aberta</span><svg class="sv-gav-seta" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></span><span class="sv-gav-num" id="svGavProcNum">—</span><span class="sv-gav-mini vazio"></span><span class="sv-gav-sub" id="svGavProcSub"></span><span class="sv-gav-tag">foto de hoje</span></button>
         </div>
       </div>
-      <div class="kpis sv-dash-vendas" id="svDashVendas" data-dashcard="vendas"></div>
+      <div class="sv-gav" id="svGavVendas">
+      <div class="sv-dash-vendas-topo" data-dashcard="vendas">
+        <div>
+          <h2 class="sv-dash-vendas-titulo">Vendas<span class="sv-gav-selo sv-gav-selo-periodo">segue o período</span></h2>
+          <div class="note">Valor vendido e vendedores seguem os meses escolhidos. A meta é fixa.</div>
+        </div>
+      </div>
+      <div class="kpis sv-dash-vendas sv-meta-linha" id="svDashVendas" data-dashcard="vendas"></div>
+      <div class="sv-sempreco" id="svDashSemPreco" data-dashcard="vendas"></div>
       <div class="sv-dash-subhead">Faturamento por…</div>
       <div class="sv-dash-grid sv-dash-fat">
         <div class="dash-card" data-dashcard="porExecutivo">
@@ -592,15 +599,9 @@
           <div class="dash-card-body" id="svBodyPorEstado"></div>
         </div>
       </div>
-      <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="processos"><div><h2 class="sv-dash-vendas-titulo">Processos de importação</h2><div class="note">Não muda com o mês. Cada processo conta uma vez, mesmo com várias medidas; pneus e medidas somam todas as linhas.</div></div></div>
-      <div class="kpis sv-dash-vendas" id="svDashProcKpis" data-dashcard="processos"></div>
-      <div class="sv-dash-grid sv-dash-fat">
-        <div class="dash-card" data-dashcard="procStatus"><div class="dash-card-head"><span>Por status</span><div class="dash-card-style" data-dashestilo-for="svProcStatus"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Barra">📊</button><button type="button" class="dash-card-style-opt" data-estilo="rosca" title="Rosca">🍩</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="dash-card-body" id="svBodyProcStatus"></div></div>
-        <div class="dash-card" data-dashcard="procArmazem"><div class="dash-card-head"><span>Por armazém</span><div class="dash-card-style" data-dashestilo-for="svProcArmazem"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Barra">📊</button><button type="button" class="dash-card-style-opt" data-estilo="rosca" title="Rosca">🍩</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="note sv-dash-sub">Todos os processos, inclusive os que ainda não chegaram ("Sem armazém").</div><div class="dash-card-body" id="svBodyProcArmazem"></div></div>
       </div>
-      <div class="dash-card sv-dash-fat" data-dashcard="procMarca"><div class="dash-card-head"><span>Por marca e status</span><div class="dash-card-style" data-dashestilo-for="svProcMarca"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Gráfico">📊</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="dash-card-body" id="svBodyProcMarca"></div></div>
-      <div class="dash-card sv-dash-fat" data-dashcard="procMedidas"><div class="dash-card-head"><span>Top 10 medidas</span></div><div class="note sv-dash-sub">Total de pneus por medida, somando todas as linhas.</div><div class="dash-card-body" id="svBodyProcMedidas"></div></div>
-      <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="estoqueParado"><div><h2 class="sv-dash-vendas-titulo">Estoque parado</h2><div class="note">Não muda com o mês.</div></div></div>
+      <div class="sv-gav" id="svGavEstoque">
+      <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="estoqueParado"><div><h2 class="sv-dash-vendas-titulo">Estoque parado<span class="sv-gav-selo">foto de hoje</span></h2><div class="note">Não muda com o mês.</div></div></div>
       <div class="kpis" id="svDashKpis" data-dashcard="estoqueParado"></div>
       <div class="sv-dash-grid">
         <div class="dash-card" data-dashcard="armazenagem">
@@ -620,6 +621,17 @@
           </div>
           <div class="empty-state" id="svDashEmpty" style="display:none;"></div>
         </div>
+      </div>
+      </div>
+      <div class="sv-gav" id="svGavProc">
+      <div class="sv-dash-vendas-topo sv-dash-estoque-topo" data-dashcard="processos"><div><h2 class="sv-dash-vendas-titulo">Processos de importação<span class="sv-gav-selo">foto de hoje</span></h2><div class="note">Não muda com o mês. Cada processo conta uma vez, mesmo com várias medidas; pneus e medidas somam todas as linhas.</div></div></div>
+      <div class="kpis sv-dash-vendas" id="svDashProcKpis" data-dashcard="processos"></div>
+      <div class="sv-dash-grid sv-dash-fat">
+        <div class="dash-card" data-dashcard="procStatus"><div class="dash-card-head"><span>Por status</span><div class="dash-card-style" data-dashestilo-for="svProcStatus"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Barra">📊</button><button type="button" class="dash-card-style-opt" data-estilo="rosca" title="Rosca">🍩</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="dash-card-body" id="svBodyProcStatus"></div></div>
+        <div class="dash-card" data-dashcard="procArmazem"><div class="dash-card-head"><span>Por armazém</span><div class="dash-card-style" data-dashestilo-for="svProcArmazem"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Barra">📊</button><button type="button" class="dash-card-style-opt" data-estilo="rosca" title="Rosca">🍩</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="note sv-dash-sub">Todos os processos, inclusive os que ainda não chegaram ("Sem armazém").</div><div class="dash-card-body" id="svBodyProcArmazem"></div></div>
+      </div>
+      <div class="dash-card sv-dash-fat" data-dashcard="procMarca"><div class="dash-card-head"><span>Por marca e status</span><div class="dash-card-style" data-dashestilo-for="svProcMarca"><button type="button" class="dash-card-style-opt" data-estilo="barra" title="Gráfico">📊</button><button type="button" class="dash-card-style-opt" data-estilo="tabela" title="Tabela">📋</button></div></div><div class="dash-card-body" id="svBodyProcMarca"></div></div>
+      <div class="dash-card sv-dash-fat" data-dashcard="procMedidas"><div class="dash-card-head"><span>Top 10 medidas</span></div><div class="note sv-dash-sub">Total de pneus por medida, somando todas as linhas.</div><div class="dash-card-body" id="svBodyProcMedidas"></div></div>
       </div>
     </section>
     <section id="view-sv-estoque" class="view">
