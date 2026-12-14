@@ -12289,20 +12289,30 @@ const REPORT_DEFS = {
         const columns = [
           { key: "pedido", label: "Pedido" },
           { key: "data", label: "Data" },
+          { key: "estado", label: "Estado" },
           { key: "transportadora", label: "Transportadora" },
           { key: "valor", label: "Valor do frete", money: true },
           { key: "pct", label: "% sobre a NF" }
         ];
         const rows = [];
+        // Estado: a UF digitada na localidade ("Belo Horizonte/MG"); sem ela, o estado do cliente da venda ligada
+        const ufDe = f => {
+          const m = (f.localidade || "").toUpperCase().match(/(?:^|[\s\/\-,])([A-Z]{2})\s*$/);
+          if (m && UF_LIST.includes(m[1])) return m[1];
+          const lig = ligacoes.get(f.id);
+          const cli = lig && lig.vendas.length ? getCliente(lig.vendas[0].cliente) : null;
+          return (cli && cli.estado) || "";
+        };
         fretes.forEach(f => {
           const cotacoes = f.cotacoes || [];
+          const estado = ufDe(f);
           const min = cotacoes.length ? Math.min(...cotacoes.map(c => c.valorFrete)) : null;
           cotacoes.forEach(c => {
             const marcadores = [];
             if (c.valorFrete === min) marcadores.push("mais barata");
             if (c.id === f.contratadaId) marcadores.push("contratada");
             rows.push({
-              pedido: f.referencia, data: formatDateBR(f.data),
+              pedido: f.referencia, data: formatDateBR(f.data), estado,
               transportadora: c.transportadora + (marcadores.length ? ` (${marcadores.join(", ")})` : ""),
               valor: c.valorFrete,
               pct: f.valorNF ? (c.valorFrete / f.valorNF * 100).toFixed(1).replace(".", ",") + "%" : "—"
