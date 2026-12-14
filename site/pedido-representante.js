@@ -747,7 +747,6 @@ async function afterLogin() {
   atualizarAlertaMudancaEtapa();
 
   document.getElementById("repDataPedido").textContent = formatDateBR(todayISO());
-  document.getElementById("preCadEstado").innerHTML = UF_LIST.map(uf => `<option value="${uf}">${uf}</option>`).join("");
   document.getElementById("repCatalogoRegiao").innerHTML = `<option value="">Selecione…</option>` + CATALOGO_REGIOES_FILTRO.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
   document.getElementById("repCatalogoCondicao").innerHTML = `<option value="">Selecione…</option>` + CATALOGO_CONDICOES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
   const tipoClienteOpcoesHtml = `<option value="">Selecione…</option>` + TIPO_CLIENTE_OPCOES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
@@ -4536,6 +4535,131 @@ function escolherSugestaoEnderecoPreCad(i) {
   fecharSugestoesEnderecoPreCad();
 }
 
+// Seletores encadeados Estado -> Cidade -> Endereço do pré-cadastro. Estado: lista dos 27 (sigla e nome, filtra sem
+// acento). Cidade: municípios do estado (API do IBGE, guardados na memória por UF). Se o IBGE falhar, a cidade vira
+// digitação livre. O valor do estado (sigla) fica em #preCadEstado (hidden); o campo visível é #preCadEstadoBusca.
+const UF_NOMES = {
+  AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo",
+  GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba",
+  PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul",
+  RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins"
+};
+const semAcentoPreCad = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const preCadMunicipios = {}; // uf -> Promise<string[] | null>
+function carregarMunicipiosPreCad(uf) {
+  if (!preCadMunicipios[uf]) {
+    preCadMunicipios[uf] = fetch(`https://servicos.ibge.gov.br/api/v1/localidades/estados/${uf}/municipios`)
+      .then(r => r.ok ? r.json() : null)
+      .then(l => Array.isArray(l) && l.length ? l.map(m => m.nome).sort((a, b) => a.localeCompare(b, "pt-BR")) : null)
+      .catch(() => null)
+      .then(l => { if (!l) delete preCadMunicipios[uf]; return l; }); // falhou: deixa tentar de novo depois
+  }
+  return preCadMunicipios[uf];
+}
+function limparCepAutoPreCad() {
+  const campoCep = document.getElementById("preCadCep");
+  if (preCadCepAuto && campoCep.value === preCadCepAuto) { campoCep.value = ""; preCadCepAuto = ""; campoCep.classList.remove("cep-auto"); }
+}
+function atualizarBloqueiosPreCad() {
+  const uf = document.getElementById("preCadEstado").value;
+  const cid = document.getElementById("preCadCidade"), end = document.getElementById("preCadEndereco");
+  cid.disabled = !uf;
+  cid.placeholder = uf ? "Digite a cidade…" : "Escolha o estado primeiro";
+  const cidOk = !!uf && cid.value.trim().length >= 3;
+  end.disabled = !cidOk;
+  end.placeholder = cidOk ? "Comece a digitar a rua…" : "Escolha a cidade primeiro";
+}
+// seletor genérico (lista de opções filtrada pelo que se digita)
+function preCadCombo(cfg) {
+  const inp = document.getElementById(cfg.input), lista = document.getElementById(cfg.lista);
+  let sel = -1, atual = [], seq = 0;
+  const fechar = () => { lista.classList.remove("on"); sel = -1; };
+  const desenhar = (vazio) => {
+    lista.innerHTML = atual.length
+      ? atual.map((x, i) => `<div class="end-op${i === sel ? " sel" : ""}" data-i="${i}">${cfg.render(x)}</div>`).join("")
+      : `<div class="end-vazio">${vazio || "Nada encontrado — digite à mão."}</div>`;
+    lista.classList.add("on");
+  };
+  const abrir = async () => {
+    const t = semAcentoPreCad(cfg.termo(inp.value));
+    if (t.length < cfg.minimo) { fechar(); return; }
+    const meu = ++seq;
+    const r = await cfg.itens(t);
+    if (meu !== seq) return;
+    atual = r.lista.slice(0, cfg.max); sel = -1;
+    desenhar(r.vazio);
+  };
+  const escolher = (i) => { const x = atual[i]; if (!x) return; seq++; fechar(); cfg.escolher(x); };
+  inp.addEventListener("input", abrir);
+  inp.addEventListener("focus", () => { inp.select(); abrir(); });
+  inp.addEventListener("keydown", (e) => {
+    if (!lista.classList.contains("on") || !atual.length) return;
+    if (e.key === "ArrowDown") sel = Math.min(sel + 1, atual.length - 1);
+    else if (e.key === "ArrowUp") sel = Math.max(sel - 1, 0);
+    else if (e.key === "Enter" && sel >= 0) { e.preventDefault(); escolher(sel); return; }
+    else if (e.key === "Escape") { fechar(); return; }
+    else return;
+    e.preventDefault(); desenhar();
+    const op = lista.querySelector(".end-op.sel"); if (op) op.scrollIntoView({ block: "nearest" });
+  });
+  lista.addEventListener("mousedown", (e) => { const op = e.target.closest(".end-op"); if (op) { e.preventDefault(); escolher(+op.dataset.i); } });
+}
+function escolherEstadoPreCad(uf) {
+  const busca = document.getElementById("preCadEstadoBusca");
+  document.getElementById("preCadEstado").value = uf;
+  busca.value = `${uf} · ${UF_NOMES[uf]}`;
+  document.getElementById("preCadCidade").value = "";
+  document.getElementById("preCadEndereco").value = "";
+  limparCepAutoPreCad();
+  atualizarBloqueiosPreCad();
+  document.getElementById("preCadCidade").focus();
+}
+function initSeletoresLocalPreCad() {
+  const busca = document.getElementById("preCadEstadoBusca"), cid = document.getElementById("preCadCidade");
+  preCadCombo({
+    input: "preCadEstadoBusca", lista: "preCadEstadoLista", minimo: 0, max: 27,
+    termo: v => v.replace(/ · .*/, "").trim(),
+    itens: async t => ({ lista: UF_LIST.filter(u => semAcentoPreCad(u).startsWith(t) || semAcentoPreCad(UF_NOMES[u]).includes(t)) }),
+    render: u => `<span><b>${u}</b> <small>${escapeHtml(UF_NOMES[u])}</small></span>`,
+    escolher: escolherEstadoPreCad
+  });
+  preCadCombo({
+    input: "preCadCidade", lista: "preCadCidadeLista", minimo: 1, max: 8,
+    termo: v => v.trim(),
+    itens: async t => {
+      const uf = document.getElementById("preCadEstado").value;
+      if (!uf) return { lista: [], vazio: "Escolha o estado primeiro." };
+      const todas = await carregarMunicipiosPreCad(uf);
+      if (!todas) return { lista: [], vazio: "Lista de cidades indisponível agora — digite à mão." };
+      const achadas = todas.filter(c => semAcentoPreCad(c).includes(t))
+        .sort((a, b) => semAcentoPreCad(b).startsWith(t) - semAcentoPreCad(a).startsWith(t));
+      return { lista: achadas };
+    },
+    render: c => `<span><b>${escapeHtml(c)}</b></span><span class="end-cep">${document.getElementById("preCadEstado").value}</span>`,
+    escolher: c => { cid.value = c; limparCepAutoPreCad(); atualizarBloqueiosPreCad(); document.getElementById("preCadEndereco").focus(); }
+  });
+  // digitar no estado invalida o escolhido; ao sair, aceita sigla exata ou nome único digitado
+  busca.addEventListener("input", () => {
+    document.getElementById("preCadEstado").value = "";
+    atualizarBloqueiosPreCad();
+  });
+  busca.addEventListener("blur", () => {
+    if (document.getElementById("preCadEstado").value) return;
+    const t = semAcentoPreCad(busca.value.replace(/ · .*/, "").trim());
+    if (!t) return;
+    const achados = UF_LIST.filter(u => semAcentoPreCad(u) === t || semAcentoPreCad(UF_NOMES[u]) === t);
+    if (achados.length === 1) {
+      const uf = achados[0];
+      document.getElementById("preCadEstado").value = uf;
+      busca.value = `${uf} · ${UF_NOMES[uf]}`;
+      atualizarBloqueiosPreCad();
+    }
+  });
+  cid.addEventListener("input", () => { limparCepAutoPreCad(); atualizarBloqueiosPreCad(); });
+  document.getElementById("formPreCadastroCliente").addEventListener("reset", () => setTimeout(atualizarBloqueiosPreCad, 0));
+  atualizarBloqueiosPreCad();
+}
+
 function initPreCadastroForm() {
   const campoEnd = document.getElementById("preCadEndereco"), campoCep = document.getElementById("preCadCep");
   campoEnd.addEventListener("input", () => {
@@ -4558,8 +4682,11 @@ function initPreCadastroForm() {
     const op = e.target.closest(".end-op");
     if (op) { e.preventDefault(); escolherSugestaoEnderecoPreCad(+op.dataset.i); }
   });
-  document.addEventListener("click", (e) => { if (!e.target.closest("#preCadEnderecoWrap")) fecharSugestoesEnderecoPreCad(); });
-  ["preCadCidade", "preCadEstado"].forEach(id => document.getElementById(id).addEventListener("change", fecharSugestoesEnderecoPreCad));
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("#preCadEnderecoWrap")) fecharSugestoesEnderecoPreCad();
+    document.querySelectorAll(".end-lista.on").forEach(l => { if (!l.parentElement.contains(e.target)) l.classList.remove("on"); });
+  });
+  initSeletoresLocalPreCad();
   campoCep.addEventListener("input", (e) => {
     const d = e.target.value.replace(/\D/g, "").slice(0, 8);
     e.target.value = d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d;

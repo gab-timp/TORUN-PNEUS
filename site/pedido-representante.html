@@ -572,8 +572,8 @@
           <div class="field grow"><label>E-mail</label><input type="email" id="preCadEmail"></div>
         </div>
         <div class="form-row">
-          <div class="field"><label>Estado (UF)</label><select id="preCadEstado"></select></div>
-          <div class="field grow"><label>Cidade</label><input type="text" id="preCadCidade"></div>
+          <div class="field end-wrap" style="width:210px;"><label>Estado (UF)</label><input type="hidden" id="preCadEstado"><input type="text" id="preCadEstadoBusca" autocomplete="off" placeholder="Digite SC ou Santa…"><div class="end-lista" id="preCadEstadoLista"></div></div>
+          <div class="field grow end-wrap"><label>Cidade</label><input type="text" id="preCadCidade" autocomplete="off" disabled placeholder="Escolha o estado primeiro"><div class="end-lista" id="preCadCidadeLista"></div></div>
           <div class="field grow end-wrap" id="preCadEnderecoWrap"><label>Endereço</label><input type="text" id="preCadEndereco" autocomplete="off" placeholder="Comece a digitar a rua…"><div class="end-lista" id="preCadEnderecoLista"></div></div>
           <div class="field"><label>CEP</label><input type="text" id="preCadCep" placeholder="Preenche sozinho" maxlength="9" inputmode="numeric"></div>
         </div>
@@ -987,6 +987,6 @@
 
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
-<script src="pedido-representante.js?v=88"></script>
+<script src="pedido-representante.js?v=89"></script>
 </body>
 </html>
