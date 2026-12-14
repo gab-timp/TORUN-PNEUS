@@ -4485,37 +4485,86 @@ async function consultarDocPreCad() {
   aviso.style.display = "";
 }
 
-// CEP automático a partir do endereço (ViaCEP: UF + cidade + logradouro). Só preenche quando acha UM único CEP
-// e nunca sobrescreve um CEP digitado à mão.
-let preCadCepSeq = 0, preCadCepAuto = "";
-async function preencherCepPreCad() {
-  const campoCep = document.getElementById("preCadCep");
-  if (campoCep.value.trim() && campoCep.value !== preCadCepAuto) return; // digitado à mão
+// Seletor de endereços do pré-cadastro (ViaCEP: UF + cidade + rua). Ao digitar a rua aparece uma lista de
+// sugestões (rua, bairro, CEP); escolher uma preenche Endereço e CEP. CEP digitado à mão nunca é sobrescrito.
+let preCadCepSeq = 0, preCadCepAuto = "", preCadSugestoes = [], preCadSugSel = -1, preCadSugTimer = null;
+function preCadRuaDigitada() {
+  // tira número/complemento/bairro: "Rua X, 123 - Centro" -> "Rua X"
+  return document.getElementById("preCadEndereco").value.split(/[,\-–]|\s\d/)[0].trim();
+}
+function fecharSugestoesEnderecoPreCad() {
+  document.getElementById("preCadEnderecoLista").classList.remove("on");
+  preCadSugSel = -1;
+}
+function renderSugestoesEnderecoPreCad(msgVazio) {
+  const lista = document.getElementById("preCadEnderecoLista");
+  const cidade = document.getElementById("preCadCidade").value.trim(), uf = document.getElementById("preCadEstado").value;
+  lista.innerHTML = preCadSugestoes.length
+    ? preCadSugestoes.map((s, i) => `<div class="end-op${i === preCadSugSel ? " sel" : ""}" data-i="${i}"><span><b>${escapeHtml(s.logradouro)}</b> <small>${escapeHtml(s.bairro || "")}</small></span><span class="end-cep">${escapeHtml(s.cep)}</span></div>`).join("")
+      + `<div class="end-rod">${preCadSugestoes.length} resultado(s) · ${escapeHtml(cidade)}/${escapeHtml(uf)}</div>`
+    : `<div class="end-vazio">${msgVazio || "Nada encontrado — digite o endereço à mão."}</div>`;
+  lista.classList.add("on");
+}
+async function buscarSugestoesEnderecoPreCad() {
   const uf = document.getElementById("preCadEstado").value;
   const cidade = document.getElementById("preCadCidade").value.trim();
-  // tira número/complemento/bairro: "Rua X, 123 - Centro" -> "Rua X"
-  const rua = document.getElementById("preCadEndereco").value.split(/[,\-–]|\s\d/)[0].trim();
-  if (!uf || cidade.length < 3 || rua.length < 3) return;
+  const rua = preCadRuaDigitada();
+  if (!uf || cidade.length < 3 || rua.length < 3) { fecharSugestoesEnderecoPreCad(); return; }
   const seq = ++preCadCepSeq;
   try {
     const resp = await fetch(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(cidade)}/${encodeURIComponent(rua)}/json/`);
-    if (!resp.ok) return;
+    if (seq !== preCadCepSeq) return;
+    if (!resp.ok) { preCadSugestoes = []; renderSugestoesEnderecoPreCad(); return; }
     const lista = await resp.json();
     if (seq !== preCadCepSeq) return;
-    const ceps = Array.isArray(lista) ? [...new Set(lista.map(x => x.cep).filter(Boolean))] : [];
-    if (ceps.length === 1) { campoCep.value = ceps[0]; preCadCepAuto = ceps[0]; }
-    else if (campoCep.value === preCadCepAuto) { campoCep.value = ""; preCadCepAuto = ""; }
-  } catch (_) { /* sem internet/ViaCEP fora: segue sem preencher */ }
+    preCadSugestoes = (Array.isArray(lista) ? lista : []).filter(x => x.cep && x.logradouro).slice(0, 8);
+    preCadSugSel = -1;
+    renderSugestoesEnderecoPreCad();
+  } catch (_) {
+    if (seq === preCadCepSeq) { preCadSugestoes = []; renderSugestoesEnderecoPreCad("Não foi possível consultar agora — digite o endereço à mão."); }
+  }
+}
+function escolherSugestaoEnderecoPreCad(i) {
+  const s = preCadSugestoes[i];
+  if (!s) return;
+  preCadCepSeq++; // descarta busca em andamento
+  document.getElementById("preCadEndereco").value = s.logradouro + (s.bairro ? " - " + s.bairro : "");
+  const campoCep = document.getElementById("preCadCep");
+  campoCep.value = s.cep; preCadCepAuto = s.cep;
+  campoCep.classList.add("cep-auto");
+  fecharSugestoesEnderecoPreCad();
 }
 
 function initPreCadastroForm() {
-  ["preCadEndereco", "preCadCidade"].forEach(id => document.getElementById(id).addEventListener("blur", preencherCepPreCad));
-  document.getElementById("preCadEstado").addEventListener("change", preencherCepPreCad);
-  document.getElementById("preCadCep").addEventListener("input", (e) => {
+  const campoEnd = document.getElementById("preCadEndereco"), campoCep = document.getElementById("preCadCep");
+  campoEnd.addEventListener("input", () => {
+    // o CEP que veio do seletor sai junto quando o endereço muda; o digitado à mão fica
+    if (preCadCepAuto && campoCep.value === preCadCepAuto) { campoCep.value = ""; preCadCepAuto = ""; campoCep.classList.remove("cep-auto"); }
+    clearTimeout(preCadSugTimer);
+    preCadSugTimer = setTimeout(buscarSugestoesEnderecoPreCad, 350);
+  });
+  campoEnd.addEventListener("keydown", (e) => {
+    const aberta = document.getElementById("preCadEnderecoLista").classList.contains("on") && preCadSugestoes.length;
+    if (!aberta) return;
+    if (e.key === "ArrowDown") { preCadSugSel = Math.min(preCadSugSel + 1, preCadSugestoes.length - 1); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { preCadSugSel = Math.max(preCadSugSel - 1, 0); e.preventDefault(); }
+    else if (e.key === "Enter" && preCadSugSel >= 0) { e.preventDefault(); escolherSugestaoEnderecoPreCad(preCadSugSel); return; }
+    else if (e.key === "Escape") { fecharSugestoesEnderecoPreCad(); return; }
+    else return;
+    renderSugestoesEnderecoPreCad();
+  });
+  document.getElementById("preCadEnderecoLista").addEventListener("mousedown", (e) => {
+    const op = e.target.closest(".end-op");
+    if (op) { e.preventDefault(); escolherSugestaoEnderecoPreCad(+op.dataset.i); }
+  });
+  document.addEventListener("click", (e) => { if (!e.target.closest("#preCadEnderecoWrap")) fecharSugestoesEnderecoPreCad(); });
+  ["preCadCidade", "preCadEstado"].forEach(id => document.getElementById(id).addEventListener("change", fecharSugestoesEnderecoPreCad));
+  campoCep.addEventListener("input", (e) => {
     const d = e.target.value.replace(/\D/g, "").slice(0, 8);
     e.target.value = d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d;
+    if (e.target.value !== preCadCepAuto) e.target.classList.remove("cep-auto");
   });
-  document.getElementById("formPreCadastroCliente").addEventListener("reset", () => { preCadCepAuto = ""; });
+  document.getElementById("formPreCadastroCliente").addEventListener("reset", () => { preCadCepAuto = ""; campoCep.classList.remove("cep-auto"); fecharSugestoesEnderecoPreCad(); });
   const campoDoc = document.getElementById("preCadDocumento");
   campoDoc.addEventListener("input", consultarDocPreCad);
   campoDoc.addEventListener("blur", consultarDocPreCad);

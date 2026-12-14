@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup — Seletor de endereços no pré-cadastro</title>
+<meta name="claude:search" content="Mockup de um formulário de pré-cadastro de cliente com um seletor de endereços: ao digitar a rua aparece uma lista de sugestões com bairro e CEP, e ao escolher uma delas o endereço e o CEP são preenchidos. Interativo, no visual laranja e creme do sistema.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--ink:#161616;--ink-soft:#6B6B6B;--line:#E2E0D8;--paper:#F7F7F5;--surface:#fff;--orange:#FF6A13;--orange-pale:#FFE7D6;--tint-orange:#FFF4EC;--auto:#FFE7D6;color-scheme:light}
+:root[data-theme=dark]{--ink:#EDEDED;--ink-soft:#A0A0A0;--line:#2C2C2C;--paper:#101010;--surface:#1C1C1C;--tint-orange:#2A1F16;--orange-pale:#3A2414;--auto:#3A2414;color-scheme:dark}
+.tema{position:fixed;top:12px;right:12px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);cursor:pointer;font-size:13px}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font-family:system-ui,Segoe UI,sans-serif;color:var(--ink);padding:28px}
+.card{max-width:760px;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px}
+h2{margin:0 0 4px}.note{font-size:12.5px;color:var(--ink-soft);margin-bottom:14px}
+.row{display:flex;gap:12px;margin-bottom:12px}.field{display:flex;flex-direction:column;gap:5px;min-width:0}.grow{flex:1}
+label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft)}
+input,select{color:var(--ink);padding:10px 12px;border:1px solid var(--line);border-radius:9px;font-size:14px;background:var(--surface);width:100%}
+input:focus,select:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px var(--orange-pale)}
+input.auto{background:var(--auto)}
+.wrap{position:relative}
+.lista{position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:5;overflow:hidden;display:none}
+.lista.on{display:block}
+.op{padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.op:last-child{border-bottom:0}.op:hover,.op.sel{background:var(--tint-orange)}
+.op small{color:var(--ink-soft);font-size:12px}.op b{font-weight:600}.cep{font-variant-numeric:tabular-nums;color:var(--orange);font-weight:700;white-space:nowrap}
+.rod{padding:7px 12px;font-size:11.5px;color:var(--ink-soft);background:var(--paper)}
+.vazio{padding:10px 12px;font-size:13px;color:var(--ink-soft)}
+.obs{max-width:760px;margin:16px auto 0;font-size:13px;color:var(--ink-soft);line-height:1.5}
+</style>
+</head>
+<body>
+<button class="tema" id="tema">Modo escuro</button>
+<div class="card">
+  <h2>Pré-cadastro de cliente</h2>
+  <div class="note">Mockup — digite "Rua" ou "Av" no Endereço (cidade e UF já preenchidas).</div>
+  <div class="row">
+    <div class="field"><label>Estado (UF)</label><select><option>SC</option></select></div>
+    <div class="field grow"><label>Cidade</label><input value="Rio do Sul"></div>
+  </div>
+  <div class="row">
+    <div class="field grow wrap">
+      <label>Endereço</label>
+      <input id="end" placeholder="Comece a digitar a rua…" autocomplete="off">
+      <div class="lista" id="lista"></div>
+    </div>
+    <div class="field" style="width:130px"><label>CEP</label><input id="cep" placeholder="Preenche sozinho"></div>
+  </div>
+  <div class="note" id="dica">Escolha uma sugestão da lista para preencher rua, bairro e CEP de uma vez. Se não achar, é só digitar à mão.</div>
+</div>
+<div class="obs">Como funcionaria: a partir de 3 letras, o site consulta o ViaCEP (UF + cidade + rua) e lista até 8 ruas/CEPs. Clicar (ou ↑ ↓ + Enter) preenche Endereço ("Rua Bahia - Centro") e CEP. Sem resultado, mostra "Nada encontrado — digite o endereço à mão". Número e complemento ficam por conta de quem digita.</div>
+<script>
+const dados=[["Rua Bahia","Centro","89160-000"],["Rua Bahia","Sumaré","89160-368"],["Rua Bahia Norte","Jardim América","89160-300"],["Avenida Brasil","Barra do Trombudo","89160-200"],["Rua Brasília","Canta Galo","89163-020"],["Rua Bento Gonçalves","Centro","89160-001"],["Rua Bernardino Hess","Santana","89160-500"]];
+const end=document.getElementById("end"),lista=document.getElementById("lista"),cep=document.getElementById("cep");let sel=-1,atual=[];
+function render(){const t=end.value.trim().toLowerCase();if(t.length<3){lista.classList.remove("on");return}
+atual=dados.filter(d=>d[0].toLowerCase().includes(t)).slice(0,8);sel=-1;
+lista.innerHTML=atual.length?atual.map((d,i)=>`<div class="op" data-i="${i}"><span><b>${d[0]}</b> <small>${d[1]}</small></span><span class="cep">${d[2]}</span></div>`).join("")+`<div class="rod">${atual.length} resultado(s) · Rio do Sul/SC</div>`:`<div class="vazio">Nada encontrado — digite o endereço à mão.</div>`;
+lista.classList.add("on")}
+function pick(i){const d=atual[i];end.value=d[0]+" - "+d[1];cep.value=d[2];cep.classList.add("auto");lista.classList.remove("on")}
+end.addEventListener("input",()=>{if(cep.classList.contains("auto")){cep.value="";cep.classList.remove("auto")}render()});
+end.addEventListener("keydown",e=>{const ops=lista.querySelectorAll(".op");if(!ops.length)return;
+if(e.key==="ArrowDown"){sel=Math.min(sel+1,ops.length-1);e.preventDefault()}else if(e.key==="ArrowUp"){sel=Math.max(sel-1,0);e.preventDefault()}else if(e.key==="Enter"&&sel>=0){pick(sel);e.preventDefault();return}else if(e.key==="Escape"){lista.classList.remove("on");return}else return;
+ops.forEach((o,i)=>o.classList.toggle("sel",i===sel))});
+lista.addEventListener("mousedown",e=>{const o=e.target.closest(".op");if(o)pick(+o.dataset.i)});
+document.addEventListener("click",e=>{if(!e.target.closest(".wrap"))lista.classList.remove("on")});
+cep.addEventListener("input",()=>cep.classList.remove("auto"));
+const t=document.getElementById("tema");t.onclick=()=>{const d=document.documentElement.dataset.theme==="dark";document.documentElement.dataset.theme=d?"light":"dark";t.textContent=d?"Modo escuro":"Modo claro"};
+</script>
+</body>
+</html>
