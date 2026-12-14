@@ -4509,7 +4509,8 @@ async function buscarSugestoesEnderecoPreCad() {
   const uf = document.getElementById("preCadEstado").value;
   const cidade = document.getElementById("preCadCidade").value.trim();
   const rua = preCadRuaDigitada();
-  if (!uf || cidade.length < 3 || rua.length < 3) { fecharSugestoesEnderecoPreCad(); return; }
+  if (rua.length < 3) { fecharSugestoesEnderecoPreCad(); return; }
+  if (!uf || cidade.length < 3) { preCadSugestoes = []; renderSugestoesEnderecoPreCad("Preencha o Estado e a Cidade antes para buscar as ruas."); return; }
   const seq = ++preCadCepSeq;
   try {
     const resp = await fetch(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(cidade)}/${encodeURIComponent(rua)}/json/`);
