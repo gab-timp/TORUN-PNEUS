@@ -70,18 +70,70 @@ let vendasMostrarTodas = false;
 const CONFLITO_MSG = "Este registro foi alterado por outra pessoa enquanto você editava. A tela foi atualizada com a versão mais recente — confira e tente salvar de novo.";
 
 // O DTC não é mais uma coluna: virou a etiqueta `dtc` do processo (previsoes.dtc), que vale em qualquer coluna.
-// Mesmas colunas do Estoque Previsto do Sem Venda (SV_PREVISTO_STATUS em semvenda.js), exceto FATURADO, que só existe lá.
-const PREVISTO_STATUS = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO", "NACIONALIZADO, AG RETIRADA DO PORTO", "FINALIZADO"];
-// cor de cada coluna do kanban do Estoque Previsto (accent = borda/contador, deep = texto, pale = fundo do título)
-const PREVISTO_COR = {
-  "AGUARDANDO PRONTIDÃO": { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" },
-  "AGUARDANDO EMBARQUE": { accent: "#FF6A13", deep: "#C64F0C", pale: "#FFE7D6" },
-  "PROCESSO EM AGUA": { accent: "#2F80ED", deep: "#1D4FA8", pale: "#E4EEFD" },
-  "AGUARDANDO PRESENÇA": { accent: "#EC4899", deep: "#BE185D", pale: "#FCE7F3" },
-  "PRESENCIADO": { accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD" },
-  "NACIONALIZADO, AG RETIRADA DO PORTO": { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
-  "FINALIZADO": { accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8" }
+// Status do Estoque Previsto. UMA lista só para o Varejo, o Sem Venda (SV_PREVISTO_STATUS em semvenda.js, com FATURADO a mais)
+// e o portal do representante. O padrão abaixo é o que o código sempre teve e vale quando o banco ainda não tem a lista;
+// com a tabela listas_opcoes (sql/listas_opcoes.sql), quem manda é ela, editada em Administração > Listas e opções.
+// FINALIZADO e FATURADO são fixos: o banco usa esses nomes (estoque, trava de saldo, transferência de processo).
+// cor de cada coluna do kanban (accent = borda/contador, deep = texto, pale = fundo do título) e a classe do selo (badge)
+const PREVISTO_PALETA = {
+  cinza: { rotulo: "Cinza", accent: "#78716C", deep: "#44403C", pale: "#EFECEA", badge: "st-aguardando" },
+  laranja: { rotulo: "Laranja", accent: "#FF6A13", deep: "#C64F0C", pale: "#FFE7D6", badge: "st-aguardando" },
+  azul: { rotulo: "Azul", accent: "#2F80ED", deep: "#1D4FA8", pale: "#E4EEFD", badge: "st-agua" },
+  rosa: { rotulo: "Rosa", accent: "#EC4899", deep: "#BE185D", pale: "#FCE7F3", badge: "st-presenca" },
+  roxo: { rotulo: "Roxo", accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD", badge: "st-presenca" },
+  ambar: { rotulo: "Âmbar", accent: "#D97706", deep: "#92400E", pale: "#FCECC9", badge: "st-porto" },
+  vermelho: { rotulo: "Vermelho", accent: "#DC2626", deep: "#991B1B", pale: "#FEE2E2", badge: "st-aguardando" },
+  ciano: { rotulo: "Ciano", accent: "#0891B2", deep: "#155E75", pale: "#CFFAFE", badge: "st-agua" },
+  verde: { rotulo: "Verde", accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8", badge: "st-chegou" },
+  teal: { rotulo: "Verde-água", accent: "#0D9488", deep: "#115E59", pale: "#D5F5F0", badge: "st-chegou" }
 };
+// cores que o administrador pode escolher para um status "a caminho" (verde e verde-água são dos status de chegada)
+const PREVISTO_CORES_ESCOLHA = ["cinza", "laranja", "azul", "rosa", "roxo", "ambar", "vermelho", "ciano"];
+const PREVISTO_STATUS_PADRAO = [
+  { valor: "AGUARDANDO PRONTIDÃO", cor: "cinza" }, { valor: "AGUARDANDO EMBARQUE", cor: "laranja" }, { valor: "PROCESSO EM AGUA", cor: "azul" },
+  { valor: "AGUARDANDO PRESENÇA", cor: "rosa" }, { valor: "PRESENCIADO", cor: "roxo" }, { valor: "NACIONALIZADO, AG RETIRADA DO PORTO", cor: "ambar" },
+  { valor: "FINALIZADO", cor: "verde", fixo: true }, { valor: "FATURADO", cor: "teal", fixo: true, soSemVenda: true }
+];
+let PREVISTO_STATUS = [];       // colunas do Varejo e do portal (sem o que é só do Sem Venda)
+let PREVISTO_COR = {};          // por nome do status: { accent, deep, pale }
+let PREVISTO_BADGE = {};        // por nome do status: classe do selo
+let PREVISTO_OPCOES = [];       // a lista completa, com ordem, ativo, cor, fixo: é o que a Administração edita
+let PREVISTO_LINHAS = null;     // as linhas como vieram do banco (null = sem tabela, vale o padrão)
+
+// Monta as listas a partir das linhas do banco (ou do padrão, se não vier nenhuma). Um status desativado deixa de ser
+// oferecido para processos novos, mas continua como coluna enquanto algum processo estiver nele (emUsoVarejo / emUsoSv
+// são Sets com os status que têm processo agora). Sem FINALIZADO na lista o banco não está confiável: vale o padrão.
+function previstoStatusAplicar(linhas, emUsoVarejo, emUsoSv) {
+  const valida = Array.isArray(linhas) && linhas.some(l => l.valor === "FINALIZADO");
+  const base = valida ? linhas : PREVISTO_STATUS_PADRAO.map((o, i) => ({ valor: o.valor, ordem: i, ativo: true, cor: o.cor, fixo: !!o.fixo, extra: o.soSemVenda ? { soSemVenda: true } : {} }));
+  PREVISTO_LINHAS = valida ? linhas : null;
+  PREVISTO_OPCOES = base.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0)).map(l => ({
+    valor: l.valor, ordem: l.ordem || 0, ativo: l.fixo ? true : l.ativo !== false, cor: PREVISTO_PALETA[l.cor] ? l.cor : "cinza", fixo: !!l.fixo, soSemVenda: !!(l.extra && l.extra.soSemVenda)
+  }));
+  PREVISTO_COR = {};
+  PREVISTO_BADGE = {};
+  PREVISTO_OPCOES.forEach(o => {
+    const p = PREVISTO_PALETA[o.cor];
+    PREVISTO_COR[o.valor] = { accent: p.accent, deep: p.deep, pale: p.pale };
+    PREVISTO_BADGE[o.valor] = p.badge;
+  });
+  const aparece = (o, emUso) => o.ativo || !!(emUso && emUso.has(o.valor));
+  PREVISTO_STATUS = PREVISTO_OPCOES.filter(o => !o.soSemVenda && aparece(o, emUsoVarejo)).map(o => o.valor);
+  SV_PREVISTO_STATUS = PREVISTO_OPCOES.filter(o => aparece(o, emUsoSv)).map(o => o.valor);
+}
+// O mesmo, com os processos que estão carregados agora (Varejo em state, Sem Venda em svState).
+// Se as colunas mudaram (por exemplo, o último processo saiu de um status desativado), remonta os quadros: um quadro
+// montado com a lista antiga não pode ser preenchido com a nova.
+function previstoStatusReaplicar() {
+  const emUso = lista => new Set((lista || []).map(p => p.status));
+  const assinatura = () => PREVISTO_STATUS.join("|") + "#" + SV_PREVISTO_STATUS.join("|");
+  const antes = assinatura();
+  previstoStatusAplicar(PREVISTO_LINHAS, emUso(state.previsoes), emUso(typeof svState !== "undefined" ? svState.previsoes : []));
+  if (assinatura() !== antes) previstoRemontarQuadros();
+}
+// status que um processo NOVO pode receber: os ativos do Varejo; o primeiro é o que já vem marcado
+function previstoStatusParaNovo() { return PREVISTO_OPCOES.filter(o => o.ativo && !o.soSemVenda).map(o => o.valor); }
+previstoStatusAplicar(null);
 
 /* ---------------- persistence ---------------- */
 
@@ -690,7 +742,7 @@ async function loadState() {
   // visible_etapas vem numa consulta à parte, sem fetchComRetry e sem aviso: se a coluna ainda não existir no banco
   // a consulta falha e fica sem restrição de etapas, em vez de derrubar o perfil de todo mundo (ver o select de
   // user_roles logo abaixo, que não pode ganhar coluna nova antes do SQL rodar).
-  const [results, configRes, etapasRes, crmRes] = await Promise.all([
+  const [results, configRes, etapasRes, crmRes, listasRes] = await Promise.all([
     Promise.all([
       fetchComRetry(() => sb.from("produtos").select("*").order("codigo")),
       fetchComRetry(() => selectTudoPaginado("produtos_precos", "id")),
@@ -712,7 +764,9 @@ async function loadState() {
     sb.from("user_roles").select("visible_etapas").eq("user_id", currentUser.id).maybeSingle().then(r => r, () => ({ data: null, error: true })),
     // papel no CRM (sql/crm_nucleo.sql): consulta à parte, pelo mesmo motivo de visible_etapas -- sem o SQL a coluna não
     // existe e o perfil do usuário não pode quebrar por causa disso (o CRM só fica sem acesso)
-    sb.from("user_roles").select("*").eq("user_id", currentUser.id).maybeSingle().then(r => r, () => ({ data: null, error: true }))
+    sb.from("user_roles").select("*").eq("user_id", currentUser.id).maybeSingle().then(r => r, () => ({ data: null, error: true })),
+    // status do Estoque Previsto (sql/listas_opcoes.sql): consulta à parte; sem a tabela vale a lista padrão do código
+    sb.from("listas_opcoes").select("valor, ordem, ativo, cor, fixo, extra").eq("lista", "previsto_status").then(r => r, () => ({ data: null, error: true }))
   ]);
   const [produtosRes, precosRes, movRes, fretesRes, clientesRes, vendasRes, previsoesRes, entregasRes, romaneiosRes, rastreioEventosRes, representantesRes, roleRes, prefRes, preCadRes, notifRes] = results;
   if (configRes.error) console.error("Erro ao carregar configurações do site (usando padrões):", configRes.error);
@@ -807,6 +861,10 @@ async function loadState() {
     clientesRejeitados: [],
     notificacoes: (notifRes.data || []).map(notificacaoFromRow)
   };
+
+  // lista de status do Estoque Previsto: com os processos já carregados, decide quais status desativados ainda viram coluna
+  PREVISTO_LINHAS = listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null;
+  previstoStatusReaplicar();
 
   await carregarReservasPrevisto();
   atualizarAlertaEstoqueBaixo();
@@ -1173,6 +1231,9 @@ async function registrarLog(tabela, registroId, acao, motivo, descricao) {
 /* ---------------- navigation ---------------- */
 
 function applyViewRestrictions() {
+  // o cartão do relatório de Estoque Previsto some para quem não tem a tela
+  const cartaoPrevisto = document.querySelector('.report-card[data-report="previsto"]');
+  if (cartaoPrevisto) cartaoPrevisto.style.display = viewPermitida("previsto") ? "" : "none";
   document.querySelectorAll(".nav-item").forEach(b => {
     if (b.dataset.view.startsWith("sv-") || b.dataset.view.startsWith("crm-")) return; // Sem Venda e CRM: o acesso é pela permissão própria, não por "telas visíveis"
     // administrador vê todas as telas, mesmo que a própria lista de telas visíveis tenha ficado restrita
@@ -1494,17 +1555,17 @@ function renderEstoque() {
 // popula os 2 <select> de status do Estoque Previsto (form de criar + filtro da lista)
 // a partir da MESMA lista (PREVISTO_STATUS) -- antes cada um tinha as opções escritas
 // direto no HTML, então mudar os status exigia editar em 3 lugares desalinhados.
-function populatePrevistoStatusSelects() {
-  const optionsHtml = PREVISTO_STATUS.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join("");
-  document.getElementById("prevStatus").innerHTML = optionsHtml;
+// Só oferece os status ativos. `atual` é o status do processo que está sendo editado: se ele foi desativado depois,
+// continua na lista para a tela não esvaziar o campo.
+function populatePrevistoStatusSelects(atual) {
+  const lista = previstoStatusParaNovo();
+  if (atual && !lista.includes(atual)) lista.push(atual);
+  document.getElementById("prevStatus").innerHTML = lista.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join("");
 }
 
+// a classe do selo vem da cor do status (PREVISTO_PALETA); status que não está na lista fica no selo "aguardando"
 function statusBadgeClass(status) {
-  if (status === "NACIONALIZADO, AG RETIRADA DO PORTO") return "st-porto";
-  if (status === "PROCESSO EM AGUA") return "st-agua";
-  if (status === "AGUARDANDO PRESENÇA" || status === "PRESENCIADO") return "st-presenca";
-  if (status === "FINALIZADO") return "st-chegou";
-  return "st-aguardando";
+  return PREVISTO_BADGE[status] || "st-aguardando";
 }
 
 /* ---- representantes do processo previsto: painel de caixas (vários por processo) ---- */
@@ -1571,10 +1632,12 @@ function podeEditarPrevisoes() {
 
 let prevSortables = [];
 
-// Monta as colunas uma vez só (lazy, no 1º render): a lista vem de PREVISTO_STATUS, então status novo
-// vira coluna nova sem editar HTML.
+// Monta as colunas (lazy, no 1º render): a lista vem de PREVISTO_STATUS, então status novo vira coluna nova sem editar HTML.
+// Quando a lista de status muda (Administração > Listas e opções), previstoRemontarQuadros() esvazia o quadro e o
+// próximo render monta de novo; por isso os ouvintes do quadro todo entram uma vez só.
 function montarKanbanPrevisto() {
   const board = document.getElementById("prevBoard");
+  prevSortables.forEach(s => s.destroy());
   board.innerHTML = PREVISTO_STATUS.map((status, i) => {
     const cor = PREVISTO_COR[status] || { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" };
     return `
@@ -1587,11 +1650,14 @@ function montarKanbanPrevisto() {
   board.querySelectorAll(".kanban-col-head").forEach(head => {
     head.addEventListener("click", () => head.closest(".kanban-col").classList.toggle("collapsed"));
   });
-  board.addEventListener("click", (e) => {
-    const card = e.target.closest(".kanban-card");
-    if (card) abrirPrevistoDetalhe(card.dataset.id);
-  });
-  initKanbanBoardDragScroll("prevBoard");
+  if (!board.dataset.ligado) {
+    board.dataset.ligado = "1";
+    board.addEventListener("click", (e) => {
+      const card = e.target.closest(".kanban-card");
+      if (card) abrirPrevistoDetalhe(card.dataset.id);
+    });
+    initKanbanBoardDragScroll("prevBoard");
+  }
 
   prevSortables = PREVISTO_STATUS.map((_, i) => Sortable.create(document.getElementById("prevCol" + i), {
     group: "prev-kanban",
@@ -1599,6 +1665,14 @@ function montarKanbanPrevisto() {
     disabled: !podeEditarPrevisoes(),
     onEnd: moverPrevistoDeColuna
   }));
+}
+
+// a lista de status mudou: esvazia os quadros do Estoque Previsto (Varejo e Sem Venda) e refaz os seletores;
+// o próximo render de cada tela monta as colunas de novo
+function previstoRemontarQuadros() {
+  ["prevBoard", "svPrevBoard"].forEach(id => { const b = document.getElementById(id); if (b) b.innerHTML = ""; });
+  populatePrevistoStatusSelects();
+  if (typeof svPopularStatusPrevisto === "function") svPopularStatusPrevisto();
 }
 
 async function moverPrevistoDeColuna(evt) {
@@ -1874,6 +1948,7 @@ function startEditPrevisto(id) {
 
   document.getElementById("prevNumeroProcesso").value = p.numeroProcesso;
   document.getElementById("prevDataChegada").value = p.dataChegada || "";
+  populatePrevistoStatusSelects(p.status);
   document.getElementById("prevStatus").value = p.status;
   document.getElementById("prevDtc").checked = !!p.dtc;
   document.getElementById("prevObs").value = p.obs || "";
@@ -1901,7 +1976,8 @@ function cancelEditPrevisto() {
   editingPrevistoId = null;
   editingPrevistoUpdatedAt = null;
   document.getElementById("formPrevisto").reset();
-  document.getElementById("prevStatus").value = PREVISTO_STATUS[0];
+  populatePrevistoStatusSelects();
+  document.getElementById("prevStatus").value = previstoStatusParaNovo()[0];
   renderPrevRepLista([]); // form.reset() devolve as caixas ao estado do HTML; refaz a lista vazia
   fecharPainelPrevRep();
   resetItens("prevItens");
@@ -10792,7 +10868,8 @@ function initForms() {
     if (error) { toast("Erro ao adicionar processo: " + error.message); return; }
     guardarNoEstado("previsoes", "id", previstoFromRow(inserido[0]));
     e.target.reset();
-    document.getElementById("prevStatus").value = PREVISTO_STATUS[0];
+    populatePrevistoStatusSelects();
+    document.getElementById("prevStatus").value = previstoStatusParaNovo()[0];
     renderPrevRepLista([]);
     resetItens("prevItens");
     renderPrevistos();
@@ -12566,7 +12643,14 @@ function limparImpressaoRelatorio() {
   document.getElementById("reportPrintArea").innerHTML = "";
 }
 
+// Relatório do Estoque Previsto segue a permissão da tela: quem não abre o Estoque Previsto também não gera o relatório.
+function relatorioPermitido(reportKey) {
+  if (reportKey === "previsto" && !viewPermitida("previsto")) { toast("Você não tem acesso ao Estoque Previsto."); return false; }
+  return true;
+}
+
 function gerarRelatorioPDF(reportKey, de, ate, filtro, codigo, agrupar, filtro2, filtro3) {
+  if (!relatorioPermitido(reportKey)) return;
   const def = REPORT_DEFS[reportKey];
   const data = def.build(de, ate, filtro, codigo, agrupar, filtro2, filtro3);
   // mesma classe do Catálogo/Romaneio -- sem ela o app (escondido só com visibility:hidden)
@@ -12579,6 +12663,7 @@ function gerarRelatorioPDF(reportKey, de, ate, filtro, codigo, agrupar, filtro2,
 }
 
 function gerarRelatorioExcel(reportKey, de, ate, filtro, codigo, agrupar, filtro2, filtro3) {
+  if (!relatorioPermitido(reportKey)) return;
   const def = REPORT_DEFS[reportKey];
   const { columns, rows: todas } = def.build(de, ate, filtro, codigo, agrupar, filtro2, filtro3);
   const rows = todas.filter(r => !r._soPdf); // linhas-título de grupo existem só no PDF
@@ -12616,6 +12701,7 @@ function csvEscape(val) {
 }
 
 function gerarRelatorioCSV(reportKey, de, ate, filtro, codigo, agrupar, filtro2, filtro3) {
+  if (!relatorioPermitido(reportKey)) return;
   const def = REPORT_DEFS[reportKey];
   const { columns, rows } = def.build(de, ate, filtro, codigo, agrupar, filtro2, filtro3);
   const linhas = [columns.map(c => csvEscape(c.label)).join(";")];
@@ -13705,6 +13791,7 @@ async function salvarConfiguracoesSite() {
 function initAdministracao() {
   document.getElementById("btnSalvarConfigSite").addEventListener("click", salvarConfiguracoesSite);
   initUsuariosAdmin();
+  initListasOpcoes();
 }
 
 /* ---------------- menu mobile (gaveta lateral) ---------------- */
