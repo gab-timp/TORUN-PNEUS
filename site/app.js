@@ -12303,7 +12303,8 @@ const REPORT_DEFS = {
         // mesmo critério de data das outras visualizações (data da venda; da cotação se ainda sem venda)
         const itensPedido = soContratados ? itens.filter(i => i.contratada) : itens;
         itensPedido.forEach(({ f, dataRef }) => {
-          const cotacoes = f.cotacoes || [];
+          // "Só contratados": só a linha da cotação contratada; "Todos": todas as cotações do pedido
+          const cotacoes = soContratados ? (f.cotacoes || []).filter(c => c.id === f.contratadaId) : (f.cotacoes || []);
           const estado = ufDe(f);
           const min = cotacoes.length ? Math.min(...cotacoes.map(c => c.valorFrete)) : null;
           cotacoes.forEach(c => {
@@ -12326,7 +12327,7 @@ const REPORT_DEFS = {
         const summaryLines = [
           { label: "Critério de data do período", value: "data da venda (da cotação, se ainda sem venda)" },
           ...(soContratados ? [{ label: "Filtro", value: "só pedidos contratados" }] : []),
-          { label: "Cotações no período", value: fmt(rows.length) },
+          { label: soContratados ? "Cotações contratadas no período" : "Cotações no período", value: fmt(rows.length) },
           { label: "Pedidos únicos", value: fmt(pedidosUnicos) },
           { label: "Valor total cotado (contratadas)", value: formatMoney(totalContratado), total: true }
         ];
