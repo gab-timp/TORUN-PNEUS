@@ -214,6 +214,20 @@
 .cfg-ajuda{font-size:11.5px;color:var(--ink-soft);line-height:1.4;}
 .field.cfg-campo-estreito{flex:0 1 340px;}
 #cfgHistTbody td{font-size:13px;}
+
+/* ---- Administração > Listas e opções: alça, bolinha de cor, selos e janela de renomear ---- */
+.lst-col-alca{width:34px;}
+.lst-alca{cursor:grab;color:var(--ink-soft);letter-spacing:-2px;user-select:none;font-size:15px;}
+.lst-bolinha{display:inline-block;width:10px;height:10px;border-radius:50%;flex:0 0 auto;}
+.lst-cor-caixa{display:flex;align-items:center;gap:8px;white-space:nowrap;}
+.lst-selo{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid var(--line);border-radius:99px;background:var(--paper-2);color:var(--ink-soft);font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;}
+.lst-selo-off{border-color:var(--danger-border);background:var(--danger-pale);color:var(--danger);}
+.lst-fixo td{background:var(--paper);}
+.lst-cor-caixa .combo-seletor{flex:0 0 132px;width:132px;}
+.lst-tabela td{vertical-align:middle;}
+.lst-novo{margin-top:14px;align-items:flex-end;}
+.lst-modal{max-width:520px;}
+.lst-modal .adm-dica{margin-bottom:10px;}
 #cfgHistTbody .cfg-de{color:var(--ink-soft);}
 
 /* ---------------- Acesso de uma pessoa: abas e linhas de configuração ---------------- */
@@ -255,3 +269,4 @@
   .usr-cfg{grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;}
   .usr-cols{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+.lst-modal .btn:disabled{opacity:.45;cursor:not-allowed;}

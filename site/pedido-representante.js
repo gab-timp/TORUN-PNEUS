@@ -700,7 +700,7 @@ async function afterLogin() {
   const temOutroSistema = roleData.role !== "representante" || !!(perfilExtra && perfilExtra.pode_acessar_sem_venda);
   document.getElementById("btnTrocarSistemaRep").style.display = temOutroSistema ? "" : "none";
 
-  const [produtosRes, precosRes, movimentosRes, entregasRes, vendasRes, clientesRes, previsoesRes, preCadastrosRes, prefRes, configRes, vinculosRes] = await Promise.all([
+  const [produtosRes, precosRes, movimentosRes, entregasRes, vendasRes, clientesRes, previsoesRes, preCadastrosRes, prefRes, configRes, vinculosRes, listasRes] = await Promise.all([
     sb.from("produtos").select("codigo, medida, categoria, modelo, marca, carcaca, ic_iv, pr, cintas, cap_carga, psi, sulco_mm, larg_banda_mm, peso_kg, cubagem_m3, ncm, situacao, foto_path, foto_path_2").order("codigo"),
     selectTudoPaginadoRep("produtos_precos", "id, codigo, regiao, tipo_cliente, condicao_pagamento, frete, preco", "id"),
     selectTudoPaginadoRep("movimentos", "id, codigo, tipo, quantidade, data, entrega_id", "id"),
@@ -713,7 +713,9 @@ async function afterLogin() {
     sb.from("configuracoes_site").select("proposta_validade_dias, estoque_baixo_limite").maybeSingle(),
     // clientes vinculados a este representante (sql/clientes_representantes.sql); o escritório com portal lê a tabela
     // inteira, por isso o filtro por user_id
-    sb.from("clientes_representantes").select("cliente").eq("user_id", currentUser.id)
+    sb.from("clientes_representantes").select("cliente").eq("user_id", currentUser.id),
+    // status do Estoque Previsto (sql/listas_opcoes.sql): sem a tabela ainda, vale a lista padrão do código
+    sb.from("listas_opcoes").select("valor, ordem, ativo, cor, fixo, extra").eq("lista", "previsto_status").then(r => r, () => ({ data: null, error: true }))
   ]);
   // sem a tabela ainda (SQL não rodado): cai no histórico de vendas/pedidos, como era antes
   vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).map(r => r.cliente);
@@ -735,6 +737,7 @@ async function afterLogin() {
   }
   clientesRep = clientesRes.data || [];
   previsoes = previsoesRes.data || [];
+  previstoStatusAplicarRep(listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null, new Set(previsoes.map(p => p.status)));
   meusPreCadastros = preCadastrosRes.data || [];
   currentUserTema = (prefRes.data && prefRes.data.tema) || null;
   currentUserNotifMudancaEtapa = prefRes.data ? prefRes.data.notif_mudanca_etapa !== false : true;
@@ -3898,17 +3901,39 @@ function abrirDetalheEntregaRep(id) {
 // "previsoes" já vem filtrado pelo RLS (sql/previsoes_representante.sql) -- só traz os
 // processos vinculados a este representante, então não precisa filtrar de novo aqui.
 
-// mesmas colunas e cores do kanban do Estoque Previsto do sistema principal (PREVISTO_STATUS / PREVISTO_COR em app.js)
-const PREVISTO_STATUS_REP = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO", "NACIONALIZADO, AG RETIRADA DO PORTO", "FINALIZADO"];
-const PREVISTO_COR_REP = {
-  "AGUARDANDO PRONTIDÃO": { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" },
-  "AGUARDANDO EMBARQUE": { accent: "#FF6A13", deep: "#C64F0C", pale: "#FFE7D6" },
-  "PROCESSO EM AGUA": { accent: "#2F80ED", deep: "#1D4FA8", pale: "#E4EEFD" },
-  "AGUARDANDO PRESENÇA": { accent: "#EC4899", deep: "#BE185D", pale: "#FCE7F3" },
-  "PRESENCIADO": { accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD" },
-  "NACIONALIZADO, AG RETIRADA DO PORTO": { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
-  "FINALIZADO": { accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8" }
+// mesmas colunas e cores do kanban do Estoque Previsto do sistema principal (PREVISTO_STATUS / PREVISTO_COR em app.js).
+// Este portal não carrega o app.js, então a paleta e a montagem da lista são repetidas aqui (manter igual a previstoStatusAplicar).
+// A lista vem de Administração > Listas e opções (tabela listas_opcoes); sem a tabela vale o padrão abaixo.
+const PREVISTO_PALETA_REP = {
+  cinza: { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" },
+  laranja: { accent: "#FF6A13", deep: "#C64F0C", pale: "#FFE7D6" },
+  azul: { accent: "#2F80ED", deep: "#1D4FA8", pale: "#E4EEFD" },
+  rosa: { accent: "#EC4899", deep: "#BE185D", pale: "#FCE7F3" },
+  roxo: { accent: "#8B5CF6", deep: "#5B21B6", pale: "#EDE7FD" },
+  ambar: { accent: "#D97706", deep: "#92400E", pale: "#FCECC9" },
+  vermelho: { accent: "#DC2626", deep: "#991B1B", pale: "#FEE2E2" },
+  ciano: { accent: "#0891B2", deep: "#155E75", pale: "#CFFAFE" },
+  verde: { accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8" },
+  teal: { accent: "#0D9488", deep: "#115E59", pale: "#D5F5F0" }
 };
+const PREVISTO_STATUS_PADRAO_REP = [
+  { valor: "AGUARDANDO PRONTIDÃO", cor: "cinza" }, { valor: "AGUARDANDO EMBARQUE", cor: "laranja" }, { valor: "PROCESSO EM AGUA", cor: "azul" },
+  { valor: "AGUARDANDO PRESENÇA", cor: "rosa" }, { valor: "PRESENCIADO", cor: "roxo" }, { valor: "NACIONALIZADO, AG RETIRADA DO PORTO", cor: "ambar" },
+  { valor: "FINALIZADO", cor: "verde", fixo: true }
+];
+let PREVISTO_STATUS_REP = [];
+let PREVISTO_COR_REP = {};
+// linhas = registros de listas_opcoes (ou null: vale o padrão). O representante nunca vê o que é só do Sem Venda (FATURADO).
+// Status desativado continua como coluna enquanto algum processo dele estiver nele (emUso = Set dos status dos processos carregados).
+function previstoStatusAplicarRep(linhas, emUso) {
+  const valida = Array.isArray(linhas) && linhas.some(l => l.valor === "FINALIZADO");
+  const base = valida ? linhas : PREVISTO_STATUS_PADRAO_REP.map((o, i) => ({ valor: o.valor, ordem: i, ativo: true, cor: o.cor, fixo: !!o.fixo, extra: {} }));
+  const lista = base.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0)).filter(l => !(l.extra && l.extra.soSemVenda));
+  PREVISTO_COR_REP = {};
+  lista.forEach(l => { PREVISTO_COR_REP[l.valor] = PREVISTO_PALETA_REP[l.cor] || PREVISTO_PALETA_REP.cinza; });
+  PREVISTO_STATUS_REP = lista.filter(l => l.fixo || l.ativo !== false || !!(emUso && emUso.has(l.valor))).map(l => l.valor);
+}
+previstoStatusAplicarRep(null);
 const REP_PREVISTO_VIEW_KEY = "torun_rep_previsto_view";
 function repPrevistoView() {
   try { return localStorage.getItem(REP_PREVISTO_VIEW_KEY) === "cards" ? "cards" : "kanban"; } catch (_) { return "kanban"; }

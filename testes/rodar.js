@@ -161,6 +161,124 @@ grupo('regras e limites (configuracoes_site)', () => {
   iguais(run('cfgValorHistorico("[]")'), 'nenhuma', 'histórico: lista vazia vira "nenhuma"');
 });
 
+grupo('status do Estoque Previsto (listas_opcoes)', () => {
+  // o que o código tinha fixo antes da lista editável: as colunas, as cores e a classe do selo de cada status
+  const ANTIGOS = ['AGUARDANDO PRONTIDÃO', 'AGUARDANDO EMBARQUE', 'PROCESSO EM AGUA', 'AGUARDANDO PRESENÇA', 'PRESENCIADO', 'NACIONALIZADO, AG RETIRADA DO PORTO', 'FINALIZADO'];
+  const COR_ANTIGA = {
+    'AGUARDANDO PRONTIDÃO': { accent: '#78716C', deep: '#44403C', pale: '#EFECEA' },
+    'AGUARDANDO EMBARQUE': { accent: '#FF6A13', deep: '#C64F0C', pale: '#FFE7D6' },
+    'PROCESSO EM AGUA': { accent: '#2F80ED', deep: '#1D4FA8', pale: '#E4EEFD' },
+    'AGUARDANDO PRESENÇA': { accent: '#EC4899', deep: '#BE185D', pale: '#FCE7F3' },
+    'PRESENCIADO': { accent: '#8B5CF6', deep: '#5B21B6', pale: '#EDE7FD' },
+    'NACIONALIZADO, AG RETIRADA DO PORTO': { accent: '#D97706', deep: '#92400E', pale: '#FCECC9' },
+    'FINALIZADO': { accent: '#22C55E', deep: '#15803D', pale: '#E1F8E8' },
+    'FATURADO': { accent: '#0D9488', deep: '#115E59', pale: '#D5F5F0' }
+  };
+  const BADGE_ANTIGO = {
+    'AGUARDANDO PRONTIDÃO': 'st-aguardando', 'AGUARDANDO EMBARQUE': 'st-aguardando', 'PROCESSO EM AGUA': 'st-agua', 'AGUARDANDO PRESENÇA': 'st-presenca',
+    'PRESENCIADO': 'st-presenca', 'NACIONALIZADO, AG RETIRADA DO PORTO': 'st-porto', 'FINALIZADO': 'st-chegou', 'FATURADO': 'st-chegou'
+  };
+  const montar = () => {
+    const { run } = contexto();
+    run('let SV_PREVISTO_STATUS = [];\n'
+      + trecho('app.js', 'const PREVISTO_PALETA = {', '};') + '\n'
+      + linha('app.js', 'const PREVISTO_CORES_ESCOLHA') + '\n'
+      + trecho('app.js', 'const PREVISTO_STATUS_PADRAO = [', '];') + '\n'
+      + trecho('app.js', 'let PREVISTO_STATUS = [];', 'let PREVISTO_LINHAS = null;') + '\n'
+      + funcao('app.js', 'previstoStatusAplicar') + '\n' + linha('app.js', 'function previstoStatusParaNovo') + '\n' + funcao('app.js', 'statusBadgeClass'));
+    return run;
+  };
+  const linhas = (lista) => lista.map(([valor, ordem, cor, extra]) => Object.assign({ valor, ordem, ativo: true, cor, fixo: false, extra: {} }, extra || {}));
+  // a lista de fábrica, do jeito que o banco a guarda depois de rodar sql/listas_opcoes.sql
+  const DE_FABRICA = linhas([
+    ['AGUARDANDO PRONTIDÃO', 10, 'cinza'], ['AGUARDANDO EMBARQUE', 20, 'laranja'], ['PROCESSO EM AGUA', 30, 'azul'], ['AGUARDANDO PRESENÇA', 40, 'rosa'],
+    ['PRESENCIADO', 50, 'roxo'], ['NACIONALIZADO, AG RETIRADA DO PORTO', 60, 'ambar'],
+    ['FINALIZADO', 900, 'verde', { fixo: true }], ['FATURADO', 910, 'teal', { fixo: true, extra: { soSemVenda: true } }]
+  ]);
+
+  // sem a tabela no banco: tudo igual ao que o código tinha fixo
+  let run = montar();
+  run('previstoStatusAplicar(null)');
+  iguais(run('PREVISTO_STATUS'), ANTIGOS, 'status: sem tabela, o Varejo tem as 7 colunas de sempre, na mesma ordem');
+  iguais(run('SV_PREVISTO_STATUS'), ANTIGOS.concat(['FATURADO']), 'status: sem tabela, o Sem Venda tem as mesmas colunas mais FATURADO no fim');
+  iguais(run('PREVISTO_COR'), COR_ANTIGA, 'status: sem tabela, as cores são as de sempre (FATURADO com o verde-água do Sem Venda)');
+  iguais(run('Object.keys(PREVISTO_BADGE).map(s => [s, statusBadgeClass(s)])'), Object.keys(BADGE_ANTIGO).map(s => [s, BADGE_ANTIGO[s]]), 'status: sem tabela, o selo de cada status é o de sempre');
+  iguais(run('statusBadgeClass("STATUS QUE NAO EXISTE")'), 'st-aguardando', 'status: nome desconhecido cai no selo padrão');
+
+  // com a tabela do jeito de fábrica o resultado é o mesmo do padrão do código
+  run('previstoStatusAplicar(' + JSON.stringify(DE_FABRICA) + ')');
+  iguais(run('PREVISTO_STATUS'), ANTIGOS, 'status: tabela de fábrica dá as mesmas colunas do Varejo');
+  iguais(run('SV_PREVISTO_STATUS'), ANTIGOS.concat(['FATURADO']), 'status: tabela de fábrica dá as mesmas colunas do Sem Venda');
+  iguais(run('PREVISTO_COR'), COR_ANTIGA, 'status: tabela de fábrica dá as mesmas cores');
+  iguais(run('PREVISTO_STATUS.includes("FATURADO")'), false, 'status: FATURADO nunca é coluna do Varejo');
+
+  // status novo, no meio, e ordem trocada
+  run = montar();
+  const editada = linhas([
+    ['AGUARDANDO EMBARQUE', 10, 'laranja'], ['EM DESEMBARAÇO', 15, 'vermelho'], ['AGUARDANDO PRONTIDÃO', 20, 'cinza'],
+    ['FINALIZADO', 900, 'verde', { fixo: true }], ['FATURADO', 910, 'teal', { fixo: true, extra: { soSemVenda: true } }]
+  ]);
+  run('previstoStatusAplicar(' + JSON.stringify(editada) + ')');
+  iguais(run('PREVISTO_STATUS'), ['AGUARDANDO EMBARQUE', 'EM DESEMBARAÇO', 'AGUARDANDO PRONTIDÃO', 'FINALIZADO'], 'status: ordem da lista manda nas colunas e o status novo entra no lugar certo');
+  iguais(run('SV_PREVISTO_STATUS'), ['AGUARDANDO EMBARQUE', 'EM DESEMBARAÇO', 'AGUARDANDO PRONTIDÃO', 'FINALIZADO', 'FATURADO'], 'status: o Sem Venda usa a mesma lista, com FATURADO no fim');
+  iguais(run('PREVISTO_COR["EM DESEMBARAÇO"]'), { accent: '#DC2626', deep: '#991B1B', pale: '#FEE2E2' }, 'status: o status novo usa a cor escolhida');
+  iguais(run('statusBadgeClass("EM DESEMBARAÇO")'), 'st-aguardando', 'status: vermelho usa o selo "aguardando"');
+  iguais(run('previstoStatusParaNovo()'), ['AGUARDANDO EMBARQUE', 'EM DESEMBARAÇO', 'AGUARDANDO PRONTIDÃO', 'FINALIZADO'], 'status: processo novo pode receber qualquer status ativo do Varejo');
+
+  // desativado: some do formulário de processo novo, mas a coluna fica enquanto houver processo nele
+  const desativado = DE_FABRICA.map(l => l.valor === 'PRESENCIADO' ? Object.assign({}, l, { ativo: false }) : l);
+  run = montar();
+  run('previstoStatusAplicar(' + JSON.stringify(desativado) + ', new Set(), new Set())');
+  iguais(run('PREVISTO_STATUS.includes("PRESENCIADO")'), false, 'status: desativado e sem processo não é coluna do Varejo');
+  iguais(run('SV_PREVISTO_STATUS.includes("PRESENCIADO")'), false, 'status: desativado e sem processo não é coluna do Sem Venda');
+  iguais(run('previstoStatusParaNovo().includes("PRESENCIADO")'), false, 'status: desativado não é oferecido a processo novo');
+  run('previstoStatusAplicar(' + JSON.stringify(desativado) + ', new Set(["PRESENCIADO"]), new Set())');
+  iguais(run('PREVISTO_STATUS.includes("PRESENCIADO")'), true, 'status: desativado com processo no Varejo continua coluna do Varejo');
+  iguais(run('SV_PREVISTO_STATUS.includes("PRESENCIADO")'), false, 'status: desativado com processo só no Varejo não aparece no Sem Venda');
+  iguais(run('previstoStatusParaNovo().includes("PRESENCIADO")'), false, 'status: desativado com processo continua sem ser oferecido a processo novo');
+  run('previstoStatusAplicar(' + JSON.stringify(desativado) + ', new Set(), new Set(["PRESENCIADO"]))');
+  iguais(run('SV_PREVISTO_STATUS.includes("PRESENCIADO")'), true, 'status: desativado com processo no Sem Venda continua coluna do Sem Venda');
+  iguais(run('PREVISTO_STATUS.includes("PRESENCIADO")'), false, 'status: desativado com processo só no Sem Venda não aparece no Varejo');
+
+  // fixos: FINALIZADO e FATURADO não saem, mesmo que a linha diga "desativado"
+  run = montar();
+  const fixoDesativado = DE_FABRICA.map(l => l.fixo ? Object.assign({}, l, { ativo: false }) : l);
+  run('previstoStatusAplicar(' + JSON.stringify(fixoDesativado) + ')');
+  iguais(run('PREVISTO_OPCOES.filter(o => o.fixo).every(o => o.ativo)'), true, 'status: os fixos ficam sempre ativos');
+  iguais(run('PREVISTO_STATUS.includes("FINALIZADO") && SV_PREVISTO_STATUS.includes("FATURADO")'), true, 'status: FINALIZADO e FATURADO continuam como colunas');
+
+  // lista sem FINALIZADO = banco não confiável: vale o padrão do código
+  run = montar();
+  run('previstoStatusAplicar(' + JSON.stringify(editada.filter(l => l.valor !== 'FINALIZADO')) + ')');
+  iguais(run('PREVISTO_STATUS'), ANTIGOS, 'status: lista sem FINALIZADO é ignorada e vale o padrão');
+  run('previstoStatusAplicar([])');
+  iguais(run('PREVISTO_STATUS'), ANTIGOS, 'status: lista vazia é ignorada e vale o padrão');
+
+  // cor inexistente na paleta cai no cinza (não quebra o quadro)
+  run = montar();
+  run('previstoStatusAplicar(' + JSON.stringify(DE_FABRICA.map(l => l.valor === 'PROCESSO EM AGUA' ? Object.assign({}, l, { cor: 'lilas' }) : l)) + ')');
+  iguais(run('PREVISTO_COR["PROCESSO EM AGUA"]'), { accent: '#78716C', deep: '#44403C', pale: '#EFECEA' }, 'status: cor que não existe na paleta vira cinza');
+
+  // ajudas da tela de Administração
+  const { run: r2 } = contexto({ escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;') });
+  r2(funcao('listas-opcoes.js', 'lstNomeNormalizado') + '\n' + funcao('listas-opcoes.js', 'lstProximaOrdem') + '\n' + funcao('listas-opcoes.js', 'lstPodeDesativar') + '\n'
+    + funcao('listas-opcoes.js', 'lstProblemaNoNome') + '\n' + funcao('listas-opcoes.js', 'lstTextoPrevia'));
+  iguais(r2('lstNomeNormalizado("  em   desembaraço ")'), 'EM DESEMBARAÇO', 'lista: o nome vira maiúsculas, sem espaço sobrando');
+  const ops = [{ valor: 'A', ordem: 10, fixo: false, ativo: true }, { valor: 'B', ordem: 20, fixo: false, ativo: true }, { valor: 'FINALIZADO', ordem: 900, fixo: true, ativo: true }];
+  iguais(r2('lstProximaOrdem(' + JSON.stringify(ops) + ')'), 30, 'lista: status novo entra depois do último "a caminho" (os fixos ficam no fim)');
+  iguais(r2('lstProximaOrdem([])'), 10, 'lista: primeiro status da lista começa em 10');
+  iguais(r2('lstPodeDesativar(' + JSON.stringify(ops) + ', "A")'), true, 'lista: pode desativar quando sobra outro ativo');
+  iguais(r2('lstPodeDesativar(' + JSON.stringify([ops[0], ops[2]]) + ', "A")'), false, 'lista: não deixa desativar o último ativo');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "", "")'), 'Digite o nome.', 'lista: nome vazio é recusado');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "X".repeat(61), "")'), 'O nome pode ter até 60 caracteres.', 'lista: nome com mais de 60 caracteres é recusado');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "B", "")'), 'Já existe um status chamado "B".', 'lista: nome repetido é recusado');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "A", "A")'), 'O nome novo é igual ao atual.', 'lista: renomear para o mesmo nome é recusado');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "C", "A")'), '', 'lista: nome livre é aceito');
+  iguais(/Nenhum processo/.test(r2('lstTextoPrevia("A", "C", 0, 0)')), true, 'prévia: sem processo, só o nome na lista muda');
+  iguais(/1 processo do Varejo/.test(r2('lstTextoPrevia("A", "C", 1, 0)')), true, 'prévia: 1 processo do Varejo, no singular');
+  iguais(/3 processos do Varejo<\/b> e <b>2 processos do Sem Venda/.test(r2('lstTextoPrevia("A", "C", 3, 2)')), true, 'prévia: processos dos dois sistemas, no plural');
+});
+
 grupo('formatos e datas', () => {
   const { run } = contexto({ todayISO: () => '2026-11-03' });
   run(funcao('app.js', 'formatMoney') + '\n' + funcao('app.js', 'formatDateBR') + '\n' + funcao('app.js', 'diasDesde') + '\n' + funcao('app.js', 'dataMaisDias') + '\n' + funcao('app.js', 'normalizarProcesso'));

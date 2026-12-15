@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="styles.css?v=213">
 <link rel="stylesheet" href="semvenda.css?v=56">
 <link rel="stylesheet" href="crm.css?v=51">
-<link rel="stylesheet" href="usuarios.css?v=15">
+<link rel="stylesheet" href="usuarios.css?v=19">
 <link rel="stylesheet" href="maiusculo-visual.css?v=2">
 <link rel="stylesheet" href="seletores-dash.css?v=2">
 <link rel="stylesheet" href="avisos-sistema.css?v=3">
@@ -452,6 +452,9 @@
         <button type="button" class="nav-label">Sistema <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
         <button class="nav-item" data-view="administracao" data-admsec="cfg" data-label="Configurações do site">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-settings"/></svg> Configurações do site
+        </button>
+        <button class="nav-item" data-view="administracao" data-admsec="listas" data-label="Listas e opções">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-layers"/></svg> Listas e opções
         </button>
         <button class="nav-item" data-view="administracao" data-admsec="sv" data-label="Cadastros do Sem Venda">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-warehouse"/></svg> Cadastros do Sem Venda
@@ -3792,6 +3795,30 @@
         <div class="empty-state" id="cfgHistVazio" style="display:none;"></div>
       </div>
 
+      <div class="card" id="listasCard" data-admsec="listas" style="display:none;">
+        <div class="card-head"><h2>Status do Estoque Previsto</h2><span class="note">Uma lista só: vale para o Varejo, o Sem Venda e o portal do representante</span></div>
+        <div class="note crm-erro" id="lstErro" style="display:none;"></div>
+        <div class="table-wrap">
+          <table class="lst-tabela">
+            <thead><tr><th class="lst-col-alca"></th><th>Nome</th><th>Cor</th><th>Em uso</th><th>Em processo novo</th><th></th></tr></thead>
+            <tbody id="lstStatusTbody"></tbody>
+            <tbody id="lstStatusFixos"></tbody>
+          </table>
+        </div>
+        <form id="lstStatusForm" class="form-row lst-novo" autocomplete="off">
+          <div class="field grow">
+            <label for="lstNovoNome">Novo status</label>
+            <input type="text" id="lstNovoNome" maxlength="60" placeholder="Ex: EM DESEMBARAÇO">
+          </div>
+          <div class="field">
+            <label for="lstNovaCor">Cor</label>
+            <select id="lstNovaCor"></select>
+          </div>
+          <div class="form-actions"><button type="submit" class="btn primary" id="lstBtnAdicionar">Adicionar</button></div>
+        </form>
+        <div class="adm-dica">Arraste pela alça para mudar a ordem das colunas. Um status em uso não some: desative e ele deixa de ser oferecido para processos novos, mas continua como coluna enquanto tiver processo. FINALIZADO e FATURADO são fixos (o estoque, a trava de saldo e a transferência dependem deles) e ficam sempre no fim. Quem estiver com o sistema aberto vê a mudança quando recarregar a página; o Aviso geral pede a recarga.</div>
+      </div>
+
       <div class="adm-abas" id="admSvAbas" data-admsec="sv" style="display:none;" role="tablist">
         <button type="button" class="on" role="tab" data-svtab="vend">Vendedores internos</button><button type="button" role="tab" data-svtab="rep">Representantes</button><button type="button" role="tab" data-svtab="transp">Transportadoras</button><button type="button" role="tab" data-svtab="vinc">Vínculos de representantes</button>
       </div>
@@ -4214,6 +4241,32 @@
     <div class="drawer-foot">
       <button type="button" class="btn outline" id="minhasConfigCancelarFoot">Cancelar</button>
       <button type="button" class="btn primary" id="minhasConfigSalvar">Salvar alterações</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="lstRenOverlay">
+  <div class="modal lst-modal" role="dialog" aria-labelledby="lstRenTitulo">
+    <div class="usr-modal-topo">
+      <div>
+        <h3 id="lstRenTitulo">Renomear status</h3>
+        <div class="muted usr-sub" id="lstRenSub"></div>
+      </div>
+      <button type="button" class="usr-fechar" id="lstRenFechar" aria-label="Fechar">✕</button>
+    </div>
+    <div class="field">
+      <label for="lstRenNome">Nome novo</label>
+      <input type="text" id="lstRenNome" maxlength="60" autocomplete="off">
+    </div>
+    <div class="adm-dica" id="lstRenPrevia" style="display:none;"></div>
+    <div class="note crm-erro" id="lstRenErro" style="display:none;"></div>
+    <div class="usr-modal-rodape">
+      <span class="muted usr-sub">O nome é gravado em letras maiúsculas.</span>
+      <div class="form-actions">
+        <button type="button" class="btn outline" id="lstRenCancelar">Cancelar</button>
+        <button type="button" class="btn outline" id="lstRenVerPrevia">Ver prévia</button>
+        <button type="button" class="btn primary" id="lstRenConfirmar" disabled>Renomear</button>
+      </div>
     </div>
   </div>
 </div>
@@ -5706,9 +5759,9 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="seletor-padrao.js?v=2"></script>
 <script src="seletores-dash.js?v=2"></script>
-<script src="semvenda.js?v=94"></script>
+<script src="semvenda.js?v=95"></script>
 <script src="semvenda-relatorios.js?v=3"></script>
-<script src="transferir-processo.js?v=5"></script>
+<script src="transferir-processo.js?v=6"></script>
 <script src="transferir-estoque.js?v=5"></script>
 <script src="crm.js?v=53"></script>
 <script src="crm-ligacoes.js?v=12"></script>
@@ -5723,7 +5776,8 @@
 <script src="crm-relatorio.js?v=3"></script>
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=4"></script>
-<script src="usuarios.js?v=23"></script>
-<script src="app.js?v=347"></script>
+<script src="listas-opcoes.js?v=4"></script>
+<script src="usuarios.js?v=24"></script>
+<script src="app.js?v=348"></script>
 </body>
 </html>

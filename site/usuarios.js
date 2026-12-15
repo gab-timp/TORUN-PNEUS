@@ -236,6 +236,7 @@ const ADM_SECOES = {
   usu: { titulo: "Usuários e acessos", sub: "Quem entra em cada sistema e com qual papel. Edite uma pessoa para mudar o que ela vê." },
   rep: { titulo: "Representantes e pneus", sub: "Escolha quais categorias de pneu cada representante enxerga no portal: catálogo, estoque e pedido." },
   cfg: { titulo: "Configurações do site", sub: "Ajustes gerais do sistema." },
+  listas: { titulo: "Listas e opções", sub: "As escolhas que aparecem em colunas e seletores. Item em uso não some: desative e ele deixa de ser oferecido para registros novos." },
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." },
   online: { titulo: "Quem está online", sub: "Quem está com o sistema aberto agora, em qual sistema e tela. Dá pra mandar um aviso só para uma pessoa." },
   aviso: { titulo: "Aviso geral", sub: "Avisa na hora quem está com o sistema aberto, por exemplo que houve uma atualização e é preciso recarregar a página." }
@@ -259,6 +260,7 @@ function admAplicarSecao() {
   }
   if (sec === "rep") admRenderMatriz();
   if (sec === "cfg") cfgHistoricoCarregar();
+  if (sec === "listas" && typeof listasAoAbrir === "function") listasAoAbrir();
   if (sec === "aviso" && typeof avisosAdminAbrir === "function") avisosAdminAbrir();
   if (sec === "online" && typeof avisosOnlineAbrir === "function") avisosOnlineAbrir();
 }

@@ -113,7 +113,8 @@ async function transfAbrir(sentido, id) {
   campoArm.style.display = paraSV ? "" : "none";
   if (paraSV) transfOpcoes(document.getElementById("transfProcArmazem"), SV_ARMAZENS, "", "Escolha o armazém");
   document.getElementById("transfProcDestinoNome").textContent = paraSV ? "Sem Venda" : "Varejo";
-  const statusDestino = paraSV ? SV_PREVISTO_STATUS.filter(s => !svStatusChegou(s)) : PREVISTO_STATUS.filter(s => s !== "FINALIZADO");
+  // status "a caminho" ativos da lista única (Administração > Listas e opções): os de chegada (FINALIZADO, FATURADO) não entram
+  const statusDestino = PREVISTO_OPCOES.filter(o => o.ativo && !o.fixo).map(o => o.valor);
   transfOpcoes(document.getElementById("transfProcStatus"), statusDestino, p.status);
 
   const avPerdas = document.getElementById("transfProcPerdas");

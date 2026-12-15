@@ -345,6 +345,7 @@ function svCarregarDados(forcar) {
     svState.produtos = (prod.data || []).map(svProdutoFromRow);
     svState.previsoes = (prev.data || []).map(svPrevistoFromRow);
     svState.reservas = (res.data || []).map(svReservaFromRow);
+    previstoStatusReaplicar(); // status desativado continua como coluna enquanto houver processo do Sem Venda nele
     return true;
   })().finally(() => { svCargaEmAndamento = null; });
   return svCargaEmAndamento;
@@ -765,29 +766,35 @@ function svPodeEditarPrevisto() {
 
 let svPrevSortables = [];
 
-// Colunas do Estoque Previsto do Sem Venda. São as mesmas do Torun (PREVISTO_STATUS no app.js), mais FATURADO.
-const SV_PREVISTO_STATUS = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO",
+// Colunas do Estoque Previsto do Sem Venda: a mesma lista do Torun (PREVISTO_STATUS no app.js), mais FATURADO.
+// A lista é montada pelo app.js (previstoStatusAplicar) a partir de Administração > Listas e opções; este arquivo carrega
+// ANTES do app.js, então aqui só nasce com o padrão e o app.js troca o conteúdo.
+let SV_PREVISTO_STATUS = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA", "AGUARDANDO PRESENÇA", "PRESENCIADO",
   "NACIONALIZADO, AG RETIRADA DO PORTO", "FINALIZADO", "FATURADO"];
-// Função (não constante): este arquivo carrega ANTES do app.js, então PREVISTO_COR ainda não existe aqui no
-// topo do arquivo -- só na hora de desenhar.
+// Função (não constante): PREVISTO_COR é do app.js e só existe na hora de desenhar.
 function svCorPrevisto(status) {
-  const extras = {
-    "FATURADO": { accent: "#0D9488", deep: "#115E59", pale: "#D5F5F0" }
-  };
-  return extras[status] || PREVISTO_COR[status];
+  return PREVISTO_COR[status];
 }
-// o pneu já chegou (entra no estoque do Sem Venda): FINALIZADO e continua valendo depois de FATURADO
+// o pneu já chegou (entra no estoque do Sem Venda): FINALIZADO e continua valendo depois de FATURADO.
+// Estes dois nomes são fixos (o banco também usa), por isso não saem da lista editável.
 function svStatusChegou(status) { return status === "FINALIZADO" || status === "FATURADO"; }
 function svStatusBadgeClass(status) {
-  if (status === "NACIONALIZADO, AG RETIRADA DO PORTO") return "st-porto";
-  if (status === "PRESENCIADO") return "st-presenca";
-  if (status === "FATURADO") return "st-chegou";
   return statusBadgeClass(status);
 }
 
-// Monta as colunas uma vez só (no 1º render). A lista vem de SV_PREVISTO_STATUS e as cores de svCorPrevisto.
+// Os status que o formulário oferece: os ativos; `atual` é o do processo em edição (continua na lista mesmo desativado)
+function svPopularStatusPrevisto(atual) {
+  const lista = PREVISTO_OPCOES.filter(o => o.ativo).map(o => o.valor);
+  if (atual && !lista.includes(atual)) lista.push(atual);
+  document.getElementById("svPrevStatus").innerHTML = lista.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join("");
+}
+function svStatusParaNovo() { return PREVISTO_OPCOES.filter(o => o.ativo).map(o => o.valor); }
+
+// Monta as colunas (no 1º render, e de novo quando a lista de status muda: previstoRemontarQuadros esvazia o quadro).
+// A lista vem de SV_PREVISTO_STATUS e as cores de svCorPrevisto.
 function svMontarKanbanPrevisto() {
   const board = document.getElementById("svPrevBoard");
+  svPrevSortables.forEach(s => s.destroy());
   board.innerHTML = SV_PREVISTO_STATUS.map((status, i) => {
     const cor = svCorPrevisto(status) || { accent: "#78716C", deep: "#44403C", pale: "#EFECEA" };
     return `
@@ -800,13 +807,16 @@ function svMontarKanbanPrevisto() {
   board.querySelectorAll(".kanban-col-head").forEach(head => {
     head.addEventListener("click", () => head.closest(".kanban-col").classList.toggle("collapsed"));
   });
-  board.addEventListener("click", (e) => {
-    const reservar = e.target.closest("[data-svreservarproc]");
-    if (reservar) { if (!reservar.disabled) svReservarProcesso(reservar.dataset.svreservarproc); return; }
-    const card = e.target.closest(".kanban-card");
-    if (card) svAbrirPrevistoDetalhe(card.dataset.id);
-  });
-  initKanbanBoardDragScroll("svPrevBoard");
+  if (!board.dataset.ligado) { // os ouvintes do quadro todo entram uma vez só (o quadro pode ser remontado)
+    board.dataset.ligado = "1";
+    board.addEventListener("click", (e) => {
+      const reservar = e.target.closest("[data-svreservarproc]");
+      if (reservar) { if (!reservar.disabled) svReservarProcesso(reservar.dataset.svreservarproc); return; }
+      const card = e.target.closest(".kanban-card");
+      if (card) svAbrirPrevistoDetalhe(card.dataset.id);
+    });
+    initKanbanBoardDragScroll("svPrevBoard");
+  }
 
   svPrevSortables = SV_PREVISTO_STATUS.map((_, i) => Sortable.create(document.getElementById("svPrevCol" + i), {
     group: "sv-prev-kanban",
@@ -1179,7 +1189,7 @@ async function svAtualizarCampoPrevisto(id, campos, mensagem) {
   if (svEditandoPrevistoId === id) {
     svEditandoPrevistoUpdatedAt = novo.updatedAt;
     if ("data_chegada" in campos) document.getElementById("svPrevDataChegada").value = novo.dataChegada;
-    if ("status" in campos) document.getElementById("svPrevStatus").value = novo.status;
+    if ("status" in campos) { svPopularStatusPrevisto(novo.status); document.getElementById("svPrevStatus").value = novo.status; }
     if ("armazem" in campos) document.getElementById("svPrevArmazem").value = novo.armazem;
   }
   toast(mensagem);
@@ -1193,6 +1203,7 @@ function svIniciarEdicaoPrevisto(id) {
 
   document.getElementById("svPrevNumeroProcesso").value = p.numeroProcesso;
   document.getElementById("svPrevDataChegada").value = p.dataChegada;
+  svPopularStatusPrevisto(p.status);
   document.getElementById("svPrevStatus").value = p.status;
   document.getElementById("svPrevDtc").checked = !!p.dtc;
   document.getElementById("svPrevContainers").value = p.quantidadeContainers || "";
@@ -1229,7 +1240,8 @@ function svCancelarEdicaoPrevisto() {
   svEditandoPrevistoId = null;
   svEditandoPrevistoUpdatedAt = null;
   document.getElementById("svFormPrevisto").reset();
-  document.getElementById("svPrevStatus").value = SV_PREVISTO_STATUS[0];
+  svPopularStatusPrevisto();
+  document.getElementById("svPrevStatus").value = svStatusParaNovo()[0];
   svResetItens();
   svAtualizarCustoForm();
   document.getElementById("svPrevFormTitle").textContent = "Novo processo previsto";
@@ -5088,8 +5100,7 @@ async function svExcluirVenda(id) {
 }
 
 function initSemVendaTelas() {
-  const statusHtml = SV_PREVISTO_STATUS.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join("");
-  document.getElementById("svPrevStatus").innerHTML = statusHtml;
+  svPopularStatusPrevisto();
   document.getElementById("svPrevArmazem").innerHTML = `<option value="">—</option>` +
     SV_ARMAZENS.map(a => `<option value="${escapeAttr(a)}">${escapeHtml(a)}</option>`).join("");
   document.getElementById("svProdCategoria").innerHTML = svOpcoesCategoria("—");
