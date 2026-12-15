@@ -12265,10 +12265,6 @@ const REPORT_DEFS = {
       // filtro "Só contratados" (select "Pedidos" do card): vale pra Visão geral e Por pedido.
       // Por transportadora ignora -- restringir só a pedidos contratados inflaria a taxa de contratação.
       const soContratados = filtro === "contratados";
-      const fretes = filtrarPorPeriodo(state.fretes, de, ate)
-        .filter(f => !soContratados || f.contratadaId)
-        .slice().sort((a, b) => a.data.localeCompare(b.data));
-
       // Visão geral e Por transportadora: o valor do frete é o LANÇADO NA VENDA (o mesmo que o
       // Dashboard soma). A cotação contratada só vira valor enquanto a venda ainda não existe.
       // A data que vale pro período é a da venda quando há (mesmo critério do Dashboard, que
@@ -12304,7 +12300,9 @@ const REPORT_DEFS = {
           { key: "pct", label: "% sobre a NF" }
         ];
         const rows = [];
-        fretes.forEach(f => {
+        // mesmo critério de data das outras visualizações (data da venda; da cotação se ainda sem venda)
+        const itensPedido = soContratados ? itens.filter(i => i.contratada) : itens;
+        itensPedido.forEach(({ f, dataRef }) => {
           const cotacoes = f.cotacoes || [];
           const estado = ufDe(f);
           const min = cotacoes.length ? Math.min(...cotacoes.map(c => c.valorFrete)) : null;
@@ -12313,19 +12311,20 @@ const REPORT_DEFS = {
             if (c.valorFrete === min) marcadores.push("mais barata");
             if (c.id === f.contratadaId) marcadores.push("contratada");
             rows.push({
-              pedido: f.referencia, data: formatDateBR(f.data), estado,
+              pedido: f.referencia, data: formatDateBR(dataRef), estado,
               transportadora: c.transportadora + (marcadores.length ? ` (${marcadores.join(", ")})` : ""),
               valor: c.valorFrete,
               pct: f.valorNF ? (c.valorFrete / f.valorNF * 100).toFixed(1).replace(".", ",") + "%" : "—"
             });
           });
         });
-        const pedidosUnicos = new Set(fretes.map(f => f.referencia)).size;
-        const totalContratado = fretes.reduce((a, f) => {
+        const pedidosUnicos = new Set(itensPedido.map(i => i.f.referencia)).size;
+        const totalContratado = itensPedido.reduce((a, { f }) => {
           const c = (f.cotacoes || []).find(x => x.id === f.contratadaId);
           return a + (c ? c.valorFrete : 0);
         }, 0);
         const summaryLines = [
+          { label: "Critério de data do período", value: "data da venda (da cotação, se ainda sem venda)" },
           ...(soContratados ? [{ label: "Filtro", value: "só pedidos contratados" }] : []),
           { label: "Cotações no período", value: fmt(rows.length) },
           { label: "Pedidos únicos", value: fmt(pedidosUnicos) },
