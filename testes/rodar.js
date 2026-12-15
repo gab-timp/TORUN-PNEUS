@@ -271,12 +271,140 @@ grupo('status do Estoque Previsto (listas_opcoes)', () => {
   iguais(r2('lstPodeDesativar(' + JSON.stringify([ops[0], ops[2]]) + ', "A")'), false, 'lista: não deixa desativar o último ativo');
   iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "", "")'), 'Digite o nome.', 'lista: nome vazio é recusado');
   iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "X".repeat(61), "")'), 'O nome pode ter até 60 caracteres.', 'lista: nome com mais de 60 caracteres é recusado');
-  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "B", "")'), 'Já existe um status chamado "B".', 'lista: nome repetido é recusado');
   iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "A", "A")'), 'O nome novo é igual ao atual.', 'lista: renomear para o mesmo nome é recusado');
   iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "C", "A")'), '', 'lista: nome livre é aceito');
   iguais(/Nenhum processo/.test(r2('lstTextoPrevia("A", "C", 0, 0)')), true, 'prévia: sem processo, só o nome na lista muda');
-  iguais(/1 processo do Varejo/.test(r2('lstTextoPrevia("A", "C", 1, 0)')), true, 'prévia: 1 processo do Varejo, no singular');
+  iguais(/1 processo do Varejo<\/b> passa de/.test(r2('lstTextoPrevia("A", "C", 1, 0)')), true, 'prévia: 1 processo do Varejo, no singular');
   iguais(/3 processos do Varejo<\/b> e <b>2 processos do Sem Venda/.test(r2('lstTextoPrevia("A", "C", 3, 2)')), true, 'prévia: processos dos dois sistemas, no plural');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "B", "", "um status")'), 'Já existe um status com o nome "B".', 'lista: nome repetido, com o nome do tipo de item na frase');
+  iguais(r2('lstProblemaNoNome(' + JSON.stringify(ops) + ', "B", "")'), 'Já existe um item com o nome "B".', 'lista: nome repetido, sem o tipo de item, fala "um item"');
+});
+
+grupo('regiões e condições do Catálogo (listas_opcoes)', () => {
+  // o que o código tinha fixo antes das listas editáveis
+  const REG_NORMAL = ['SC', 'RS', 'PR', 'MG', 'MT'], REG_IND = ['SC', 'RS', 'PR', 'SP', 'MG'], REG_FILTRO = ['SC', 'RS', 'PR', 'SP', 'MG', 'MT'];
+  const CONDS = ['A VISTA', '30 DIAS', '2X', '3X', '4X'];
+  const reg = (valor, ordem, tabelas, extra) => Object.assign({ lista: 'catalogo_regiao', valor, ordem, ativo: true, cor: null, fixo: false, extra: tabelas === undefined ? {} : { tabelas } }, extra || {});
+  const cond = (valor, ordem, extra) => Object.assign({ lista: 'catalogo_condicao', valor, ordem, ativo: true, cor: null, fixo: false, extra: {} }, extra || {});
+  const N = 'NORMAL', I = 'INDUSTRIA';
+  // a lista de fábrica, do jeito que o banco a guarda depois de rodar sql/listas_opcoes_catalogo.sql
+  const DE_FABRICA = [
+    reg('SC', 10, [N, I]), reg('RS', 20, [N, I]), reg('PR', 30, [N, I]), reg('SP', 40, [I]), reg('MG', 50, [N, I]), reg('MT', 60, [N]),
+    cond('A VISTA', 0, { fixo: true }), cond('30 DIAS', 10), cond('2X', 20), cond('3X', 30), cond('4X', 40)
+  ];
+  const sem = (valor) => (l) => l.valor !== valor;
+  const muda = (valor, campos) => (l) => l.valor === valor ? Object.assign({}, l, campos) : l;
+
+  // o mesmo código existe no app.js (Varejo) e no pedido-representante.js (portal, que não carrega o app.js): os dois têm de dar igual
+  const montarApp = () => {
+    const { run } = contexto({ document: { getElementById: () => null } });
+    run(trecho('app.js', 'const CATALOGO_REGIOES_PADRAO = [', '];') + '\n' + linha('app.js', 'const CATALOGO_CONDICOES_PADRAO') + '\n'
+      + ['let CATALOGO_REGIOES = [];', 'let CATALOGO_REGIOES_INDUSTRIA = [];', 'let CATALOGO_REGIOES_FILTRO = [];', 'let CATALOGO_CONDICOES = [];', 'let CATALOGO_REGIOES_OPCOES = [];', 'let CATALOGO_CONDICOES_OPCOES = [];'].map(l => linha('app.js', l)).join('\n') + '\n'
+      + funcao('app.js', 'catalogoListasAplicar') + '\n' + linha('app.js', 'function regioesDoTipo'));
+    return run;
+  };
+  const montarPortal = () => {
+    const { run } = contexto();
+    run(trecho('pedido-representante.js', 'const CATALOGO_REGIOES_PADRAO = [', '];') + '\n' + linha('pedido-representante.js', 'const CATALOGO_CONDICOES_PADRAO') + '\n'
+      + ['let CATALOGO_REGIOES = [];', 'let CATALOGO_REGIOES_INDUSTRIA = [];', 'let CATALOGO_REGIOES_FILTRO = [];', 'let CATALOGO_CONDICOES = [];'].map(l => linha('pedido-representante.js', l)).join('\n') + '\n'
+      + funcao('pedido-representante.js', 'catalogoListasAplicar') + '\n' + linha('pedido-representante.js', 'function regioesDoTipo') + '\n' + linha('pedido-representante.js', 'function regiaoDoUF'));
+    return run;
+  };
+  const lerListas = (run) => run('({ normal: CATALOGO_REGIOES, ind: CATALOGO_REGIOES_INDUSTRIA, filtro: CATALOGO_REGIOES_FILTRO, conds: CATALOGO_CONDICOES })');
+  const padrao = { normal: REG_NORMAL, ind: REG_IND, filtro: REG_FILTRO, conds: CONDS };
+
+  for (const [nome, montar] of [['Varejo', montarApp], ['portal', montarPortal]]) {
+    const aplicar = (run, linhas) => run('catalogoListasAplicar(' + JSON.stringify(linhas) + ')');
+    let run = montar();
+
+    // sem as linhas no banco: igual ao que o código tinha fixo
+    aplicar(run, null);
+    iguais(lerListas(run), padrao, nome + ' catálogo: sem lista no banco valem as regiões e condições de sempre');
+    aplicar(run, []);
+    iguais(lerListas(run), padrao, nome + ' catálogo: lista vazia vale o padrão');
+    // com a lista de fábrica o resultado é o mesmo
+    aplicar(run, DE_FABRICA);
+    iguais(lerListas(run), padrao, nome + ' catálogo: a lista de fábrica dá as mesmas regiões e condições de sempre');
+    iguais(run('regioesDoTipo("INDUSTRIA")'), REG_IND, nome + ' catálogo: Indústria usa as regiões da Indústria');
+    iguais(run('regioesDoTipo("CONSUMO")'), REG_NORMAL, nome + ' catálogo: Consumo usa as regiões das tabelas normais');
+    iguais(run('regioesDoTipo("FROTA")'), REG_NORMAL, nome + ' catálogo: Frota usa as regiões das tabelas normais');
+
+    // região desativada some de tudo; região nova entra na ordem da lista e na tabela marcada
+    run = montar();
+    aplicar(run, DE_FABRICA.map(muda('MG', { ativo: false })).concat([reg('GO', 55, [N]), reg('BA', 5, [I])]));
+    iguais(lerListas(run), {
+      normal: ['SC', 'RS', 'PR', 'GO', 'MT'], ind: ['BA', 'SC', 'RS', 'PR', 'SP'], filtro: ['BA', 'SC', 'RS', 'PR', 'SP', 'GO', 'MT'], conds: CONDS
+    }, nome + ' catálogo: região desativada some; região nova entra na ordem e só na tabela marcada');
+
+    // as tabelas de cada região mandam: SP também nas normais, MT só na Indústria
+    run = montar();
+    aplicar(run, DE_FABRICA.map(muda('SP', { extra: { tabelas: [N, I] } })).map(muda('MT', { extra: { tabelas: [I] } })));
+    iguais(lerListas(run), { normal: ['SC', 'RS', 'PR', 'SP', 'MG'], ind: ['SC', 'RS', 'PR', 'SP', 'MG', 'MT'], filtro: REG_FILTRO, conds: CONDS }, nome + ' catálogo: as caixas de cada região mudam em qual tabela ela aparece');
+    // região sem nenhuma tabela marcada não entra nos filtros
+    aplicar(run, DE_FABRICA.map(muda('MT', { extra: { tabelas: [] } })));
+    iguais(lerListas(run).filtro, ['SC', 'RS', 'PR', 'SP', 'MG'], nome + ' catálogo: região sem tabela marcada não entra no filtro');
+    // linha sem extra.tabelas = aparece nas duas
+    aplicar(run, DE_FABRICA.map(muda('SP', { extra: {} })));
+    iguais([run('CATALOGO_REGIOES.includes("SP")'), run('CATALOGO_REGIOES_INDUSTRIA.includes("SP")')], [true, true], nome + ' catálogo: região sem a lista de tabelas aparece nas duas');
+    // lixo no extra.tabelas é ignorado
+    aplicar(run, DE_FABRICA.map(muda('SP', { extra: { tabelas: ['OUTRA', I] } })));
+    iguais([run('CATALOGO_REGIOES.includes("SP")'), run('CATALOGO_REGIOES_INDUSTRIA.includes("SP")')], [false, true], nome + ' catálogo: tabela desconhecida é ignorada');
+
+    // condições: ordem da lista, desativada some, A VISTA sempre fica e sempre primeiro
+    run = montar();
+    aplicar(run, DE_FABRICA.map(muda('4X', { ativo: false })).concat([cond('5X', 50), cond('15 DIAS', 5)]));
+    iguais(lerListas(run).conds, ['A VISTA', '15 DIAS', '30 DIAS', '2X', '3X', '5X'], nome + ' catálogo: condição nova entra na ordem e a desativada some');
+    aplicar(run, DE_FABRICA.map(muda('A VISTA', { ativo: false })));
+    iguais(lerListas(run).conds, CONDS, nome + ' catálogo: A VISTA não sai nem se a linha disser "desativada"');
+    // sem A VISTA o banco não é confiável: vale o padrão (o código usa A VISTA como condição padrão)
+    aplicar(run, DE_FABRICA.filter(sem('A VISTA')));
+    iguais(lerListas(run), padrao, nome + ' catálogo: lista sem A VISTA é ignorada e vale o padrão');
+    // sem nenhuma região também
+    aplicar(run, DE_FABRICA.filter(l => l.lista !== 'catalogo_regiao'));
+    iguais(lerListas(run), padrao, nome + ' catálogo: lista sem região é ignorada e vale o padrão');
+    // linhas de outras listas (status) no meio não atrapalham
+    aplicar(run, DE_FABRICA.concat([{ lista: 'previsto_status', valor: 'PRESENCIADO', ordem: 50, ativo: true, cor: 'roxo', fixo: false, extra: {} }]));
+    iguais(lerListas(run), padrao, nome + ' catálogo: linhas de outras listas são ignoradas');
+    // a ordem da lista manda, mesmo com as linhas fora de ordem
+    aplicar(run, DE_FABRICA.slice().reverse());
+    iguais(lerListas(run), padrao, nome + ' catálogo: a ordem do campo "ordem" manda, não a ordem em que o banco devolve');
+  }
+
+  // só no Varejo: a lista completa (com inativas e as caixas de cada região) é o que a Administração edita
+  let run = montarApp();
+  run('catalogoListasAplicar(' + JSON.stringify(DE_FABRICA.map(muda('MT', { ativo: false })).map(muda('4X', { ativo: false }))) + ')');
+  iguais(run('CATALOGO_REGIOES_OPCOES.map(r => [r.valor, r.ativo, r.tabelas])'),
+    [['SC', true, [N, I]], ['RS', true, [N, I]], ['PR', true, [N, I]], ['SP', true, [I]], ['MG', true, [N, I]], ['MT', false, [N]]],
+    'catálogo: a lista da Administração traz as inativas e as tabelas de cada região');
+  iguais(run('CATALOGO_CONDICOES_OPCOES.map(c => [c.valor, c.ativo, c.fixo])'),
+    [['A VISTA', true, true], ['30 DIAS', true, false], ['2X', true, false], ['3X', true, false], ['4X', false, false]],
+    'catálogo: a lista de condições da Administração traz as inativas e marca a fixa');
+
+  // portal: a região do cliente pelo estado (UF) vem da lista, não de um mapa fixo
+  const portal = montarPortal();
+  portal('catalogoListasAplicar(null)');
+  iguais(['SC', 'MT', 'SP', 'AM', ''].map(uf => portal('regiaoDoUF(' + JSON.stringify(uf) + ')')), ['SC', 'MT', 'SP', '', ''], 'portal catálogo: o estado do cliente vira a região de mesmo nome, se estiver na lista');
+  portal('catalogoListasAplicar(' + JSON.stringify(DE_FABRICA.concat([reg('AM', 70, [N])])) + ')');
+  iguais(portal('regiaoDoUF("AM")'), 'AM', 'portal catálogo: região nova já vale para o estado de mesmo nome');
+  portal('catalogoListasAplicar(' + JSON.stringify(DE_FABRICA.map(muda('MT', { ativo: false }))) + ')');
+  iguais(portal('regiaoDoUF("MT")'), '', 'portal catálogo: região desativada não é escolhida pelo estado do cliente');
+
+  // ajudas da tela de Administração
+  const { run: r2 } = contexto({ escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;') });
+  r2(funcao('listas-opcoes.js', 'lstRegioesFicamValidas') + '\n' + funcao('listas-opcoes.js', 'lstTextoPreviaCat'));
+  const regs = (...l) => JSON.stringify(l.map(([valor, ativo, tabelas]) => ({ valor, ativo, tabelas })));
+  iguais(r2('lstRegioesFicamValidas(' + regs(['SC', true, [N, I]], ['MT', true, [N]]) + ')'), true, 'catálogo: com região ativa em cada tabela, está válido');
+  iguais(r2('lstRegioesFicamValidas(' + regs(['SC', true, [N]], ['MT', true, [N]]) + ')'), false, 'catálogo: Indústria sem nenhuma região ativa é recusado');
+  iguais(r2('lstRegioesFicamValidas(' + regs(['SC', true, [I]], ['MT', true, [I]]) + ')'), false, 'catálogo: tabelas normais sem nenhuma região ativa é recusado');
+  iguais(r2('lstRegioesFicamValidas(' + regs(['SC', false, [N, I]], ['MT', true, [N, I]]) + ')'), true, 'catálogo: região inativa não conta, mas basta uma ativa em cada tabela');
+  iguais(r2('lstRegioesFicamValidas(' + regs(['SC', false, [N, I]]) + ')'), false, 'catálogo: só região inativa deixa as duas tabelas sem região');
+  const previa = (p, ped) => r2('lstTextoPreviaCat("30 DIAS", "28 DIAS", ' + p + ', ' + ped + ')');
+  iguais(/Nenhum preço do catálogo/.test(previa(0, 0)), true, 'prévia catálogo: sem preço, só o nome na lista muda');
+  iguais(/1 preço do catálogo<\/b> passa de/.test(previa(1, 0)), true, 'prévia catálogo: 1 preço, no singular');
+  iguais(/1\.234 preços do catálogo/.test(previa(1234, 0)), true, 'prévia catálogo: milhar com ponto');
+  iguais(/pedidos e propostas antigos continuam/.test(previa(5, 3)) && /3 pedidos/.test(previa(5, 3)), true, 'prévia catálogo: pedidos antigos continuam com o nome velho (histórico)');
+  iguais(/1 pedido ou proposta antigo continua/.test(previa(5, 1)), true, 'prévia catálogo: 1 pedido antigo, no singular');
+  iguais(/continuam escrito|continua escrito/.test(previa(5, 0)), false, 'prévia catálogo: sem pedido antigo, não fala de histórico');
 });
 
 grupo('formatos e datas', () => {

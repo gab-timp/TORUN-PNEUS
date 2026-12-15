@@ -765,8 +765,9 @@ async function loadState() {
     // papel no CRM (sql/crm_nucleo.sql): consulta à parte, pelo mesmo motivo de visible_etapas -- sem o SQL a coluna não
     // existe e o perfil do usuário não pode quebrar por causa disso (o CRM só fica sem acesso)
     sb.from("user_roles").select("*").eq("user_id", currentUser.id).maybeSingle().then(r => r, () => ({ data: null, error: true })),
-    // status do Estoque Previsto (sql/listas_opcoes.sql): consulta à parte; sem a tabela vale a lista padrão do código
-    sb.from("listas_opcoes").select("valor, ordem, ativo, cor, fixo, extra").eq("lista", "previsto_status").then(r => r, () => ({ data: null, error: true }))
+    // listas editáveis (sql/listas_opcoes.sql e listas_opcoes_catalogo.sql): status do Estoque Previsto, regiões e condições do
+    // Catálogo. Consulta à parte; sem a tabela (ou sem as linhas) valem as listas padrão do código
+    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao"]).then(r => r, () => ({ data: null, error: true }))
   ]);
   const [produtosRes, precosRes, movRes, fretesRes, clientesRes, vendasRes, previsoesRes, entregasRes, romaneiosRes, rastreioEventosRes, representantesRes, roleRes, prefRes, preCadRes, notifRes] = results;
   if (configRes.error) console.error("Erro ao carregar configurações do site (usando padrões):", configRes.error);
@@ -863,8 +864,10 @@ async function loadState() {
   };
 
   // lista de status do Estoque Previsto: com os processos já carregados, decide quais status desativados ainda viram coluna
-  PREVISTO_LINHAS = listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null;
+  const listasLinhas = listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null;
+  PREVISTO_LINHAS = listasLinhas ? listasLinhas.filter(l => l.lista === "previsto_status") : null;
   previstoStatusReaplicar();
+  catalogoListasAplicar(listasLinhas);
 
   await carregarReservasPrevisto();
   atualizarAlertaEstoqueBaixo();
@@ -883,18 +886,51 @@ function getProduto(codigo) {
 /* ---------------- catálogo: preços por região e condição ---------------- */
 
 const CATALOGO_BUCKET = "produtos-fotos";
-const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
-const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
+// Regiões e condições do Catálogo: o padrão abaixo é o que o código sempre teve e vale quando o banco ainda não tem as
+// listas; com as linhas de listas_opcoes (sql/listas_opcoes_catalogo.sql), quem manda é a tabela, editada em
+// Administração > Listas e opções. A VISTA é fixa (o código a usa como condição padrão).
+// tabelas: NORMAL = Consumo, Frota e Revenda; INDUSTRIA = a tabela Indústria.
+const CATALOGO_REGIOES_PADRAO = [
+  { valor: "SC", tabelas: ["NORMAL", "INDUSTRIA"] }, { valor: "RS", tabelas: ["NORMAL", "INDUSTRIA"] }, { valor: "PR", tabelas: ["NORMAL", "INDUSTRIA"] },
+  { valor: "SP", tabelas: ["INDUSTRIA"] }, { valor: "MG", tabelas: ["NORMAL", "INDUSTRIA"] }, { valor: "MT", tabelas: ["NORMAL"] }
+];
+const CATALOGO_CONDICOES_PADRAO = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
+let CATALOGO_REGIOES = [];            // regiões das tabelas Consumo/Frota/Revenda (só as ativas, na ordem da lista)
+let CATALOGO_REGIOES_INDUSTRIA = [];  // regiões da tabela Indústria (só pneu Cargas/TBR)
+let CATALOGO_REGIOES_FILTRO = [];     // união das duas, para os seletores que não dependem de um tipo (filtros, pedido, relatório)
+let CATALOGO_CONDICOES = [];          // condições ativas, na ordem da lista (A VISTA primeiro)
+let CATALOGO_REGIOES_OPCOES = [];     // a lista completa (com inativas e as tabelas de cada região): é o que a Administração edita
+let CATALOGO_CONDICOES_OPCOES = [];
+// linhas = registros de listas_opcoes (de qualquer lista; pega só as do catálogo). Sem as de condição válidas (A VISTA) ou sem
+// nenhuma região, o banco não está confiável e valem os padrões. extra.tabelas ausente = a região aparece nas duas tabelas.
+function catalogoListasAplicar(linhas) {
+  const doCatalogo = (lista) => (Array.isArray(linhas) ? linhas : []).filter(l => l.lista === lista).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  let regs = doCatalogo("catalogo_regiao"), conds = doCatalogo("catalogo_condicao");
+  if (!conds.some(c => c.valor === "A VISTA") || !regs.length) {
+    regs = CATALOGO_REGIOES_PADRAO.map((r, i) => ({ valor: r.valor, ordem: i, ativo: true, extra: { tabelas: r.tabelas } }));
+    conds = CATALOGO_CONDICOES_PADRAO.map((c, i) => ({ valor: c, ordem: i, ativo: true, fixo: c === "A VISTA", extra: {} }));
+  }
+  CATALOGO_REGIOES_OPCOES = regs.map(r => ({
+    valor: r.valor, ordem: r.ordem || 0, ativo: r.ativo !== false,
+    tabelas: r.extra && Array.isArray(r.extra.tabelas) ? r.extra.tabelas.filter(t => t === "NORMAL" || t === "INDUSTRIA") : ["NORMAL", "INDUSTRIA"]
+  }));
+  CATALOGO_CONDICOES_OPCOES = conds.map(c => ({ valor: c.valor, ordem: c.ordem || 0, ativo: c.fixo ? true : c.ativo !== false, fixo: !!c.fixo }));
+  const regioesDa = (tabela) => CATALOGO_REGIOES_OPCOES.filter(r => r.ativo && r.tabelas.includes(tabela)).map(r => r.valor);
+  CATALOGO_REGIOES = regioesDa("NORMAL");
+  CATALOGO_REGIOES_INDUSTRIA = regioesDa("INDUSTRIA");
+  CATALOGO_REGIOES_FILTRO = CATALOGO_REGIOES_OPCOES.filter(r => r.ativo && r.tabelas.length).map(r => r.valor);
+  CATALOGO_CONDICOES = CATALOGO_CONDICOES_OPCOES.filter(c => c.ativo).map(c => c.valor);
+  // os filtros do Catálogo são montados uma vez só (só se estiverem com a opção "Todas"): esvazia para montar de novo com a lista nova
+  ["catCondicao", "catRegiao"].forEach(id => { const s = document.getElementById(id); if (s) while (s.options.length > 1) s.remove(1); });
+}
+catalogoListasAplicar(null);
 const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA", "INDUSTRIA"];
 const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda TTD/Consumo Contribuinte", CONSUMO: "Consumo", INDUSTRIA: "Indústria" };
 // Cada preço é de uma tabela de frete: CIF (frete incluso) ou FOB (cliente retira / paga o frete).
 // As condições de pagamento e as regiões são as mesmas nas duas.
 const FRETE_OPCOES = ["CIF", "FOB"];
 const FRETE_PADRAO = "CIF";
-// Regiões da tabela Indústria (só pneu Cargas/TBR); as demais tabelas usam CATALOGO_REGIOES.
-const CATALOGO_REGIOES_INDUSTRIA = ["SC", "RS", "PR", "SP", "MG"];
-// união das regiões, para os seletores de região que não dependem de um tipo (filtros, pedido, relatório)
-const CATALOGO_REGIOES_FILTRO = ["SC", "RS", "PR", "SP", "MG", "MT"];
+// A tabela Indústria (só pneu Cargas/TBR) tem as suas regiões; as demais tabelas usam CATALOGO_REGIOES.
 function regioesDoTipo(tipo) { return tipo === "INDUSTRIA" ? CATALOGO_REGIOES_INDUSTRIA : CATALOGO_REGIOES; }
 
 const PRECO_ABA_LABEL = TIPO_CLIENTE_LABEL;

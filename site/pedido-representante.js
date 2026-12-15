@@ -44,20 +44,45 @@ const UF_LIST = [
   "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"
 ];
 
-const CATALOGO_REGIOES = ["SC", "RS", "PR", "MG", "MT"];
-const CATALOGO_CONDICOES = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
+// Regiões e condições do Catálogo: padrão do código, trocado pela lista de Administração > Listas e opções quando o banco a tem
+// (listas_opcoes_catalogo.sql). Manter igual a catalogoListasAplicar do app.js (este portal não carrega o app.js).
+const CATALOGO_REGIOES_PADRAO = [
+  { valor: "SC", tabelas: ["NORMAL", "INDUSTRIA"] }, { valor: "RS", tabelas: ["NORMAL", "INDUSTRIA"] }, { valor: "PR", tabelas: ["NORMAL", "INDUSTRIA"] },
+  { valor: "SP", tabelas: ["INDUSTRIA"] }, { valor: "MG", tabelas: ["NORMAL", "INDUSTRIA"] }, { valor: "MT", tabelas: ["NORMAL"] }
+];
+const CATALOGO_CONDICOES_PADRAO = ["A VISTA", "30 DIAS", "2X", "3X", "4X"];
+let CATALOGO_REGIOES = [];            // regiões das tabelas Consumo/Frota/Revenda (só as ativas, na ordem da lista)
+let CATALOGO_REGIOES_INDUSTRIA = [];  // regiões da tabela Indústria (só pneu Cargas/TBR)
+let CATALOGO_REGIOES_FILTRO = [];     // união das duas, para os seletores de região que não dependem de um tipo
+let CATALOGO_CONDICOES = [];          // condições ativas, na ordem da lista (A VISTA primeiro)
+function catalogoListasAplicar(linhas) {
+  const doCatalogo = (lista) => (Array.isArray(linhas) ? linhas : []).filter(l => l.lista === lista).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  let regs = doCatalogo("catalogo_regiao"), conds = doCatalogo("catalogo_condicao");
+  if (!conds.some(c => c.valor === "A VISTA") || !regs.length) {
+    regs = CATALOGO_REGIOES_PADRAO.map((r, i) => ({ valor: r.valor, ordem: i, ativo: true, extra: { tabelas: r.tabelas } }));
+    conds = CATALOGO_CONDICOES_PADRAO.map((c, i) => ({ valor: c, ordem: i, ativo: true, fixo: c === "A VISTA", extra: {} }));
+  }
+  const regioes = regs.map(r => ({
+    valor: r.valor, ativo: r.ativo !== false,
+    tabelas: r.extra && Array.isArray(r.extra.tabelas) ? r.extra.tabelas.filter(t => t === "NORMAL" || t === "INDUSTRIA") : ["NORMAL", "INDUSTRIA"]
+  }));
+  const regioesDa = (tabela) => regioes.filter(r => r.ativo && r.tabelas.includes(tabela)).map(r => r.valor);
+  CATALOGO_REGIOES = regioesDa("NORMAL");
+  CATALOGO_REGIOES_INDUSTRIA = regioesDa("INDUSTRIA");
+  CATALOGO_REGIOES_FILTRO = regioes.filter(r => r.ativo && r.tabelas.length).map(r => r.valor);
+  CATALOGO_CONDICOES = conds.filter(c => c.fixo || c.ativo !== false).map(c => c.valor);
+}
+catalogoListasAplicar(null);
 // Cada preço é de uma tabela de frete: CIF (frete incluso) ou FOB (cliente paga o frete).
 const FRETE_PADRAO = "CIF";
 const CATALOGO_TODOS_TIPOS = "TODOS"; // valor do filtro "Tipo de cliente" que lista todos os pneus
 const TIPO_CLIENTE_OPCOES = ["CONSUMO", "FROTA", "REVENDA", "INDUSTRIA"];
 const TIPO_CLIENTE_LABEL = { REVENDA: "Revenda c/ ST", FROTA: "Frota/Revenda TTD/Consumo Contribuinte", CONSUMO: "Consumo", INDUSTRIA: "Indústria" };
-// Regiões da tabela Indústria (só pneu Cargas/TBR); as demais tabelas usam CATALOGO_REGIOES.
-const CATALOGO_REGIOES_INDUSTRIA = ["SC", "RS", "PR", "SP", "MG"];
-// união das regiões, para os seletores de região que não dependem de um tipo (filtros, pedido, relatório)
-const CATALOGO_REGIOES_FILTRO = ["SC", "RS", "PR", "SP", "MG", "MT"];
+// A tabela Indústria (só pneu Cargas/TBR) tem as suas regiões; as demais tabelas usam CATALOGO_REGIOES.
 function regioesDoTipo(tipo) { return tipo === "INDUSTRIA" ? CATALOGO_REGIOES_INDUSTRIA : CATALOGO_REGIOES; }
 
-const UF_PARA_REGIAO = { SC: "SC", RS: "RS", PR: "PR", SP: "SP", MG: "MG", MT: "MT" };
+// a região com o mesmo nome do estado (UF) do cliente, se estiver na lista (antes era um mapa fixo SC->SC, RS->RS...)
+function regiaoDoUF(uf) { return CATALOGO_REGIOES_FILTRO.includes(uf) ? uf : ""; }
 const CATEGORIA_LABEL = { PASSEIO: "Passeio", CARGAS_TBR: "Cargas/TBR", AGRICOLA_FLORESTAL: "Agrícola/Florestal", OUTRO: "Outro" };
 const MES_ABREV = {
   "01": "Jan", "02": "Fev", "03": "Mar", "04": "Abr", "05": "Mai", "06": "Jun",
@@ -714,8 +739,9 @@ async function afterLogin() {
     // clientes vinculados a este representante (sql/clientes_representantes.sql); o escritório com portal lê a tabela
     // inteira, por isso o filtro por user_id
     sb.from("clientes_representantes").select("cliente").eq("user_id", currentUser.id),
-    // status do Estoque Previsto (sql/listas_opcoes.sql): sem a tabela ainda, vale a lista padrão do código
-    sb.from("listas_opcoes").select("valor, ordem, ativo, cor, fixo, extra").eq("lista", "previsto_status").then(r => r, () => ({ data: null, error: true }))
+    // listas editáveis (sql/listas_opcoes.sql e listas_opcoes_catalogo.sql): status do Estoque Previsto, regiões e condições do
+    // Catálogo. Sem a tabela ainda, valem as listas padrão do código
+    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao"]).then(r => r, () => ({ data: null, error: true }))
   ]);
   // sem a tabela ainda (SQL não rodado): cai no histórico de vendas/pedidos, como era antes
   vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).map(r => r.cliente);
@@ -737,7 +763,9 @@ async function afterLogin() {
   }
   clientesRep = clientesRes.data || [];
   previsoes = previsoesRes.data || [];
-  previstoStatusAplicarRep(listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null, new Set(previsoes.map(p => p.status)));
+  const listasLinhas = listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null;
+  previstoStatusAplicarRep(listasLinhas ? listasLinhas.filter(l => l.lista === "previsto_status") : null, new Set(previsoes.map(p => p.status)));
+  catalogoListasAplicar(listasLinhas);
   meusPreCadastros = preCadastrosRes.data || [];
   currentUserTema = (prefRes.data && prefRes.data.tema) || null;
   currentUserNotifMudancaEtapa = prefRes.data ? prefRes.data.notif_mudanca_etapa !== false : true;
@@ -908,7 +936,7 @@ function selecionarClienteRep(encontrado) {
   document.getElementById("repClienteGrid").style.display = "flex";
   document.getElementById("repItensBox").style.display = "block";
 
-  document.getElementById("repCatalogoRegiao").value = UF_PARA_REGIAO[encontrado.estado] || "";
+  document.getElementById("repCatalogoRegiao").value = regiaoDoUF(encontrado.estado);
   document.getElementById("repCatalogoTipoCliente").value = encontrado.tipo_cliente || "";
   document.querySelectorAll("#repItens tr").forEach(tr => {
     preencherValorSugerido(tr, tr.querySelector(".rep-item-produto").value);
