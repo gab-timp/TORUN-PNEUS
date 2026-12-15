@@ -3,6 +3,13 @@
    O que for digitado daqui pra frente já é gravado em maiúsculo (maiusculo-padrao.js).
    Botões, campos de formulário e menus não mudam (o navegador já os deixa sem transformação). */
 td, .kanban-card, .sv-pc, .rep-readonly, .cliente-modal-info, .produto-combo-item{text-transform:uppercase;}
+/* outros lugares onde aparecem nome, cidade, vendedor, transportadora, medida: CRM, romaneio, busca geral, rastreio, portal */
+.crm-nome, .crm-col-exec, .crm-selo, .crm-chips, .crm-cartao-chips, .crm-forn-chip, .crm-forn-meta, .crm-forn-resumo, .crm-forn-exp,
+.split-row-nome, .split-row-meta, .romaneio-row-cliente, .romaneio-row-transp, .search-item-titulo, .search-item-desc,
+.catalogo-card-titulo, .catalogo-card-medida, .kc-cliente, .kc-medida, .kc-quem, .lim-cred-nome, .sv-link, .usr-pessoa b,
+.medida-txt, .cliente-modal-titulo, .rep-dash-cliente-row, .rep-dash-cliente-info, .rep-entrega-card, .nome{text-transform:uppercase;}
+/* valor já escolhido no seletor padrão (campo com seta) */
+.combo-seletor > input.item-produto-busca{text-transform:uppercase;}
 
 /* ficam como estão: e-mail, observações, notas, motivos, links, nomes de arquivo */
 a[href^="mailto:"], .usr-sub, [class*="obs"], [class*="nota"], [class*="motivo"], .note,
