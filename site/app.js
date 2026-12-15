@@ -767,7 +767,7 @@ async function loadState() {
     sb.from("user_roles").select("*").eq("user_id", currentUser.id).maybeSingle().then(r => r, () => ({ data: null, error: true })),
     // listas editáveis (sql/listas_opcoes.sql e listas_opcoes_catalogo.sql): status do Estoque Previsto, regiões e condições do
     // Catálogo. Consulta à parte; sem a tabela (ou sem as linhas) valem as listas padrão do código
-    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao"]).then(r => r, () => ({ data: null, error: true }))
+    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem"]).then(r => r, () => ({ data: null, error: true }))
   ]);
   const [produtosRes, precosRes, movRes, fretesRes, clientesRes, vendasRes, previsoesRes, entregasRes, romaneiosRes, rastreioEventosRes, representantesRes, roleRes, prefRes, preCadRes, notifRes] = results;
   if (configRes.error) console.error("Erro ao carregar configurações do site (usando padrões):", configRes.error);
@@ -868,6 +868,7 @@ async function loadState() {
   PREVISTO_LINHAS = listasLinhas ? listasLinhas.filter(l => l.lista === "previsto_status") : null;
   previstoStatusReaplicar();
   catalogoListasAplicar(listasLinhas);
+  if (typeof svArmazensAplicar === "function") svArmazensAplicar(listasLinhas); // armazéns do Sem Venda (semvenda.js)
 
   await carregarReservasPrevisto();
   atualizarAlertaEstoqueBaixo();

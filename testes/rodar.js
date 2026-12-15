@@ -407,6 +407,71 @@ grupo('regiões e condições do Catálogo (listas_opcoes)', () => {
   iguais(/continuam escrito|continua escrito/.test(previa(5, 0)), false, 'prévia catálogo: sem pedido antigo, não fala de histórico');
 });
 
+grupo('armazéns do Sem Venda (listas_opcoes)', () => {
+  const PADRAO = ['Nguedes', 'RF', 'ZF', 'Multilog'];
+  const arm = (valor, ordem, extra) => Object.assign({ lista: 'armazem', valor, ordem, ativo: true, cor: null, fixo: false, extra: {} }, extra || {});
+  const DE_FABRICA = [arm('Nguedes', 10), arm('RF', 20), arm('ZF', 30), arm('Multilog', 40)];
+  const montar = () => {
+    // (a tela do formulário de processo não existe aqui: svPopularArmazemPrevisto só roda quando há o elemento)
+    const { run } = contexto({ document: { getElementById: () => null } });
+    run(linha('semvenda.js', 'const SV_ARMAZENS_PADRAO') + '\n' + linha('semvenda.js', 'let SV_ARMAZENS = ') + '\n' + linha('semvenda.js', 'let SV_ARMAZENS_OPCOES')
+      + '\n' + funcao('semvenda.js', 'svArmazensAplicar'));
+    return run;
+  };
+  const ler = (run) => ({ ativos: run('SV_ARMAZENS'), todos: run('SV_ARMAZENS_OPCOES.map(o => [o.valor, o.ativo])') });
+  const aplicar = (run, linhas) => run('svArmazensAplicar(' + JSON.stringify(linhas) + ')');
+  let run = montar();
+
+  // sem a tabela no banco: os quatro de sempre, na ordem de sempre
+  iguais(run('SV_ARMAZENS'), PADRAO, 'armazéns: antes de carregar a lista, valem os quatro de sempre');
+  aplicar(run, null);
+  iguais(ler(run), { ativos: PADRAO, todos: PADRAO.map(v => [v, true]) }, 'armazéns: sem lista no banco valem os quatro de sempre');
+  aplicar(run, []);
+  iguais(run('SV_ARMAZENS'), PADRAO, 'armazéns: lista vazia vale o padrão');
+  aplicar(run, DE_FABRICA);
+  iguais(ler(run), { ativos: PADRAO, todos: PADRAO.map(v => [v, true]) }, 'armazéns: a lista de fábrica dá os mesmos armazéns, com a mesma maiúscula');
+
+  // a ordem do banco manda; armazém novo entra; o nome fica do jeito que foi gravado
+  aplicar(run, [arm('Multilog', 10), arm('Porto Seco', 15), arm('ZF', 20), arm('RF', 30), arm('Nguedes', 40)]);
+  iguais(run('SV_ARMAZENS'), ['Multilog', 'Porto Seco', 'ZF', 'RF', 'Nguedes'], 'armazéns: a ordem da lista manda e o armazém novo entra com o nome que foi digitado');
+  aplicar(run, DE_FABRICA.slice().reverse());
+  iguais(run('SV_ARMAZENS'), PADRAO, 'armazéns: a ordem do campo "ordem" manda, não a ordem em que o banco devolve');
+
+  // desativado: sai do que se oferece para receber estoque, mas continua na lista completa da Administração
+  aplicar(run, DE_FABRICA.map(l => l.valor === 'RF' ? Object.assign({}, l, { ativo: false }) : l));
+  iguais(ler(run), { ativos: ['Nguedes', 'ZF', 'Multilog'], todos: [['Nguedes', true], ['RF', false], ['ZF', true], ['Multilog', true]] }, 'armazéns: desativado sai das opções, mas fica na lista completa');
+  // todos desativados = banco não confiável (ninguém receberia estoque): vale o padrão
+  aplicar(run, DE_FABRICA.map(l => Object.assign({}, l, { ativo: false })));
+  iguais(run('SV_ARMAZENS'), PADRAO, 'armazéns: lista com todos desativados é ignorada e vale o padrão');
+  // linhas de outras listas no meio não atrapalham
+  aplicar(run, DE_FABRICA.concat([{ lista: 'catalogo_regiao', valor: 'SC', ordem: 10, ativo: true, extra: { tabelas: ['NORMAL'] } }]));
+  iguais(run('SV_ARMAZENS'), PADRAO, 'armazéns: linhas de outras listas são ignoradas');
+
+  // transferência: o destino oferece os ativos e os que só existem nos dados, mas NÃO o desativado da lista
+  const { run: rt } = contexto({ svState: { previsoes: [] }, escapeAttr: s => s });
+  rt(linha('semvenda.js', 'const SV_ARMAZENS_PADRAO') + '\n' + linha('semvenda.js', 'let SV_ARMAZENS = ') + '\n' + linha('semvenda.js', 'let SV_ARMAZENS_OPCOES') + '\n' + funcao('transferir-estoque.js', 'treTodosArmazens'));
+  rt('SV_ARMAZENS = ["Nguedes", "ZF", "Multilog"]; SV_ARMAZENS_OPCOES = [{ valor: "Nguedes", ativo: true }, { valor: "RF", ativo: false }, { valor: "ZF", ativo: true }, { valor: "Multilog", ativo: true }];');
+  rt('svState.previsoes = [{ armazem: "RF" }, { armazem: "Antigo" }, { armazem: "ZF" }, { armazem: "" }, { armazem: "Antigo" }];');
+  iguais(rt('treTodosArmazens()'), ['Nguedes', 'ZF', 'Multilog', 'Antigo'], 'transferência: destino sem o armazém desativado, com o que só existe nos dados');
+
+  // ajudas da tela de Administração
+  const { run: r2 } = contexto({ escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;') });
+  r2(funcao('listas-opcoes.js', 'lstNomeNormalizado') + '\n' + funcao('listas-opcoes.js', 'lstProblemaNoNome') + '\n' + funcao('listas-opcoes.js', 'lstTextoPreviaArm'));
+  iguais(r2('lstNomeNormalizado("  porto   seco ", true)'), 'porto seco', 'armazém: o nome mantém a maiúscula digitada, só arruma os espaços');
+  iguais(r2('lstNomeNormalizado("  porto   seco ")'), 'PORTO SECO', 'lista: nas outras listas o nome vira maiúsculas');
+  const ops = JSON.stringify([{ valor: 'ZF' }, { valor: 'Multilog' }]);
+  iguais(r2('lstProblemaNoNome(' + ops + ', "zf", "", "um armazém")'), 'Já existe um armazém com o nome "zf".', 'armazém: repetir sem diferenciar maiúscula é recusado (zf x ZF)');
+  iguais(r2('lstProblemaNoNome(' + ops + ', "Zf", "ZF", "um armazém")'), '', 'armazém: trocar só a maiúscula do próprio item (ZF para Zf) é permitido');
+  iguais(r2('lstProblemaNoNome(' + ops + ', "multilog", "ZF", "um armazém")'), 'Já existe um armazém com o nome "multilog".', 'armazém: renomear para o nome de outro item (sem diferenciar maiúscula) é recusado');
+  iguais(r2('lstProblemaNoNome(' + ops + ', "ZF", "ZF", "um armazém")'), 'O nome novo é igual ao atual.', 'armazém: o mesmo nome é recusado');
+  const previa = (p, r, t) => r2('lstTextoPreviaArm("Multilog", "Multilog SP", ' + p + ', ' + r + ', ' + t + ')');
+  iguais(/Nenhum processo, reserva ou transferência/.test(previa(0, 0, 0)), true, 'prévia armazém: sem uso, só o nome na lista muda');
+  iguais(/3 processos<\/b>, <b>2 reservas<\/b> e <b>1 transferência de estoque<\/b> no histórico passam de/.test(previa(3, 2, 1)), true, 'prévia armazém: os três usos, no plural e no singular certos');
+  iguais(/1 processo<\/b> passa de/.test(previa(1, 0, 0)), true, 'prévia armazém: 1 processo só, no singular');
+  iguais(/<b>4 reservas<\/b> e <b>2 transferências de estoque<\/b> no histórico passam/.test(previa(0, 4, 2)), true, 'prévia armazém: dois usos ligados por "e"');
+  iguais(/Desfazer/.test(previa(1, 1, 1)), true, 'prévia armazém: explica que o Desfazer continua certo');
+});
+
 grupo('formatos e datas', () => {
   const { run } = contexto({ todayISO: () => '2026-11-03' });
   run(funcao('app.js', 'formatMoney') + '\n' + funcao('app.js', 'formatDateBR') + '\n' + funcao('app.js', 'diasDesde') + '\n' + funcao('app.js', 'dataMaisDias') + '\n' + funcao('app.js', 'normalizarProcesso'));

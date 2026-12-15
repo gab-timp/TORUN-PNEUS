@@ -7,22 +7,25 @@
    (previstoStatusAplicar e catalogoListasAplicar); aqui fica só a tela de edição. Carrega ANTES do app.js e usa funções dele
    em tempo de execução. Nada é apagado: item em uso só é desativado. Renomear sempre passa por prévia. */
 
-const LST_TODAS = ["previsto_status", "catalogo_regiao", "catalogo_condicao"];
-const LST_ROTULO = { previsto_status: "status", catalogo_regiao: "região", catalogo_condicao: "condição" };
-const LST_QUEM = { previsto_status: "um status", catalogo_regiao: "uma região", catalogo_condicao: "uma condição" };
-const LST_TBODY = { previsto_status: "lstStatusTbody", catalogo_regiao: "lstRegiaoTbody", catalogo_condicao: "lstCondicaoTbody" };
-const LST_ERRO = { previsto_status: "lstErro", catalogo_regiao: "lstErroRegiao", catalogo_condicao: "lstErroCondicao" };
+const LST_TODAS = ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem"];
+const LST_ROTULO = { previsto_status: "status", catalogo_regiao: "região", catalogo_condicao: "condição", armazem: "armazém" };
+const LST_QUEM = { previsto_status: "um status", catalogo_regiao: "uma região", catalogo_condicao: "uma condição", armazem: "um armazém" };
+const LST_TBODY = { previsto_status: "lstStatusTbody", catalogo_regiao: "lstRegiaoTbody", catalogo_condicao: "lstCondicaoTbody", armazem: "lstArmazemTbody" };
+const LST_ERRO = { previsto_status: "lstErro", catalogo_regiao: "lstErroRegiao", catalogo_condicao: "lstErroCondicao", armazem: "lstErroArmazem" };
+// os nomes dos armazéns ficam do jeito que a pessoa digitou (Nguedes, RF, ZF, Multilog); as outras listas são sempre em maiúsculas
+const LST_MANTEM_MAIUSCULA = { armazem: true };
 
 const lstUi = {
-  uso: {}, usoCat: {}, semBanco: false, catSemBanco: false, sortables: {},
+  uso: {}, usoCat: {}, usoArm: {}, semBanco: false, catSemBanco: false, armSemBanco: false, sortables: {},
   renomeando: null, previa: null, ocupado: false
 };
 
 const lstEl = id => document.getElementById(id);
 
-// o nome como o banco guarda: sem espaço sobrando e em maiúsculas
-function lstNomeNormalizado(s) {
-  return String(s || "").trim().replace(/\s+/g, " ").toUpperCase();
+// o nome como o banco guarda: sem espaço sobrando e, nas listas em maiúsculas, em maiúsculas (manter = deixa a maiúscula como veio)
+function lstNomeNormalizado(s, manter) {
+  const limpo = String(s || "").trim().replace(/\s+/g, " ");
+  return manter ? limpo : limpo.toUpperCase();
 }
 
 // a linha nova entra depois da última não fixa (os status fixos ficam no fim, A VISTA fica no topo com ordem 0)
@@ -47,7 +50,8 @@ function lstProblemaNoNome(opcoes, nome, valorAtual, quem) {
   if (!nome) return "Digite o nome.";
   if (nome.length > 60) return "O nome pode ter até 60 caracteres.";
   if (valorAtual && nome === valorAtual) return "O nome novo é igual ao atual.";
-  if (opcoes.some(o => o.valor === nome)) return `Já existe ${quem || "um item"} com o nome "${nome}".`;
+  // sem diferenciar maiúscula (zf x ZF); trocar só a maiúscula do próprio item (ZF para Zf) é permitido
+  if (opcoes.some(o => o.valor !== valorAtual && String(o.valor).toLowerCase() === nome.toLowerCase())) return `Já existe ${quem || "um item"} com o nome "${nome}".`;
   return "";
 }
 
@@ -61,21 +65,26 @@ function lstMostrarErro(lista, txt) {
 function lstOpcoesDa(lista) {
   if (lista === "catalogo_regiao") return CATALOGO_REGIOES_OPCOES;
   if (lista === "catalogo_condicao") return CATALOGO_CONDICOES_OPCOES;
+  if (lista === "armazem") return SV_ARMAZENS_OPCOES;
   return PREVISTO_OPCOES;
 }
 
 // Lê as listas e o uso de cada item, e monta as listas do sistema (colunas, cores, seletores, grades de preço).
 // Sem as tabelas no banco (SQL não rodado) a tela mostra as listas padrão do código, só para leitura.
 async function lstCarregar() {
-  const [lst, uso, usoCat] = await Promise.all([
+  const [lst, uso, usoCat, usoArm] = await Promise.all([
     sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", LST_TODAS).then(r => r, () => ({ data: null, error: true })),
     sb.rpc("previsto_status_em_uso").then(r => r, () => ({ data: null, error: true })),
-    sb.rpc("catalogo_em_uso").then(r => r, () => ({ data: null, error: true }))
+    sb.rpc("catalogo_em_uso").then(r => r, () => ({ data: null, error: true })),
+    sb.rpc("armazem_em_uso").then(r => r, () => ({ data: null, error: true }))
   ]);
   const linhas = !lst.error && Array.isArray(lst.data) ? lst.data : [];
   const status = linhas.filter(l => l.lista === "previsto_status");
   lstUi.semBanco = !status.some(l => l.valor === "FINALIZADO");
   lstUi.catSemBanco = !(linhas.some(l => l.lista === "catalogo_condicao" && l.valor === "A VISTA") && linhas.some(l => l.lista === "catalogo_regiao"));
+  lstUi.armSemBanco = !linhas.some(l => l.lista === "armazem");
+  lstUi.usoArm = {};
+  if (!usoArm.error && Array.isArray(usoArm.data)) usoArm.data.forEach(r => { lstUi.usoArm[r.valor] = { processos: Number(r.processos) || 0, reservas: Number(r.reservas) || 0, transferencias: Number(r.transferencias) || 0 }; });
   lstUi.uso = {};
   if (!uso.error && Array.isArray(uso.data)) uso.data.forEach(r => { lstUi.uso[r.valor] = { varejo: Number(r.varejo) || 0, sem_venda: Number(r.sem_venda) || 0 }; });
   lstUi.usoCat = {};
@@ -83,6 +92,7 @@ async function lstCarregar() {
   const emUso = chave => new Set(Object.keys(lstUi.uso).filter(k => lstUi.uso[k][chave] > 0));
   previstoStatusAplicar(lstUi.semBanco ? null : status, emUso("varejo"), emUso("sem_venda"));
   catalogoListasAplicar(lstUi.catSemBanco ? null : linhas);
+  svArmazensAplicar(lstUi.armSemBanco ? null : linhas);
   previstoRemontarQuadros(); // cor, ordem ou nome podem ter mudado: os quadros refazem as colunas no próximo render
 }
 
@@ -102,6 +112,18 @@ function lstTextoUsoCat(tipo, valor) {
   const partes = [];
   if (u.precos) partes.push(`${u.precos.toLocaleString("pt-BR")} ${u.precos === 1 ? "preço" : "preços"}`);
   if (u.pedidos) partes.push(`${u.pedidos.toLocaleString("pt-BR")} ${u.pedidos === 1 ? "pedido" : "pedidos"}`);
+  return escapeHtml(partes.join(" · "));
+}
+
+// processos, reservas e registros do histórico de transferências que guardam o nome do armazém
+function lstTextoUsoArm(valor) {
+  const u = lstUi.usoArm[valor];
+  if (!u || (!u.processos && !u.reservas && !u.transferencias)) return '<span class="muted">Sem uso</span>';
+  const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+  const partes = [];
+  if (u.processos) partes.push(plural(u.processos, "processo", "processos"));
+  if (u.reservas) partes.push(plural(u.reservas, "reserva", "reservas"));
+  if (u.transferencias) partes.push(plural(u.transferencias, "transferência", "transferências"));
   return escapeHtml(partes.join(" · "));
 }
 
@@ -151,6 +173,15 @@ function lstLinhaCondicaoHtml(o, travado) {
     + `<td><button type="button" class="btn small outline" data-lista="catalogo_condicao" data-lstren="${escapeAttr(o.valor)}"${dis}>Renomear</button></td></tr>`;
 }
 
+function lstLinhaArmazemHtml(o, travado) {
+  const dis = travado ? " disabled" : "";
+  return `<tr data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"><span class="lst-alca" title="Arraste para mudar a ordem" aria-hidden="true">⋮⋮</span></td>`
+    + `<td><b class="lst-nome-real">${escapeHtml(o.valor)}</b>${lstSelo(o)}</td>` // as tabelas do sistema mostram tudo em maiúsculas; aqui o nome aparece como está gravado
+    + `<td>${lstTextoUsoArm(o.valor)}</td>`
+    + `<td><input type="checkbox" class="adm-sw" data-lista="armazem" data-lstativo="${escapeAttr(o.valor)}" aria-label="Armazém ${escapeAttr(o.valor)} ativo"${o.ativo ? " checked" : ""}${dis}></td>`
+    + `<td><button type="button" class="btn small outline" data-lista="armazem" data-lstren="${escapeAttr(o.valor)}"${dis}>Renomear</button></td></tr>`;
+}
+
 function lstArrastavel(lista, travado) {
   if (lstUi.sortables[lista]) { lstUi.sortables[lista].destroy(); lstUi.sortables[lista] = null; }
   if (!travado && typeof Sortable !== "undefined") {
@@ -179,6 +210,13 @@ function lstRender() {
   ["lstNovaRegiao", "lstNovaRegiaoNormal", "lstNovaRegiaoIndustria", "lstBtnAdicionarRegiao", "lstNovaCondicao", "lstBtnAdicionarCondicao"].forEach(id => { lstEl(id).disabled = travado; });
   lstArrastavel("catalogo_regiao", travado);
   lstArrastavel("catalogo_condicao", travado);
+
+  // armazéns do Sem Venda
+  travado = lstUi.armSemBanco;
+  lstMostrarErro("armazem", travado ? "A lista de armazéns ainda não está no banco: rode sql/listas_opcoes_armazens.sql no Supabase para poder editar. Enquanto isso o sistema usa os armazéns de sempre." : "");
+  lstEl("lstArmazemTbody").innerHTML = SV_ARMAZENS_OPCOES.map(o => lstLinhaArmazemHtml(o, travado)).join("");
+  ["lstNovoArmazem", "lstBtnAdicionarArmazem"].forEach(id => { lstEl(id).disabled = travado; });
+  lstArrastavel("armazem", travado);
 }
 
 // chamado quando a seção abre (usuarios.js, admAplicarSecao) e depois de cada mudança
@@ -195,7 +233,8 @@ async function lstDepoisDeMudar(mensagem) {
 
 async function lstAoReordenar(lista) {
   const valores = [...lstEl(LST_TBODY[lista]).querySelectorAll("tr")].map(tr => tr.dataset.valor);
-  // os status já tinham a sua função (listas_opcoes.sql); a genérica vem com listas_opcoes_catalogo.sql. Sem esse SQL ainda, os status seguem pela antiga
+  // os status já tinham a sua função (listas_opcoes.sql); a genérica vem com listas_opcoes_catalogo.sql (que os armazéns também exigem).
+  // Sem esse SQL ainda, os status seguem pela antiga
   const { error } = lista === "previsto_status" && lstUi.catSemBanco
     ? await sb.rpc("reordenar_previsto_status", { p_valores: valores })
     : await sb.rpc("reordenar_lista_opcoes", { p_lista: lista, p_valores: valores });
@@ -210,6 +249,11 @@ async function lstAoMudarAtivo(lista, valor, ativo) {
       await listasAoAbrir();
       return;
     }
+    if (lista === "armazem" && !lstPodeDesativar(SV_ARMAZENS_OPCOES, valor)) {
+      toast("Deixe pelo menos um armazém ativo para receber estoque.");
+      await listasAoAbrir();
+      return;
+    }
     if (lista === "catalogo_regiao" && !lstRegioesFicamValidas(CATALOGO_REGIOES_OPCOES.map(r => r.valor === valor ? Object.assign({}, r, { ativo: false }) : r))) {
       toast("Cada tabela de preço precisa de pelo menos uma região ativa.");
       await listasAoAbrir();
@@ -221,7 +265,8 @@ async function lstAoMudarAtivo(lista, valor, ativo) {
   const aviso = {
     previsto_status: ativo ? `${valor} volta a ser oferecido em processos novos.` : `${valor} não é mais oferecido em processos novos.`,
     catalogo_regiao: ativo ? `${valor} volta às grades de preço e aos seletores.` : `${valor} saiu das grades de preço e dos seletores. Os preços continuam guardados.`,
-    catalogo_condicao: ativo ? `${valor} volta às grades de preço e aos seletores.` : `${valor} saiu das grades de preço e dos seletores. Os preços continuam guardados.`
+    catalogo_condicao: ativo ? `${valor} volta às grades de preço e aos seletores.` : `${valor} saiu das grades de preço e dos seletores. Os preços continuam guardados.`,
+    armazem: ativo ? `${valor} volta a ser oferecido em processo novo, reserva nova e transferência.` : `${valor} não é mais oferecido para receber estoque novo. O que já está nele continua aparecendo.`
   };
   await lstDepoisDeMudar(aviso[lista]);
 }
@@ -246,6 +291,12 @@ async function lstAoMudarTabela(valor, tabela, marcada) {
   const { error } = await sb.from("listas_opcoes").update({ extra: { tabelas } }).eq("lista", "catalogo_regiao").eq("valor", valor);
   if (error) { toast("Erro ao salvar: " + error.message); await listasAoAbrir(); return; }
   await lstDepoisDeMudar(`${valor} ${marcada ? "passa a aparecer" : "deixa de aparecer"} na tabela ${tabela === "INDUSTRIA" ? "Indústria" : "Consumo, Frota e Revenda"}.`);
+}
+
+async function lstAoAdicionarArmazem(e) {
+  e.preventDefault();
+  const nome = lstNomeNormalizado(lstEl("lstNovoArmazem").value, LST_MANTEM_MAIUSCULA.armazem);
+  if (await lstInserir("armazem", nome, {}, null, `${nome} adicionado. Já pode ser escolhido em processo novo, reserva e transferência.`)) lstEl("lstNovoArmazem").value = "";
 }
 
 async function lstInserir(lista, nome, extra, cor, mensagem) {
@@ -292,6 +343,7 @@ function lstAbrirRenomear(lista, valor) {
   lstEl("lstRenTitulo").textContent = `Renomear ${rotulo}`;
   lstEl("lstRenSub").textContent = `${rotulo.charAt(0).toUpperCase() + rotulo.slice(1)} atual: ${valor}`;
   lstEl("lstRenNome").value = valor;
+  lstEl("lstRenDica").textContent = LST_MANTEM_MAIUSCULA[lista] ? "O nome é gravado do jeito que você digitar." : "O nome é gravado em letras maiúsculas.";
   lstEl("lstRenPrevia").style.display = "none";
   lstEl("lstRenErro").style.display = "none";
   lstEl("lstRenConfirmar").disabled = true;
@@ -331,15 +383,29 @@ function lstTextoPreviaCat(de, para, precos, pedidos) {
   return `<b>${nPrecos} do catálogo</b> ${precos === 1 ? "passa" : "passam"} de <b>${escapeHtml(de)}</b> para <b>${escapeHtml(para)}</b>.${hist}`;
 }
 
+// a prévia do armazém: quantos processos, reservas e registros do histórico de transferências passam a ter o nome novo
+function lstTextoPreviaArm(de, para, processos, reservas, transferencias) {
+  const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+  const partes = [];
+  if (processos) partes.push(`<b>${plural(processos, "processo", "processos")}</b>`);
+  if (reservas) partes.push(`<b>${plural(reservas, "reserva", "reservas")}</b>`);
+  if (transferencias) partes.push(`<b>${plural(transferencias, "transferência de estoque", "transferências de estoque")}</b> no histórico`);
+  if (!partes.length) return `Nenhum processo, reserva ou transferência usa <b>${escapeHtml(de)}</b> agora. Só o nome na lista muda para <b>${escapeHtml(para)}</b>.`;
+  const junto = partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}`;
+  const total = processos + reservas + transferencias;
+  return `${junto} ${total === 1 ? "passa" : "passam"} de <b>${escapeHtml(de)}</b> para <b>${escapeHtml(para)}</b>. O Desfazer de uma transferência antiga continua devolvendo o estoque ao armazém certo.`;
+}
+
 async function lstChamarRenomear(lista, de, para, confirmar) {
   if (lista === "previsto_status") return sb.rpc("renomear_previsto_status", { p_de: de, p_para: para, p_confirmar: confirmar });
+  if (lista === "armazem") return sb.rpc("renomear_armazem", { p_de: de, p_para: para, p_confirmar: confirmar });
   return sb.rpc("renomear_item_catalogo", { p_lista: lista, p_de: de, p_para: para, p_confirmar: confirmar });
 }
 
 async function lstVerPrevia() {
   if (lstUi.ocupado || !lstUi.renomeando) return;
   const { lista, valor: de } = lstUi.renomeando;
-  const para = lstNomeNormalizado(lstEl("lstRenNome").value);
+  const para = lstNomeNormalizado(lstEl("lstRenNome").value, LST_MANTEM_MAIUSCULA[lista]);
   const problema = lstProblemaNoNome(lstOpcoesDa(lista), para, de, LST_QUEM[lista]);
   if (problema) { lstErroRenomear(problema); return; }
   lstErroRenomear("");
@@ -352,6 +418,10 @@ async function lstVerPrevia() {
       const varejo = Number(data && data.varejo) || 0, semVenda = Number(data && data.sem_venda) || 0;
       total = varejo + semVenda;
       texto = lstTextoPrevia(de, para, varejo, semVenda);
+    } else if (lista === "armazem") {
+      const proc = Number(data && data.processos) || 0, res = Number(data && data.reservas) || 0, tr = Number(data && data.transferencias) || 0;
+      total = proc + res + tr;
+      texto = lstTextoPreviaArm(de, para, proc, res, tr);
     } else {
       total = Number(data && data.precos) || 0;
       texto = lstTextoPreviaCat(de, para, total, Number(data && data.pedidos) || 0);
@@ -362,7 +432,7 @@ async function lstVerPrevia() {
     caixa.style.display = "";
     const btn = lstEl("lstRenConfirmar");
     btn.disabled = false;
-    const unidade = lista === "previsto_status" ? ["processo", "processos"] : ["preço", "preços"];
+    const unidade = lista === "previsto_status" ? ["processo", "processos"] : lista === "armazem" ? ["registro", "registros"] : ["preço", "preços"];
     btn.textContent = total ? `Renomear e atualizar ${total.toLocaleString("pt-BR")} ${total === 1 ? unidade[0] : unidade[1]}` : "Renomear";
   } finally { lstUi.ocupado = false; }
 }
@@ -399,6 +469,10 @@ async function lstConfirmarRenomear() {
       await lstRecarregarProcessos();
       const n = (Number(data && data.varejo) || 0) + (Number(data && data.sem_venda) || 0);
       mensagem = n ? `Renomeado. ${n} ${n === 1 ? "processo atualizado" : "processos atualizados"}.` : "Renomeado.";
+    } else if (p.lista === "armazem") {
+      try { if (typeof svCarregarDados === "function") await svCarregarDados(true); } catch (_) { /* a tela mostra o nome velho até recarregar a página */ }
+      const n = (Number(data && data.processos) || 0) + (Number(data && data.reservas) || 0) + (Number(data && data.transferencias) || 0);
+      mensagem = n ? `Renomeado. ${n.toLocaleString("pt-BR")} ${n === 1 ? "registro atualizado" : "registros atualizados"}.` : "Renomeado.";
     } else {
       await lstRecarregarPrecos();
       const n = Number(data && data.precos) || 0;
@@ -414,6 +488,7 @@ function initListasOpcoes() {
   lstEl("lstStatusForm").addEventListener("submit", lstAoAdicionarStatus);
   lstEl("lstRegiaoForm").addEventListener("submit", lstAoAdicionarRegiao);
   lstEl("lstCondicaoForm").addEventListener("submit", lstAoAdicionarCondicao);
+  lstEl("lstArmazemForm").addEventListener("submit", lstAoAdicionarArmazem);
   lstEl("lstAbas").addEventListener("click", (e) => {
     const b = e.target.closest("[data-lsttab]");
     if (!b) return;
@@ -432,7 +507,14 @@ function initListasOpcoes() {
     const ren = e.target.closest("[data-lstren]");
     if (ren && !ren.disabled) lstAbrirRenomear(ren.dataset.lista, ren.dataset.lstren);
   });
-  lstEl("lstRenNome").addEventListener("input", () => {
+  lstEl("lstRenNome").addEventListener("input", (e) => {
+    // o campo é "sem maiúsculo automático" (armazém mantém a maiúscula digitada); nas outras listas ele passa a maiúsculas aqui
+    const campo = e.target;
+    if (lstUi.renomeando && !LST_MANTEM_MAIUSCULA[lstUi.renomeando.lista] && campo.value !== campo.value.toUpperCase()) {
+      const ini = campo.selectionStart, fim = campo.selectionEnd;
+      campo.value = campo.value.toUpperCase();
+      try { campo.setSelectionRange(ini, fim); } catch (_) { /* sem seleção */ }
+    }
     // mudou o nome depois da prévia: a prévia deixa de valer
     lstUi.previa = null;
     lstEl("lstRenPrevia").style.display = "none";

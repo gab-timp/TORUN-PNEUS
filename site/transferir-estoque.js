@@ -54,9 +54,12 @@ function treArmazensComSaldo(mapa, codigo) {
   mapa.forEach(l => { if (l.codigo === codigo && l.armazem && l.chegou - l.reservado - l.vendido > 0) a.push(l.armazem); });
   return a.sort();
 }
+// destino da transferência: os armazéns ativos, mais os que só existem nos dados (fora da lista, como sempre). Armazém DESATIVADO
+// na lista não recebe estoque novo: fica de fora (ele continua como origem enquanto tiver saldo).
 function treTodosArmazens() {
   const extras = new Set();
-  svState.previsoes.forEach(p => { if (p.armazem && !SV_ARMAZENS.includes(p.armazem)) extras.add(p.armazem); });
+  const naLista = new Set(SV_ARMAZENS_OPCOES.map(o => o.valor));
+  svState.previsoes.forEach(p => { if (p.armazem && !naLista.has(p.armazem)) extras.add(p.armazem); });
   return [...SV_ARMAZENS, ...[...extras].sort()];
 }
 

@@ -227,6 +227,7 @@
 .lst-tabela td{vertical-align:middle;}
 .lst-novo{margin-top:14px;align-items:flex-end;}
 .lst-tabela th.lst-centro,.lst-tabela td.lst-centro{text-align:center;}
+.lst-tabela b.lst-nome-real{text-transform:none;}
 .lst-marca{display:flex;align-items:center;gap:6px;min-height:38px;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;}
 .lst-modal{max-width:520px;}
 .lst-modal .adm-dica{margin-bottom:10px;}

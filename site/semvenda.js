@@ -203,7 +203,29 @@ function initSistemas() {
    statusBadgeClass, SV_PREVISTO_STATUS, CATEGORIA_LABEL, CONFLITO_MSG). Sem log de histórico:
    o log do sistema é legível por quem não tem acesso ao Sem Venda. */
 
-const SV_ARMAZENS = ["Nguedes", "RF", "ZF", "Multilog"];
+// Armazéns do Sem Venda: o padrão abaixo é o que o código sempre teve e vale quando o banco ainda não tem a lista; com as linhas de
+// listas_opcoes (sql/listas_opcoes_armazens.sql), quem manda é a tabela, editada em Administração > Listas e opções.
+// SV_ARMAZENS = só os ativos, na ordem da lista: é o que se oferece em processo novo, reserva nova e transferência para dentro.
+// Um armazém desativado que ainda tem estoque continua aparecendo nos filtros e como origem (as telas já juntam os "extras" que
+// existem nos dados mas não estão em SV_ARMAZENS).
+const SV_ARMAZENS_PADRAO = ["Nguedes", "RF", "ZF", "Multilog"];
+let SV_ARMAZENS = SV_ARMAZENS_PADRAO.slice();
+let SV_ARMAZENS_OPCOES = SV_ARMAZENS_PADRAO.map((valor, i) => ({ valor, ordem: (i + 1) * 10, ativo: true })); // a lista completa (com os desativados): é o que a Administração edita
+// linhas = registros de listas_opcoes (de qualquer lista; pega só os armazéns). Sem nenhum armazém ativo o banco não é confiável
+// (ninguém poderia receber estoque): valem os padrões.
+function svArmazensAplicar(linhas) {
+  const doBanco = (Array.isArray(linhas) ? linhas : []).filter(l => l.lista === "armazem").sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  const opcoes = doBanco.length && doBanco.some(l => l.ativo !== false)
+    ? doBanco.map(l => ({ valor: l.valor, ordem: l.ordem || 0, ativo: l.ativo !== false }))
+    : SV_ARMAZENS_PADRAO.map((valor, i) => ({ valor, ordem: (i + 1) * 10, ativo: true }));
+  SV_ARMAZENS_OPCOES = opcoes;
+  SV_ARMAZENS = opcoes.filter(o => o.ativo).map(o => o.valor);
+  if (typeof svPopularArmazemPrevisto === "function" && document.getElementById("svPrevArmazem")) {
+    const atual = document.getElementById("svPrevArmazem").value;
+    svPopularArmazemPrevisto(atual);
+    document.getElementById("svPrevArmazem").value = atual;
+  }
+}
 // nome que o servidor põe no lugar do cliente, nas reservas de clientes de outro executivo (sql/executivo_carteira_propria_sem_venda.sql)
 const SV_CLIENTE_MASCARADO = "Outro executivo";
 const svReservaMascarada = (r) => r.cliente === SV_CLIENTE_MASCARADO;
@@ -790,6 +812,15 @@ function svPopularStatusPrevisto(atual) {
 }
 function svStatusParaNovo() { return PREVISTO_OPCOES.filter(o => o.ativo).map(o => o.valor); }
 
+// as opções do armazém do formulário de processo: os ativos e, ao editar, o armazém atual do processo mesmo que desativado
+// (senão o campo ficaria vazio e salvar apagaria o armazém sem ninguém perceber)
+function svPopularArmazemPrevisto(atual) {
+  const lista = SV_ARMAZENS.slice();
+  if (atual && !lista.includes(atual)) lista.push(atual);
+  document.getElementById("svPrevArmazem").innerHTML = `<option value="">—</option>` +
+    lista.map(a => `<option value="${escapeAttr(a)}">${escapeHtml(a)}</option>`).join("");
+}
+
 // Monta as colunas (no 1º render, e de novo quando a lista de status muda: previstoRemontarQuadros esvazia o quadro).
 // A lista vem de SV_PREVISTO_STATUS e as cores de svCorPrevisto.
 function svMontarKanbanPrevisto() {
@@ -1190,7 +1221,7 @@ async function svAtualizarCampoPrevisto(id, campos, mensagem) {
     svEditandoPrevistoUpdatedAt = novo.updatedAt;
     if ("data_chegada" in campos) document.getElementById("svPrevDataChegada").value = novo.dataChegada;
     if ("status" in campos) { svPopularStatusPrevisto(novo.status); document.getElementById("svPrevStatus").value = novo.status; }
-    if ("armazem" in campos) document.getElementById("svPrevArmazem").value = novo.armazem;
+    if ("armazem" in campos) { svPopularArmazemPrevisto(novo.armazem); document.getElementById("svPrevArmazem").value = novo.armazem; }
   }
   toast(mensagem);
 }
@@ -1207,6 +1238,7 @@ function svIniciarEdicaoPrevisto(id) {
   document.getElementById("svPrevStatus").value = p.status;
   document.getElementById("svPrevDtc").checked = !!p.dtc;
   document.getElementById("svPrevContainers").value = p.quantidadeContainers || "";
+  svPopularArmazemPrevisto(p.armazem);
   document.getElementById("svPrevArmazem").value = p.armazem;
   document.getElementById("svPrevObs").value = p.obs;
   document.getElementById("svPrevCustoFora").checked = !!p.custoForaDoInvestido;
@@ -1241,6 +1273,7 @@ function svCancelarEdicaoPrevisto() {
   svEditandoPrevistoUpdatedAt = null;
   document.getElementById("svFormPrevisto").reset();
   svPopularStatusPrevisto();
+  svPopularArmazemPrevisto();
   document.getElementById("svPrevStatus").value = svStatusParaNovo()[0];
   svResetItens();
   svAtualizarCustoForm();
@@ -5101,8 +5134,7 @@ async function svExcluirVenda(id) {
 
 function initSemVendaTelas() {
   svPopularStatusPrevisto();
-  document.getElementById("svPrevArmazem").innerHTML = `<option value="">—</option>` +
-    SV_ARMAZENS.map(a => `<option value="${escapeAttr(a)}">${escapeHtml(a)}</option>`).join("");
+  svPopularArmazemPrevisto();
   document.getElementById("svProdCategoria").innerHTML = svOpcoesCategoria("—");
   document.getElementById("svProdFiltroCategoria").innerHTML = svOpcoesCategoria("Todas") + `<option value="__sem">Sem categoria</option>`;
 
