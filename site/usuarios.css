@@ -208,6 +208,14 @@
 .adm-sw:checked::after{background:#fff;}
 .nav-item.tela-oculta,.nav-group.tela-oculta{display:none !important;}
 
+/* ---- Administração > Configurações do site: grupos de ajustes, texto de ajuda de cada um e histórico ---- */
+.cfg-grupo{margin:14px 0 8px;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft);}
+.card-head + .cfg-grupo{margin-top:4px;}
+.cfg-ajuda{font-size:11.5px;color:var(--ink-soft);line-height:1.4;}
+.field.cfg-campo-estreito{flex:0 1 340px;}
+#cfgHistTbody td{font-size:13px;}
+#cfgHistTbody .cfg-de{color:var(--ink-soft);}
+
 /* ---------------- Acesso de uma pessoa: abas e linhas de configuração ---------------- */
 /* Mockup: https://claude.ai/artifact/N2eRYmVgLAjoVYnDrDd7Pi */
 .usr-caminho{font-size:12px;color:var(--ink-soft);margin-bottom:10px;}

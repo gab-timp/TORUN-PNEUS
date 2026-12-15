@@ -95,8 +95,9 @@ function todayISO() {
 // Os dois lados são só data (sem hora), então a virada é à meia-noite. A conta antiga, `new Date() - new Date(data)`,
 // comparava "agora" com a meia-noite UTC da data: depois das 9h em Brasília o resultado ganhava um dia, e os cortes
 // de 60 e 120 dias (selo do cliente), "vencida" da análise de crédito e a faixa de atraso viravam no meio da manhã.
-// "cliente novo" = cadastrado/aprovado nas últimas 24 horas (filtro e etiqueta das telas de Clientes)
-const CLIENTE_NOVO_HORAS = 24;
+// "cliente novo" = cadastrado/aprovado nas últimas 24 horas (filtro e etiqueta das telas de Clientes).
+// As 24 horas são o padrão; o valor vale o que estiver em Administração > Configurações do site (configuracoes_site.cliente_novo_horas).
+let CLIENTE_NOVO_HORAS = 24;
 function clienteEhNovo(createdAt) {
   if (!createdAt) return false;
   const t = Date.parse(createdAt);
@@ -104,7 +105,14 @@ function clienteEhNovo(createdAt) {
   const h = (Date.now() - t) / 3600000;
   return h >= 0 && h <= CLIENTE_NOVO_HORAS;
 }
-const CLIENTE_NOVO_SELO = '<span class="selo-novo" title="Cadastrado nas últimas 24 horas">Novo</span>';
+let CLIENTE_NOVO_SELO = '<span class="selo-novo" title="Cadastrado nas últimas 24 horas">Novo</span>';
+// troca as horas e os textos que citam o prazo (selo, filtros das telas de Clientes e do CRM)
+function clienteNovoAplicar(horas) {
+  if (!Number.isInteger(horas) || horas < 1) return;
+  CLIENTE_NOVO_HORAS = horas;
+  CLIENTE_NOVO_SELO = `<span class="selo-novo" title="Cadastrado nas últimas ${horas} ${horas === 1 ? "hora" : "horas"}">Novo</span>`;
+  document.querySelectorAll('#cliFiltroNovos option[value="novos"], #crmCliSituacao option[value="novos"]').forEach(o => { o.textContent = `Clientes novos (${horas}h)`; });
+}
 
 function diasDesde(dataISO) {
   return Math.round((Date.parse(todayISO()) - Date.parse(String(dataISO || "").slice(0, 10))) / 86400000);
@@ -352,8 +360,9 @@ function clienteToRow(c) {
   };
 }
 // Cliente que paga em PIX ou DINHEIRO não passa pela análise de crédito: some da tela Limite de Crédito,
-// dos KPIs e do relatório de vencimento do crédito.
-const FORMAS_SEM_ANALISE_CREDITO = ["PIX", "DINHEIRO"];
+// dos KPIs e do relatório de vencimento do crédito. PIX e DINHEIRO são o padrão; as formas valem o que estiver em
+// Administração > Configurações do site (configuracoes_site.formas_sem_analise_credito).
+let FORMAS_SEM_ANALISE_CREDITO = ["PIX", "DINHEIRO"];
 function clienteDispensadoAnaliseCredito(c) {
   return !!c && FORMAS_SEM_ANALISE_CREDITO.includes(c.formaPagamento);
 }
@@ -708,8 +717,7 @@ async function loadState() {
   const [produtosRes, precosRes, movRes, fretesRes, clientesRes, vendasRes, previsoesRes, entregasRes, romaneiosRes, rastreioEventosRes, representantesRes, roleRes, prefRes, preCadRes, notifRes] = results;
   if (configRes.error) console.error("Erro ao carregar configurações do site (usando padrões):", configRes.error);
   configuracoesSite = configRes.data || null;
-  ESTOQUE_BAIXO_LIMITE = (configuracoesSite && configuracoesSite.estoque_baixo_limite) || 20;
-  if (configuracoesSite && Number.isInteger(configuracoesSite.sv_estoque_baixo_limite)) SV_ESTOQUE_BAIXO_LIMITE = configuracoesSite.sv_estoque_baixo_limite;
+  aplicarConfiguracoesSite(configuracoesSite);
   const labels = ["produtos", "preços do catálogo", "movimentos", "fretes", "clientes", "vendas", "previsões", "entregas", "romaneios", "eventos de rastreio", "representantes", "papel do usuário", "preferências do usuário", "pré-cadastros de clientes", "notificações"];
   let falhaCritica = false;
   let falhaPerfil = null;
@@ -7488,7 +7496,7 @@ function renderClientes() {
     : 0;
   document.getElementById("cliKpis").innerHTML = [
     { lbl: "Total de clientes", val: fmt(totalClientes), accent: true },
-    { lbl: "Novos (24h)", val: fmt(novosNoMes) },
+    { lbl: `Novos (${CLIENTE_NOVO_HORAS}h)`, val: fmt(novosNoMes) },
     { lbl: "Inativos (120+ dias)", val: fmt(inativos) },
     { lbl: "Faturamento médio / cliente", val: formatMoney(faturamentoMedio) }
   ].map(k => `
@@ -13636,12 +13644,26 @@ const ADMIN_VIEW_DEFS = [
   { key: "historico", label: "Histórico" }
 ];
 
+// Põe nas variáveis do sistema o que está em configuracoes_site. Colunas que o banco ainda não tem (SQL não rodado)
+// ou valores fora do esperado ficam de fora, e o padrão do código continua valendo.
+function aplicarConfiguracoesSite(cfg) {
+  ESTOQUE_BAIXO_LIMITE = (cfg && cfg.estoque_baixo_limite) || 20;
+  if (!cfg) return;
+  if (Number.isInteger(cfg.sv_estoque_baixo_limite)) SV_ESTOQUE_BAIXO_LIMITE = cfg.sv_estoque_baixo_limite;
+  if (Number.isInteger(cfg.sv_estoque_atencao_margem) && cfg.sv_estoque_atencao_margem >= 0) SV_ESTOQUE_ATENCAO_MARGEM = cfg.sv_estoque_atencao_margem;
+  if (Number.isInteger(cfg.cliente_novo_horas)) clienteNovoAplicar(cfg.cliente_novo_horas);
+  if (Array.isArray(cfg.formas_sem_analise_credito)) FORMAS_SEM_ANALISE_CREDITO = cfg.formas_sem_analise_credito.filter(f => typeof f === "string");
+}
+
 // A lista de usuários, "Novo usuário" e "Acesso de uma pessoa" moram no usuarios.js (usrAoAbrirAdministracao).
 function renderAdministracao() {
   if (configuracoesSite) {
     document.getElementById("configEstoqueBaixoLimite").value = configuracoesSite.estoque_baixo_limite;
     document.getElementById("configSvEstoqueBaixoLimite").value = Number.isInteger(configuracoesSite.sv_estoque_baixo_limite) ? configuracoesSite.sv_estoque_baixo_limite : SV_ESTOQUE_BAIXO_LIMITE;
     document.getElementById("configPropostaValidadeDias").value = configuracoesSite.proposta_validade_dias;
+    document.getElementById("configSvAtencaoMargem").value = SV_ESTOQUE_ATENCAO_MARGEM;
+    document.getElementById("configClienteNovoHoras").value = CLIENTE_NOVO_HORAS;
+    document.querySelectorAll("#configFormasSemAnalise input[type=checkbox]").forEach(c => { c.checked = FORMAS_SEM_ANALISE_CREDITO.includes(c.value); });
   }
   usrAoAbrirAdministracao();
 }
@@ -13650,18 +13672,33 @@ async function salvarConfiguracoesSite() {
   const limite = parseInt(document.getElementById("configEstoqueBaixoLimite").value, 10);
   const validade = parseInt(document.getElementById("configPropostaValidadeDias").value, 10);
   const svLimite = parseInt(document.getElementById("configSvEstoqueBaixoLimite").value, 10);
-  if (!(limite >= 0) || !(validade >= 1) || !(svLimite >= 0)) { toast("Valores inválidos."); return; }
+  const svMargem = parseInt(document.getElementById("configSvAtencaoMargem").value, 10);
+  const novoHoras = parseInt(document.getElementById("configClienteNovoHoras").value, 10);
+  const formas = [...document.querySelectorAll("#configFormasSemAnalise input[type=checkbox]")].filter(c => c.checked).map(c => c.value);
+  if (!(limite >= 0) || !(validade >= 1) || !(svLimite >= 0) || !(svMargem >= 0)) { toast("Valores inválidos."); return; }
+  if (!(novoHoras >= 1 && novoHoras <= 720)) { toast("\"Cliente novo\" aceita de 1 a 720 horas."); return; }
   const campos = { estoque_baixo_limite: limite, proposta_validade_dias: validade };
-  // o limite do Sem Venda só grava se o banco já tem a coluna (sql/configuracoes_site_sv_limite.sql)
+  // os ajustes abaixo só gravam se o banco já tem a coluna (sql/configuracoes_site_sv_limite.sql e sql/configuracoes_site_regras.sql);
+  // sem ela, mudar o valor avisa em vez de fingir que salvou
   const temColunaSv = configuracoesSite && Number.isInteger(configuracoesSite.sv_estoque_baixo_limite);
   if (temColunaSv) campos.sv_estoque_baixo_limite = svLimite;
   else if (svLimite !== SV_ESTOQUE_BAIXO_LIMITE) { toast("O banco ainda não guarda o limite do Sem Venda (rode sql/configuracoes_site_sv_limite.sql no Supabase)."); return; }
+  const temColunasRegras = configuracoesSite && Number.isInteger(configuracoesSite.sv_estoque_atencao_margem)
+    && Number.isInteger(configuracoesSite.cliente_novo_horas) && Array.isArray(configuracoesSite.formas_sem_analise_credito);
+  const mudouRegras = svMargem !== SV_ESTOQUE_ATENCAO_MARGEM || novoHoras !== CLIENTE_NOVO_HORAS
+    || formas.length !== FORMAS_SEM_ANALISE_CREDITO.length || formas.some(f => !FORMAS_SEM_ANALISE_CREDITO.includes(f));
+  if (temColunasRegras) {
+    campos.sv_estoque_atencao_margem = svMargem;
+    campos.cliente_novo_horas = novoHoras;
+    campos.formas_sem_analise_credito = formas;
+  } else if (mudouRegras) { toast("O banco ainda não guarda estes ajustes (rode sql/configuracoes_site_regras.sql no Supabase)."); return; }
   const { error } = await sb.from("configuracoes_site").update(campos).eq("id", true);
   if (error) { toast("Erro ao salvar configurações: " + error.message); return; }
   configuracoesSite = { ...configuracoesSite, ...campos };
-  ESTOQUE_BAIXO_LIMITE = limite;
-  if (temColunaSv) SV_ESTOQUE_BAIXO_LIMITE = svLimite;
+  aplicarConfiguracoesSite(configuracoesSite);
+  ESTOQUE_BAIXO_LIMITE = limite; // como antes: na sessão vale o número digitado (o "|| 20" de aplicarConfiguracoesSite só vale ao carregar)
   atualizarAlertaEstoqueBaixo();
+  if (typeof cfgHistoricoCarregar === "function") cfgHistoricoCarregar();
   toast("Configurações do site atualizadas.");
 }
 

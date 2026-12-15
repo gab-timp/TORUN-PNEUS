@@ -3807,9 +3807,10 @@ function svRenderArmazenagem() {
 
 // Mesma tela do Estoque do Varejo, com limite PRÓPRIO. Estoque baixo = menos que o limite (padrão 300 un.) por produto
 // (soma dos armazéns); o limite é ajustado em Administração > Configurações do site (configuracoes_site.sv_estoque_baixo_limite).
-// Esgotado: 0 ou menos. Atenção: do limite até limite + 99 (perto de ficar baixo). Normal: limite + 100 ou mais.
+// Esgotado: 0 ou menos. Atenção: do limite até limite + margem - 1 (perto de ficar baixo). Normal: limite + margem ou mais.
+// A margem (100 un. por padrão) também é ajustada lá (configuracoes_site.sv_estoque_atencao_margem).
 let SV_ESTOQUE_BAIXO_LIMITE = 300;
-const SV_ESTOQUE_ATENCAO_MARGEM = 100;
+let SV_ESTOQUE_ATENCAO_MARGEM = 100;
 
 function svStatusEstoque(saldo) {
   if (saldo <= 0) return "esgotado";
@@ -4394,7 +4395,7 @@ function svRenderClientes() {
   document.getElementById("svCliKpis").innerHTML = [
     { lbl: "Total de clientes", val: fmt(svClientes.length), accent: true },
     { lbl: "Com reserva ativa", val: fmt(svClientes.filter(c => ativasPorNome[c.nome]).length) },
-    { lbl: "Novos (24h)", val: fmt(svClientes.filter(c => clienteEhNovo(c.createdAt)).length) },
+    { lbl: `Novos (${CLIENTE_NOVO_HORAS}h)`, val: fmt(svClientes.filter(c => clienteEhNovo(c.createdAt)).length) },
     { lbl: "Sem reserva há 90+ dias", val: fmt(parados) }
   ].map(k => `<div class="kpi ${k.accent ? "accent" : ""}"><div class="lbl">${k.lbl}</div><div class="val" style="font-size:19px;">${k.val}</div></div>`).join("");
 
@@ -4403,7 +4404,7 @@ function svRenderClientes() {
     `<button type="button" class="sv-chip${k === svCliUnidadeAtual ? " on" : ""}" data-svcliun="${k}" aria-pressed="${k === svCliUnidadeAtual}">${escapeHtml(l)} <b>${fmt(n)}</b></button>`).join("");
 
   const nNovos = svClientes.filter(c => clienteEhNovo(c.createdAt)).length;
-  document.getElementById("svCliChips").innerHTML += `<button type="button" class="sv-chip sv-chip-novo${svCliSoNovos ? " on" : ""}" data-svclinovos="1" aria-pressed="${svCliSoNovos}">Novos (24h) <b>${fmt(nNovos)}</b></button>`;
+  document.getElementById("svCliChips").innerHTML += `<button type="button" class="sv-chip sv-chip-novo${svCliSoNovos ? " on" : ""}" data-svclinovos="1" aria-pressed="${svCliSoNovos}">Novos (${CLIENTE_NOVO_HORAS}h) <b>${fmt(nNovos)}</b></button>`;
 
   const busca = (document.getElementById("svCliSearch").value || "").trim().toLowerCase();
   let rows = svClientes.slice();

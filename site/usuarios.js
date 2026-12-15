@@ -258,8 +258,73 @@ function admAplicarSecao() {
     });
   }
   if (sec === "rep") admRenderMatriz();
+  if (sec === "cfg") cfgHistoricoCarregar();
   if (sec === "aviso" && typeof avisosAdminAbrir === "function") avisosAdminAbrir();
   if (sec === "online" && typeof avisosOnlineAbrir === "function") avisosOnlineAbrir();
+}
+
+/* ---------------- Configurações do site: histórico de quem mudou cada ajuste ---------------- */
+
+// o nome da coluna em configuracoes_site vira o texto que a pessoa conhece (colunas que não estão aqui aparecem pelo nome da coluna)
+const CFG_ROTULOS = {
+  estoque_baixo_limite: "Estoque baixo no Varejo",
+  sv_estoque_baixo_limite: "Estoque baixo no Sem Venda",
+  sv_estoque_atencao_margem: "Faixa de atenção do Sem Venda",
+  proposta_validade_dias: "Validade da proposta (dias)",
+  cliente_novo_horas: "Cliente aparece como novo (horas)",
+  formas_sem_analise_credito: "Formas sem análise de crédito"
+};
+
+// o gatilho do banco guarda o valor como texto; lista (text[]) chega como JSON, ex.: ["PIX","DINHEIRO"]
+function cfgValorHistorico(v) {
+  if (v == null) return "—";
+  if (/^\s*\[/.test(v)) {
+    try { const l = JSON.parse(v); return Array.isArray(l) ? (l.length ? l.join(", ") : "nenhuma") : v; } catch (e) { return v; }
+  }
+  return v;
+}
+
+async function cfgHistoricoCarregar() {
+  const corpo = document.getElementById("cfgHistTbody"), vazio = document.getElementById("cfgHistVazio");
+  if (!corpo || !vazio) return;
+  // erro de rede ou tabela ainda não criada (sql/configuracoes_site_regras.sql) não pode quebrar a tela de configurações
+  let linhas = null, semTabela = false;
+  try {
+    const { data, error } = await sb.from("configuracoes_site_historico").select("campo, de, para, alterado_por, alterado_em").order("alterado_em", { ascending: false }).limit(15);
+    if (!error) linhas = data || [];
+    else semTabela = error.code === "42P01" || error.code === "PGRST205" || /does not exist|could not find the table|schema cache/i.test(error.message || "");
+  } catch (e) { linhas = null; }
+  if (linhas === null) {
+    corpo.innerHTML = "";
+    vazio.style.display = "";
+    vazio.textContent = semTabela
+      ? "O histórico começa depois de rodar sql/configuracoes_site_regras.sql no Supabase."
+      : "Não consegui carregar o histórico agora. Abra esta tela de novo em instantes.";
+    return;
+  }
+  const ids = [...new Set(linhas.map(l => l.alterado_por).filter(Boolean))];
+  const nomes = {};
+  if (ids.length) {
+    try {
+      const { data } = await sb.from("user_roles").select("user_id, nome, email").in("user_id", ids);
+      (data || []).forEach(u => { nomes[u.user_id] = u.nome || u.email || ""; });
+    } catch (e) { /* sem nome: mostra "—" */ }
+  }
+  if (!linhas.length) {
+    corpo.innerHTML = "";
+    vazio.style.display = "";
+    vazio.textContent = "Nenhum ajuste mudou ainda.";
+    return;
+  }
+  vazio.style.display = "none";
+  const quando = iso => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  corpo.innerHTML = linhas.map(l => `<tr>
+    <td>${escapeHtml(quando(l.alterado_em))}</td>
+    <td>${escapeHtml(nomes[l.alterado_por] || "—")}</td>
+    <td>${escapeHtml(CFG_ROTULOS[l.campo] || l.campo)}</td>
+    <td class="cfg-de">${escapeHtml(cfgValorHistorico(l.de))}</td>
+    <td><b>${escapeHtml(cfgValorHistorico(l.para))}</b></td>
+  </tr>`).join("");
 }
 
 // abre uma seção da Administração (usado ao entrar no sistema e pelo menu)

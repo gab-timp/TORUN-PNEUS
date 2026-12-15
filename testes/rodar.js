@@ -98,6 +98,69 @@ grupo('estoque', () => {
   iguais(st(55), 'normal', 'estoque: respeita o limite configurado (55 = 50 + 5)');
 });
 
+grupo('regras e limites (configuracoes_site)', () => {
+  // cada teste começa de um contexto novo, com os padrões que o código tem; "opcoes" são os dois <option> de "Clientes novos"
+  const montar = () => {
+    const opcoes = [{ textContent: '' }, { textContent: '' }];
+    const { run } = contexto({ document: { querySelectorAll: () => opcoes } });
+    run('let ESTOQUE_BAIXO_LIMITE = 20; let SV_ESTOQUE_BAIXO_LIMITE = 300; let SV_ESTOQUE_ATENCAO_MARGEM = 100;\n'
+      + linha('app.js', 'let CLIENTE_NOVO_HORAS') + '\n' + linha('app.js', 'let CLIENTE_NOVO_SELO') + '\n' + linha('app.js', 'let FORMAS_SEM_ANALISE_CREDITO') + '\n'
+      + funcao('app.js', 'clienteEhNovo') + '\n' + funcao('app.js', 'clienteNovoAplicar') + '\n' + funcao('app.js', 'clienteDispensadoAnaliseCredito') + '\n'
+      + funcao('app.js', 'aplicarConfiguracoesSite') + '\n' + funcao('semvenda.js', 'svStatusEstoque'));
+    return { run, opcoes };
+  };
+  const estado = (run) => run('({ vb: ESTOQUE_BAIXO_LIMITE, sv: SV_ESTOQUE_BAIXO_LIMITE, margem: SV_ESTOQUE_ATENCAO_MARGEM, horas: CLIENTE_NOVO_HORAS, formas: FORMAS_SEM_ANALISE_CREDITO })');
+  const padrao = { vb: 20, sv: 300, margem: 100, horas: 24, formas: ['PIX', 'DINHEIRO'] };
+  const horasAtras = (h) => '"' + new Date(Date.now() - h * 3600000).toISOString() + '"';
+
+  let t = montar();
+  t.run('aplicarConfiguracoesSite(null)');
+  iguais(estado(t.run), padrao, 'config: sem linha no banco, valem os padrões do código');
+
+  t = montar();
+  t.run('aplicarConfiguracoesSite({ estoque_baixo_limite: 30, sv_estoque_baixo_limite: 500, proposta_validade_dias: 14 })');
+  iguais(estado(t.run), { vb: 30, sv: 500, margem: 100, horas: 24, formas: ['PIX', 'DINHEIRO'] }, 'config: banco só com as colunas antigas (SQL novo não rodado) mantém os padrões dos ajustes novos');
+
+  t = montar();
+  t.run('aplicarConfiguracoesSite({ estoque_baixo_limite: 30, sv_estoque_baixo_limite: 300, sv_estoque_atencao_margem: 50, cliente_novo_horas: 48, formas_sem_analise_credito: ["PIX", "DINHEIRO", "CARTÃO"] })');
+  iguais(estado(t.run), { vb: 30, sv: 300, margem: 50, horas: 48, formas: ['PIX', 'DINHEIRO', 'CARTÃO'] }, 'config: ajustes novos aplicados');
+  iguais(t.run('svStatusEstoque(320)'), 'atencao', 'faixa de atenção 50: 320 (limite 300) é atenção');
+  iguais(t.run('svStatusEstoque(349)'), 'atencao', 'faixa de atenção 50: 349 ainda é atenção');
+  iguais(t.run('svStatusEstoque(350)'), 'normal', 'faixa de atenção 50: 350 (limite + faixa) é normal');
+  iguais(t.run('svStatusEstoque(299)'), 'baixo', 'faixa de atenção 50: 299 é baixo');
+  iguais(t.run('clienteEhNovo(' + horasAtras(47) + ')'), true, 'cliente novo com 48 horas: cadastrado há 47 h é novo');
+  iguais(t.run('clienteEhNovo(' + horasAtras(49) + ')'), false, 'cliente novo com 48 horas: cadastrado há 49 h não é novo');
+  iguais(t.opcoes.map(o => o.textContent), ['Clientes novos (48h)', 'Clientes novos (48h)'], 'cliente novo com 48 horas: os dois filtros mostram 48h');
+  iguais(/48 horas/.test(t.run('CLIENTE_NOVO_SELO')), true, 'cliente novo com 48 horas: o selo diz 48 horas');
+  iguais(t.run('clienteDispensadoAnaliseCredito({ formaPagamento: "CARTÃO" })'), true, 'crédito: CARTÃO dispensa análise quando marcado');
+  iguais(t.run('clienteDispensadoAnaliseCredito({ formaPagamento: "BOLETO" })'), false, 'crédito: BOLETO continua passando pela análise');
+
+  t = montar();
+  t.run('aplicarConfiguracoesSite({ cliente_novo_horas: 1 })');
+  iguais(/1 hora"/.test(t.run('CLIENTE_NOVO_SELO')), true, 'cliente novo com 1 hora: o selo diz "1 hora" (singular)');
+
+  t = montar();
+  t.run('aplicarConfiguracoesSite({ formas_sem_analise_credito: [] })');
+  iguais(t.run('clienteDispensadoAnaliseCredito({ formaPagamento: "PIX" })'), false, 'crédito: lista vazia, nem PIX dispensa a análise');
+  iguais(t.run('clienteDispensadoAnaliseCredito(null)'), false, 'crédito: cliente nulo não é dispensado');
+
+  t = montar();
+  t.run('aplicarConfiguracoesSite({ sv_estoque_atencao_margem: -1, cliente_novo_horas: 0, formas_sem_analise_credito: "PIX" })');
+  iguais(estado(t.run), padrao, 'config: valores inválidos (margem negativa, 0 horas, forma que não é lista) são ignorados');
+
+  t = montar();
+  t.run('aplicarConfiguracoesSite({ cliente_novo_horas: 1.5, sv_estoque_atencao_margem: null })');
+  iguais(estado(t.run), padrao, 'config: número quebrado e nulo são ignorados');
+
+  // histórico de mudanças: como o valor guardado pelo gatilho aparece na tela
+  const { run } = contexto();
+  run(funcao('usuarios.js', 'cfgValorHistorico'));
+  iguais(run('cfgValorHistorico("20")'), '20', 'histórico: número aparece como veio');
+  iguais(run('cfgValorHistorico(null)'), '—', 'histórico: valor vazio vira traço');
+  iguais(run('cfgValorHistorico(\'["PIX","DINHEIRO"]\')'), 'PIX, DINHEIRO', 'histórico: lista de formas aparece separada por vírgula');
+  iguais(run('cfgValorHistorico("[]")'), 'nenhuma', 'histórico: lista vazia vira "nenhuma"');
+});
+
 grupo('formatos e datas', () => {
   const { run } = contexto({ todayISO: () => '2026-11-03' });
   run(funcao('app.js', 'formatMoney') + '\n' + funcao('app.js', 'formatDateBR') + '\n' + funcao('app.js', 'diasDesde') + '\n' + funcao('app.js', 'dataMaisDias') + '\n' + funcao('app.js', 'normalizarProcesso'));
