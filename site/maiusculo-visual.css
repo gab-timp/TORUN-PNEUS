@@ -1,0 +1,9 @@
+/* Maiúsculo só na tela (não muda o que está gravado no banco).
+   Os dados que já estavam cadastrados em minúsculo APARECEM em maiúsculo nas tabelas, cartões, fichas e listas.
+   O que for digitado daqui pra frente já é gravado em maiúsculo (maiusculo-padrao.js).
+   Botões, campos de formulário e menus não mudam (o navegador já os deixa sem transformação). */
+td, .kanban-card, .sv-pc, .rep-readonly, .cliente-modal-info, .produto-combo-item{text-transform:uppercase;}
+
+/* ficam como estão: e-mail, observações, notas, motivos, links, nomes de arquivo */
+a[href^="mailto:"], .usr-sub, [class*="obs"], [class*="nota"], [class*="motivo"], .note,
+.cli-arq-nome, .cli-arq-meta, [data-sem-maiusculo]{text-transform:none;}
