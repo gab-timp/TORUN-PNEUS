@@ -12308,7 +12308,7 @@ const REPORT_DEFS = {
           const min = cotacoes.length ? Math.min(...cotacoes.map(c => c.valorFrete)) : null;
           cotacoes.forEach(c => {
             const marcadores = [];
-            if (c.valorFrete === min) marcadores.push("mais barata");
+            if (cotacoes.length > 1 && c.valorFrete === min) marcadores.push("mais barata"); // cotação única não é "a mais barata"
             if (c.id === f.contratadaId) marcadores.push("contratada");
             rows.push({
               pedido: f.referencia, data: formatDateBR(dataRef), estado,
@@ -12336,8 +12336,10 @@ const REPORT_DEFS = {
       if (agrupar === "transportadora") {
         const agg = {};
         itens.forEach(({ f, lig, temVenda, freteVenda }) => (f.cotacoes || []).forEach(c => {
-          const key = (c.transportadora || "").trim() || "(sem nome)";
-          if (!agg[key]) agg[key] = { cotacoes: 0, vitorias: 0, valorTotal: 0 };
+          // "Braspress", "BRASPRESS" e "Braspress " são a mesma transportadora; o nome exibido é a 1ª grafia vista
+          const nome = (c.transportadora || "").trim().replace(/\s+/g, " ") || "(sem nome)";
+          const key = nome.toUpperCase();
+          if (!agg[key]) agg[key] = { nome, cotacoes: 0, vitorias: 0, valorTotal: 0 };
           agg[key].cotacoes++;
           if (c.id === f.contratadaId) {
             agg[key].vitorias++;
@@ -12354,8 +12356,8 @@ const REPORT_DEFS = {
         ];
         const rows = Object.entries(agg)
           .sort((a, b) => b[1].vitorias - a[1].vitorias || b[1].cotacoes - a[1].cotacoes)
-          .map(([transportadora, d]) => ({
-            transportadora, cotacoes: d.cotacoes, vitorias: d.vitorias,
+          .map(([, d]) => ({
+            transportadora: d.nome, cotacoes: d.cotacoes, vitorias: d.vitorias,
             taxa: d.cotacoes ? Math.round(d.vitorias / d.cotacoes * 100) + "%" : "0%",
             valorTotal: d.valorTotal
           }));
@@ -12363,6 +12365,7 @@ const REPORT_DEFS = {
         const maisContratada = rows.find(r => r.vitorias > 0) || null; // já vem ordenado por vitórias
         const summaryLines = [
           { label: "Critério do valor", value: "frete lançado na venda (cotação, se ainda sem venda)" },
+          ...(soContratados ? [{ label: "Filtro 'só contratados'", value: "não se aplica a esta visão (todos os pedidos entram)" }] : []),
           { label: "Transportadoras no período", value: fmt(rows.length) },
           ...(maisCotada ? [{ label: "Mais cotada", value: `${maisCotada.transportadora} (${maisCotada.cotacoes}x)` }] : []),
           ...(maisContratada ? [{ label: "Mais contratada", value: `${maisContratada.transportadora} (${maisContratada.vitorias}x)`, total: true }] : [])
