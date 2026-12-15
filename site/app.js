@@ -12649,11 +12649,13 @@ function limparImpressaoRelatorio() {
 // (nem pelo cartão em Relatórios, nem pelos atalhos de dentro das telas).
 const RELATORIO_TELA = {
   faturamento: "faturamento", estoque: "estoque", movimentacoes: "movimentacoes", previsto: "previsto",
-  frete: "fretes", precos: "catalogo", credito: "limitecredito", inativos: "clientes"
+  frete: "fretes", precos: "catalogo", credito: "limitecredito", inativos: "clientes",
+  svEstoque: "sv-estoque", svPrevisto: "sv-previsto", svReservasVendas: "sv-reserva"
 };
 const RELATORIO_TELA_NOME = {
   faturamento: "Faturamento", estoque: "Estoque", movimentacoes: "Movimentações", previsto: "Estoque Previsto",
-  fretes: "Fretes", catalogo: "Catálogo", limitecredito: "Limite de Crédito", clientes: "Clientes"
+  fretes: "Fretes", catalogo: "Catálogo", limitecredito: "Limite de Crédito", clientes: "Clientes",
+  "sv-estoque": "Estoque do Sem Venda", "sv-previsto": "Estoque Previsto do Sem Venda", "sv-reserva": "Reserva do Sem Venda"
 };
 function relatorioPermitido(reportKey) {
   const tela = RELATORIO_TELA[reportKey];
