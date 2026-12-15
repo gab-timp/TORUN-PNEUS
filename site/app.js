@@ -1231,9 +1231,11 @@ async function registrarLog(tabela, registroId, acao, motivo, descricao) {
 /* ---------------- navigation ---------------- */
 
 function applyViewRestrictions() {
-  // o cartão do relatório de Estoque Previsto some para quem não tem a tela
-  const cartaoPrevisto = document.querySelector('.report-card[data-report="previsto"]');
-  if (cartaoPrevisto) cartaoPrevisto.style.display = viewPermitida("previsto") ? "" : "none";
+  // o cartão de cada relatório some para quem não tem a tela de onde vêm os dados (frete já nasce escondido: fica fora)
+  Object.keys(RELATORIO_TELA).forEach(k => {
+    const cartao = document.querySelector(`.report-card[data-report="${k}"]`);
+    if (cartao && k !== "frete") cartao.style.display = viewPermitida(RELATORIO_TELA[k]) ? "" : "none";
+  });
   document.querySelectorAll(".nav-item").forEach(b => {
     if (b.dataset.view.startsWith("sv-") || b.dataset.view.startsWith("crm-")) return; // Sem Venda e CRM: o acesso é pela permissão própria, não por "telas visíveis"
     // administrador vê todas as telas, mesmo que a própria lista de telas visíveis tenha ficado restrita
@@ -12643,9 +12645,19 @@ function limparImpressaoRelatorio() {
   document.getElementById("reportPrintArea").innerHTML = "";
 }
 
-// Relatório do Estoque Previsto segue a permissão da tela: quem não abre o Estoque Previsto também não gera o relatório.
+// Cada relatório do Varejo segue a permissão da tela de onde vêm os dados: quem não abre a tela também não gera o relatório
+// (nem pelo cartão em Relatórios, nem pelos atalhos de dentro das telas).
+const RELATORIO_TELA = {
+  faturamento: "faturamento", estoque: "estoque", movimentacoes: "movimentacoes", previsto: "previsto",
+  frete: "fretes", precos: "catalogo", credito: "limitecredito", inativos: "clientes"
+};
+const RELATORIO_TELA_NOME = {
+  faturamento: "Faturamento", estoque: "Estoque", movimentacoes: "Movimentações", previsto: "Estoque Previsto",
+  fretes: "Fretes", catalogo: "Catálogo", limitecredito: "Limite de Crédito", clientes: "Clientes"
+};
 function relatorioPermitido(reportKey) {
-  if (reportKey === "previsto" && !viewPermitida("previsto")) { toast("Você não tem acesso ao Estoque Previsto."); return false; }
+  const tela = RELATORIO_TELA[reportKey];
+  if (tela && !viewPermitida(tela)) { toast(`Você não tem acesso a ${RELATORIO_TELA_NOME[tela]}, então não pode gerar este relatório.`); return false; }
   return true;
 }
 
