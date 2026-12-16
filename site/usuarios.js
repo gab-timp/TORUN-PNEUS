@@ -239,6 +239,7 @@ const ADM_SECOES = {
   listas: { titulo: "Listas e opções", sub: "Status do Estoque Previsto e regiões e condições do Catálogo. Item em uso não some: desative e ele deixa de ser oferecido para registros novos." },
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." },
   online: { titulo: "Quem está online", sub: "Quem está com o sistema aberto agora, em qual sistema e tela. Dá pra mandar um aviso só para uma pessoa." },
+  eq: { titulo: "Equipes de representantes", sub: "Monte a equipe de um representante principal com os sub-representantes dele. O principal passa a ver o que os subs fazem; o sub não vê nada do principal." },
   aviso: { titulo: "Aviso geral", sub: "Avisa na hora quem está com o sistema aberto, por exemplo que houve uma atualização e é preciso recarregar a página." }
 };
 const admUi = { secao: "usu", svTab: "vend", lstTab: "previsto_status", seg: "" };
@@ -266,6 +267,7 @@ function admAplicarSecao() {
     });
   }
   if (sec === "rep") admRenderMatriz();
+  if (sec === "eq") admEqAbrir();
   if (sec === "cfg") cfgHistoricoCarregar();
   if (sec === "listas" && typeof listasAoAbrir === "function") listasAoAbrir();
   if (sec === "aviso" && typeof avisosAdminAbrir === "function") avisosAdminAbrir();
@@ -489,6 +491,7 @@ function usrRenderLista() {
   usrRenderPendentes();
   admRenderResumo();
   if (admUi.secao === "rep") admRenderMatriz();
+  if (admUi.secao === "eq" && typeof admEqRender === "function") admEqRender();
   const linhas = usrFiltrar();
   document.getElementById("usrTbody").innerHTML = linhas.map(usrLinhaPessoa).join("");
   const vazio = document.getElementById("usrVazio");
@@ -1243,3 +1246,94 @@ function initMinhaSenha() {
   senhaEl("minhaSenhaMostrar").addEventListener("change", (e) => senhaMostrar(e.target.checked));
   SENHA_CAMPOS.forEach(k => senhaEl(`minhaSenha${k}`).addEventListener("keydown", (e) => { if (e.key === "Enter") senhaSalvar(); }));
 }
+
+/* ---------------- Equipes de representantes (sql/equipes_representantes.sql) ---------------- */
+// equipes_representantes: uma linha por sub (sub_user_id) com o principal (chefe_user_id). Só o administrador grava.
+const admEq = { linhas: [], vazias: [], erro: null, carregou: false };
+
+async function admEqAbrir() {
+  const { data, error } = await sb.from("equipes_representantes").select("sub_user_id, chefe_user_id");
+  admEq.erro = error ? error.message : null;
+  admEq.linhas = error ? [] : (data || []);
+  admEq.carregou = true;
+  admEqRender();
+}
+
+function admEqNome(id) {
+  const u = usrState.lista.find(x => x.user_id === id);
+  return u ? (u.nome || u.email || "(sem nome)") : "(usuário removido)";
+}
+
+function admEqRender() {
+  const box = document.getElementById("admEqLista");
+  if (!box) return;
+  if (admEq.erro) { box.innerHTML = '<div class="note usr-aviso">Não foi possível ler as equipes (rode sql/equipes_representantes.sql no Supabase). Detalhe: ' + escapeHtml(admEq.erro) + "</div>"; return; }
+  const reps = usrState.lista.filter(usrEhRepresentante);
+  const ehSub = new Set(admEq.linhas.map(l => l.sub_user_id));
+  const chefes = Array.from(new Set(admEq.linhas.map(l => l.chefe_user_id).concat(admEq.vazias)));
+  const livres = (chefeId) => reps.filter(u => u.user_id !== chefeId && !ehSub.has(u.user_id) && !chefes.includes(u.user_id));
+  const ordenar = (a, b) => admEqNome(a).localeCompare(admEqNome(b), "pt-BR");
+  if (!chefes.length) { box.innerHTML = '<div class="empty-state">Nenhuma equipe montada ainda. Clique em "Nova equipe".</div>'; return; }
+  box.innerHTML = chefes.sort(ordenar).map(cid => {
+    const subs = admEq.linhas.filter(l => l.chefe_user_id === cid).map(l => l.sub_user_id).sort(ordenar);
+    const opcoes = livres(cid).map(u => `<option value="${escapeAttr(u.user_id)}">${escapeHtml(u.nome || u.email)}</option>`).join("");
+    return `<div class="adm-eq">
+      <div class="usr-pessoa"><div class="usr-av">${escapeHtml(usrIniciais(admEqNome(cid), ""))}</div><div><b>${escapeHtml(admEqNome(cid))}</b> <span class="usr-tag">Principal</span> <span class="muted">${subs.length} sub${subs.length === 1 ? "" : "s"}</span></div>
+        ${subs.length ? "" : `<button type="button" class="btn small outline" data-admeqdesfazer="${escapeAttr(cid)}">Remover equipe</button>`}</div>
+      <div class="adm-eq-subs">${subs.map(s => `<div class="adm-eq-sub"><span>${escapeHtml(admEqNome(s))}</span> <span class="usr-tag">Sub</span><button type="button" class="btn small outline" data-admeqremover="${escapeAttr(s)}">Remover da equipe</button></div>`).join("")}</div>
+      <div class="adm-eq-add"><select id="admEqSel-${escapeAttr(cid)}"><option value="">Adicionar sub-representante…</option>${opcoes}</select>
+        <button type="button" class="btn small outline" data-admeqadd="${escapeAttr(cid)}">Adicionar</button></div></div>`;
+  }).join("");
+}
+
+async function admEqClique(e) {
+  const nova = e.target.closest("#admEqNova");
+  if (nova) {
+    const ocupados = new Set(admEq.linhas.map(l => l.sub_user_id).concat(admEq.linhas.map(l => l.chefe_user_id), admEq.vazias));
+    const reps = usrState.lista.filter(u => usrEhRepresentante(u) && !ocupados.has(u.user_id));
+    if (!reps.length) { toast("Não há representante livre para ser principal de uma nova equipe."); return; }
+    const opcoes = reps.map(u => `<option value="${escapeAttr(u.user_id)}">${escapeHtml(u.nome || u.email)}</option>`).join("");
+    const box = document.getElementById("admEqLista");
+    if (document.getElementById("admEqNovoSel")) return;
+    box.insertAdjacentHTML("afterbegin", `<div class="adm-eq-add" id="admEqNovoBox"><select id="admEqNovoSel"><option value="">Quem é o representante principal?</option>${opcoes}</select><button type="button" class="btn small primary" id="admEqNovoOk">Criar equipe</button></div>`);
+    return;
+  }
+  if (e.target.closest("#admEqNovoOk")) {
+    const v = document.getElementById("admEqNovoSel").value;
+    if (!v) return;
+    admEq.vazias.push(v);
+    admEqRender();
+    return;
+  }
+  const des = e.target.closest("[data-admeqdesfazer]");
+  if (des) { admEq.vazias = admEq.vazias.filter(x => x !== des.dataset.admeqdesfazer); admEqRender(); return; }
+  const add = e.target.closest("[data-admeqadd]");
+  if (add) {
+    const cid = add.dataset.admeqadd;
+    const sel = document.getElementById("admEqSel-" + cid);
+    if (!sel || !sel.value) return;
+    const { error } = await sb.from("equipes_representantes").insert({ sub_user_id: sel.value, chefe_user_id: cid });
+    if (error) { toast("Erro ao adicionar: " + error.message); return; }
+    admEq.linhas.push({ sub_user_id: sel.value, chefe_user_id: cid });
+    admEq.vazias = admEq.vazias.filter(x => x !== cid);
+    admEqRender();
+    return;
+  }
+  const rem = e.target.closest("[data-admeqremover]");
+  if (rem) {
+    const sid = rem.dataset.admeqremover;
+    const linha = admEq.linhas.find(l => l.sub_user_id === sid);
+    const ok = await confirmModal("Remover da equipe?", `${admEqNome(sid)} deixa de ser sub de ${admEqNome(linha.chefe_user_id)}. O principal para de ver o que ele faz; o histórico do sub não muda.`);
+    if (!ok) return;
+    const { error } = await sb.from("equipes_representantes").delete().eq("sub_user_id", sid);
+    if (error) { toast("Erro ao remover: " + error.message); return; }
+    admEq.linhas = admEq.linhas.filter(l => l.sub_user_id !== sid);
+    if (!admEq.linhas.some(l => l.chefe_user_id === linha.chefe_user_id)) admEq.vazias.push(linha.chefe_user_id);
+    admEqRender();
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const c = document.getElementById("admEqCard");
+  if (c) c.addEventListener("click", admEqClique);
+});

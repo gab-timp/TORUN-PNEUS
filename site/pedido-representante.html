@@ -446,6 +446,7 @@
       <div class="note">Andamento dos seus pedidos (somente leitura). Clique num card pra ver os itens. Propostas ainda não confirmadas ficam em Minhas Propostas.</div>
       <div class="search-row">
         <input type="text" id="repEntregasSearch" placeholder="Buscar por NF, pedido, cliente ou transportadora…">
+        <select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select>
         <select id="repEntregasFiltroEtapa">
           <option value="EM_ANDAMENTO" selected>Em andamento</option>
           <option value="">Todas as etapas</option>
@@ -472,6 +473,7 @@
           <button type="button" class="btn" id="repPropAbaDeclinadas" aria-pressed="false">Declinadas</button>
         </div>
         <input type="text" id="repPropostasSearch" placeholder="Buscar por cliente ou número…">
+        <select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select>
         <select id="repPropostasFiltroMotivo" style="display:none;"></select>
       </div>
       <div class="rep-itens-table-wrap">
@@ -521,6 +523,7 @@
       <div class="split-lista">
         <div class="split-lista-head">
           <input type="text" id="repClientesSearch" placeholder="Buscar por nome, CNPJ/CPF, cidade ou UF…">
+          <select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select>
           <div class="note" id="repClientesCount" style="margin-top:6px;"></div>
         </div>
         <div class="split-rows" id="repClientesRows"></div>
@@ -631,6 +634,7 @@
       <h2>Faturamento</h2>
       <div class="note">Minhas vendas e comissão. Pra acompanhar reserva pendente ou anexar arquivo, abra o pedido na aba Entregas.</div>
       <div class="form-row">
+        <div class="field"><label>Vendas de</label><select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select></div>
         <div class="field"><label>Mês</label><select id="repFatMesFiltro"></select></div>
         <div class="field grow"><label>Buscar</label><input type="text" id="repFatSearch" placeholder="Cliente, NF ou pedido…"></div>
         <div class="field">
@@ -688,7 +692,7 @@
           <div class="rep-dash-eyebrow">Meu desempenho</div>
           <h2 id="repDashSaudacao" style="margin:4px 0 0;">Olá</h2>
         </div>
-        <select id="repDashMesFiltro"></select>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select><select id="repDashMesFiltro"></select></div>
       </div>
 
       <div class="rep-dash-card rep-cred-aviso ruim" id="repDashCreditoCard" style="display:none;" role="status">
@@ -990,6 +994,6 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="seletor-padrao.js?v=2"></script>
-<script src="pedido-representante.js?v=93"></script>
+<script src="pedido-representante.js?v=94"></script>
 </body>
 </html>

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipes de representantes (mockup)</title>
+<meta name="claude:search" content="Mockup de duas telas de um sistema de estoque e vendas de pneus: a tela de administração onde se monta a equipe de um representante com sub-representantes, e a visão do portal do representante principal com as vendas, comissões, pedidos e clientes da equipe. Nomes e valores são exemplos.">
+<style>
+:root{--ink:#1A1A1A;--soft:#6B6B6B;--paper:#F5F5F3;--surface:#fff;--line:#E4E2DC;--line-strong:#C9C6BC;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;--blue:#2563EB;--blue-pale:#DBEAFE;--ok:#15803D;--ok-pale:#DCFCE7;--sub:#FAFAF8;--btn-on:#1A1A1A;--btn-on-ink:#fff;color-scheme:light}
+:root[data-theme="dark"]{--ink:#EDEDED;--soft:#A0A0A0;--paper:#101010;--surface:#1C1C1C;--line:#2C2C2C;--line-strong:#5A5A5A;--orange-pale:#3A2514;--orange-deep:#FF8A4C;--blue:#8DB4FF;--blue-pale:#182236;--ok:#4ADE80;--ok-pale:#12291A;--sub:#171717;--btn-on:#EDEDED;--btn-on-ink:#101010;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.45;padding:20px 16px 50px}
+.wrap{max-width:960px;margin:0 auto}
+button,select{font:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.soft{color:var(--soft)}
+.exemplo{font-size:12px;color:var(--soft);margin-bottom:14px}
+.tabs{display:flex;gap:6px;margin-bottom:16px}
+.tabs button{color:var(--ink);border:1px solid var(--line-strong);background:var(--surface);border-radius:99px;padding:6px 16px;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--btn-on);color:var(--btn-on-ink);border-color:var(--btn-on)}
+h1{margin:0 0 4px;font-size:20px;padding-left:12px;border-left:4px solid var(--orange)}
+.sub{padding-left:16px;margin-bottom:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
+.card-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.card-h h2{margin:0;font-size:14px}
+.btn{color:var(--ink);border:1px solid var(--line-strong);background:var(--surface);border-radius:7px;padding:6px 12px;font-weight:600}
+.btn:hover{border-color:var(--orange);color:var(--orange-deep)}
+.btn.pri{background:var(--orange);border-color:var(--orange);color:#fff}
+.btn.peq{padding:3px 9px;font-size:12px}
+.equipe{padding:14px 18px;border-top:1px solid var(--line)}
+.equipe:first-of-type{border-top:0}
+.chefe{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.av{width:30px;height:30px;border-radius:50%;background:var(--orange-pale);color:var(--orange-deep);display:grid;place-items:center;font-weight:700;font-size:12px;flex:0 0 auto}
+.av.s{background:var(--blue-pale);color:var(--blue)}
+.subs{margin-left:40px;display:grid;gap:6px}
+.sublin{display:flex;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--line);border-radius:8px}
+.sublin .nome{flex:1;font-weight:600}
+.add{margin-left:40px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+select{padding:6px 10px;border:1px solid var(--line-strong);border-radius:7px;background:var(--surface);color:var(--ink);min-width:230px}
+.tag{font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--blue-pale);color:var(--blue)}
+.tag.ok{background:var(--ok-pale);color:var(--ok)}
+.dica{padding:12px 18px;color:var(--soft);font-size:12px;border-top:1px solid var(--line);background:var(--sub);border-radius:0 0 10px 10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;padding:14px 18px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.kpi b{display:block;font-size:19px;margin-top:2px}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--surface);color:var(--ink);padding:6px 14px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--btn-on);color:var(--btn-on-ink)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 18px;border-top:1px solid var(--line);white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);border-top:0;background:var(--sub)}
+td.n,th.n{text-align:right}
+.scroll{overflow-x:auto}
+.nota{margin:10px 0 0;font-size:12px;color:var(--soft)}
+.pane[hidden]{display:none}
+.regras{margin:0;padding:12px 18px 14px 36px;color:var(--ink)}
+.regras li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="exemplo">Mockup com nomes e valores de exemplo. Nada aqui grava dados. <button class="btn peq" id="tema">Tema: claro</button></div>
+<div class="tabs" role="tablist">
+  <button role="tab" aria-selected="true" data-t="adm">1. Administração: Equipes</button>
+  <button role="tab" aria-selected="false" data-t="rep">2. Portal do representante principal</button>
+  <button role="tab" aria-selected="false" data-t="sub">3. Portal do sub-representante</button>
+</div>
+
+<section class="pane" id="p-adm">
+  <h1>Equipes de representantes</h1>
+  <div class="sub soft">Escolha quem é o representante principal e quais logins são os subs dele. O principal passa a ver o que os subs fazem; o sub não vê nada do principal.</div>
+  <div class="card">
+    <div class="card-h"><h2>Equipes montadas</h2><button class="btn pri" id="novaEq">+ Nova equipe</button></div>
+    <div id="equipes"></div>
+    <div class="dica">Um sub só pode ter UM responsável. Só aparecem na lista de subs logins de representante que ainda não são sub de ninguém e não são principais de outra equipe.</div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Como funciona</h2></div>
+    <ul class="regras">
+      <li>O principal enxerga vendas, comissão, pedidos, propostas e clientes dos subs, <b>somente leitura</b>.</li>
+      <li>O sub continua com o login e o portal dele, igual hoje, sem nenhum dado do principal.</li>
+      <li>Tirar um sub da equipe corta o acesso do principal na hora; o histórico do sub não muda.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="pane" id="p-rep" hidden>
+  <h1>Meu desempenho <span class="tag">Carlos Mendes</span></h1>
+  <div class="sub soft">Visão do representante principal. Aparece o seletor porque ele tem equipe.</div>
+  <div class="card">
+    <div class="card-h"><h2>Dezembro/26</h2>
+      <div class="seg" id="seg"><button aria-pressed="true" data-v="tudo">Tudo</button><button aria-pressed="false" data-v="meu">Só minhas</button><button aria-pressed="false" data-v="eq">Só da equipe</button></div></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="scroll"><table>
+      <thead><tr><th>Data</th><th>Cliente</th><th>Vendedor</th><th class="n">Pneus</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead>
+      <tbody id="vendas"></tbody></table></div>
+    <div class="dica">Pedidos, propostas e clientes dos subs também aparecem em Status do Pedido, Pré-vendas e Clientes, com a coluna "Vendedor" e o mesmo filtro. Telas da equipe são só para consulta.</div>
+  </div>
+</section>
+
+<section class="pane" id="p-sub" hidden>
+  <h1>Meu desempenho <span class="tag">Ana Paula Reis</span></h1>
+  <div class="sub soft">Visão do sub-representante: igual a hoje. Sem seletor de equipe e sem nenhum dado do Carlos.</div>
+  <div class="card">
+    <div class="card-h"><h2>Dezembro/26</h2></div>
+    <div class="kpis"><div class="kpi"><span class="soft">Vendas</span><b>R$ 41.800,00</b></div><div class="kpi"><span class="soft">Comissão</span><b>R$ 836,00</b></div><div class="kpi"><span class="soft">Pneus</span><b>96</b></div></div>
+    <div class="scroll"><table><thead><tr><th>Data</th><th>Cliente</th><th class="n">Pneus</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead>
+    <tbody><tr><td>12/12</td><td>Auto Center Silva</td><td class="n">40</td><td class="n">R$ 18.400,00</td><td class="n">R$ 368,00</td></tr><tr><td>09/12</td><td>Pneus do Sul</td><td class="n">56</td><td class="n">R$ 23.400,00</td><td class="n">R$ 468,00</td></tr></tbody></table></div>
+  </div>
+</section>
+</div>
+
+<script>
+var equipes=[
+ {chefe:"Carlos Mendes",subs:["Ana Paula Reis","Rafael Souza"]},
+ {chefe:"Juliana Prado",subs:["Marcos Lima"]}
+];
+var livres=["Beatriz Campos","Diego Alves","Fernanda Rocha"];
+function pr(n){return n.split(" ").map(function(p){return p[0]}).slice(0,2).join("")}
+function draw(){
+  var h="";
+  equipes.forEach(function(e,i){
+    h+='<div class="equipe"><div class="chefe"><span class="av">'+pr(e.chefe)+'</span><b>'+e.chefe+'</b><span class="tag ok">Principal</span><span class="soft">'+e.subs.length+' sub'+(e.subs.length>1?'s':'')+'</span></div><div class="subs">';
+    e.subs.forEach(function(s,j){h+='<div class="sublin"><span class="av s">'+pr(s)+'</span><span class="nome">'+s+'</span><span class="tag">Sub</span><button class="btn peq" data-rm="'+i+','+j+'">Remover da equipe</button></div>'});
+    h+='</div><div class="add"><select id="sel'+i+'"><option value="">Adicionar sub-representante...</option>'+livres.map(function(l){return '<option>'+l+'</option>'}).join("")+'</select><button class="btn" data-add="'+i+'">Adicionar</button></div></div>';
+  });
+  document.getElementById("equipes").innerHTML=h;
+}
+document.getElementById("equipes").addEventListener("click",function(ev){
+  var r=ev.target.dataset.rm,a=ev.target.dataset.add;
+  if(r){var p=r.split(",");var n=equipes[p[0]].subs.splice(p[1],1)[0];livres.push(n);draw()}
+  if(a!==undefined){var s=document.getElementById("sel"+a);if(s.value){equipes[a].subs.push(s.value);livres.splice(livres.indexOf(s.value),1);draw()}}
+});
+document.getElementById("novaEq").onclick=function(){if(livres.length>1){equipes.push({chefe:livres.shift(),subs:[]});draw()}};
+draw();
+document.getElementById("tema").onclick=function(){var d=document.documentElement;var e=d.dataset.theme=="dark";if(e)delete d.dataset.theme;else d.dataset.theme="dark";this.textContent="Tema: "+(e?"claro":"escuro")};
+
+var V=[
+ ["14/12","Transportes Oliveira","Carlos Mendes",60,27600,552,0],
+ ["12/12","Auto Center Silva","Ana Paula Reis",40,18400,368,1],
+ ["11/12","Frota Norte","Rafael Souza",32,15200,304,1],
+ ["10/12","Pneus Mineiro","Carlos Mendes",24,11040,276,0],
+ ["09/12","Pneus do Sul","Ana Paula Reis",56,23400,468,1]
+];
+function brl(v){return "R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2})}
+function vendas(f){
+  var l=V.filter(function(v){return f=="tudo"||(f=="eq"?v[6]:!v[6])});
+  var t=l.reduce(function(a,v){return[a[0]+v[3],a[1]+v[4],a[2]+v[5]]},[0,0,0]);
+  document.getElementById("kpis").innerHTML='<div class="kpi"><span class="soft">Vendas</span><b>'+brl(t[1])+'</b></div><div class="kpi"><span class="soft">Comissão</span><b>'+brl(t[2])+'</b></div><div class="kpi"><span class="soft">Pneus</span><b>'+t[0]+'</b></div>';
+  document.getElementById("vendas").innerHTML=l.map(function(v){return '<tr><td>'+v[0]+'</td><td>'+v[1]+'</td><td>'+v[2]+(v[6]?' <span class="tag">Sub</span>':'')+'</td><td class="n">'+v[3]+'</td><td class="n">'+brl(v[4])+'</td><td class="n">'+brl(v[5])+'</td></tr>'}).join("");
+}
+vendas("tudo");
+document.getElementById("seg").addEventListener("click",function(ev){
+  var b=ev.target.closest("button");if(!b)return;
+  this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});vendas(b.dataset.v);
+});
+document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){
+  document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===b)});
+  ["adm","rep","sub"].forEach(function(k){document.getElementById("p-"+k).hidden=(k!==b.dataset.t)});
+}});
+</script>
+</body>
+</html>

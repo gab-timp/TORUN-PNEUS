@@ -8,6 +8,10 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 let currentUser = null;
 let currentUserNome = "";
+// Equipe (sql/equipes_representantes.sql): subs deste representante principal. Só leitura. Sem o SQL rodado fica vazia.
+let equipeRep = [];            // [{ user_id, nome, nomes: [minúsculos] }]
+let vinculosEquipeRep = [];    // nomes de clientes vinculados aos subs
+let escopoEquipeRep = "tudo";  // "tudo" | "meu" | "eq"
 let nomesApelidosRep = []; // outras grafias do nome do representante nas vendas (minúsculas)
 let produtos = [];
 let produtosPrecos = [];
@@ -711,6 +715,10 @@ async function afterLogin() {
     const { data: nomesRpc, error: erroNomes } = await sb.rpc("meus_nomes_representante");
     nomesApelidosRep = erroNomes || !Array.isArray(nomesRpc) ? [] : nomesRpc.map(n => String(n).trim().toLowerCase());
   } catch (_) { nomesApelidosRep = []; }
+  try {
+    const { data: eqRpc, error: erroEq } = await sb.rpc("minha_equipe");
+    equipeRep = erroEq || !Array.isArray(eqRpc) ? [] : eqRpc.map(r => ({ user_id: r.user_id, nome: r.nome, nomes: (r.nomes || []).map(n => String(n).trim().toLowerCase()) }));
+  } catch (_) { equipeRep = []; }
   // telefone e foto do perfil: consulta à parte e tolerante (se falhar, só fica sem foto)
   const { data: perfilExtra } = await sb.from("user_roles").select("telefone, avatar_path, pode_acessar_sem_venda").eq("user_id", currentUser.id).maybeSingle();
   currentUserTelefone = (perfilExtra && perfilExtra.telefone) || "";
@@ -738,13 +746,14 @@ async function afterLogin() {
     sb.from("configuracoes_site").select("proposta_validade_dias, estoque_baixo_limite").maybeSingle(),
     // clientes vinculados a este representante (sql/clientes_representantes.sql); o escritório com portal lê a tabela
     // inteira, por isso o filtro por user_id
-    sb.from("clientes_representantes").select("cliente").eq("user_id", currentUser.id),
+    sb.from("clientes_representantes").select("cliente, user_id").in("user_id", [currentUser.id].concat(equipeRep.map(m => m.user_id))),
     // listas editáveis (sql/listas_opcoes.sql e listas_opcoes_catalogo.sql): status do Estoque Previsto, regiões e condições do
     // Catálogo. Sem a tabela ainda, valem as listas padrão do código
     sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao"]).then(r => r, () => ({ data: null, error: true }))
   ]);
   // sem a tabela ainda (SQL não rodado): cai no histórico de vendas/pedidos, como era antes
-  vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).map(r => r.cliente);
+  vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).filter(r => r.user_id === currentUser.id).map(r => r.cliente);
+  vinculosEquipeRep = vinculosRes.error ? [] : (vinculosRes.data || []).filter(r => r.user_id !== currentUser.id).map(r => r.cliente);
   if (produtosRes.error) toast("Erro ao carregar produtos.");
   if (precosRes.error) toast("Erro ao carregar tabela de preços.");
   if (movimentosRes.error) toast("Erro ao carregar movimentações de estoque.");
@@ -795,6 +804,7 @@ async function afterLogin() {
   initRepEntregas();
   initRepEstoquePrevisto();
   initRepClientes();
+  initEscopoEquipeRep();
   initPreCadastroForm();
   initThemeToggle();
   initMinhasConfiguracoes();
@@ -1724,7 +1734,7 @@ function renderRepFaturamento() {
       return `
         <tr>
           <td class="mono">${formatDateBR(v.data)}</td>
-          <td>${escapeHtml(v.cliente)}</td>
+          <td>${escapeHtml(v.cliente)}${v.da_equipe ? `<div class="note" style="margin:0;">Vendedor: ${escapeHtml(v.vendedor_equipe)} (sub)</div>` : ""}</td>
           <td class="mono">${nfHtml}${v.numero_pedido ? `<div class="note" style="margin:0;">Ped. ${escapeHtml(v.numero_pedido)}</div>` : ""}</td>
           <td class="num mono">${fmt(v.quantidade_pneus)}</td>
           <td class="num mono">${formatMoney(v.valor_venda)}</td>
@@ -3419,14 +3429,58 @@ function minhasVendas() {
   const sou = (n) => nomes.has((n || "").trim().toLowerCase());
   const minhas = [];
   vendas.forEach(v => {
-    if (sou(v.vendedor)) { minhas.push(v); return; }
+    if (sou(v.vendedor)) { if (escopoEquipeRep !== "eq") minhas.push(v); return; }
     const sub = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).find(x => sou(x.nome));
-    if (sub) minhas.push({ ...v, comissao: Number(sub.valor) || 0, sou_sub: true });
+    if (sub) { if (escopoEquipeRep !== "eq") minhas.push({ ...v, comissao: Number(sub.valor) || 0, sou_sub: true }); return; }
+    // venda de alguém da minha equipe (o banco só entrega a venda se ele for meu sub)
+    if (equipeRep.length && escopoEquipeRep !== "meu") {
+      const norm = (n) => (n || "").trim().toLowerCase();
+      const membro = equipeRep.find(m => m.nomes.includes(norm(v.vendedor)));
+      if (membro) { minhas.push({ ...v, da_equipe: true, vendedor_equipe: membro.nome }); return; }
+      const subV = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).map(x => ({ x, m: equipeRep.find(m => m.nomes.includes(norm(x.nome))) })).find(p => p.m);
+      if (subV) minhas.push({ ...v, comissao: Number(subV.x.valor) || 0, da_equipe: true, vendedor_equipe: subV.m.nome });
+    }
   });
   return minhas;
 }
 
 let repDashMesAtual = null;
+
+// Pedido/proposta que é de alguém da minha equipe (e não meu). O banco já só entrega os meus e os dos meus subs.
+function entregaDaEquipeRep(e) {
+  if (!equipeRep.length) return false;
+  if (e.created_by === currentUser.id) return false;
+  const v = (e.vendedor || "").trim().toLowerCase();
+  if (v && (v === (currentUserNome || "").trim().toLowerCase() || nomesApelidosRep.includes(v))) return false;
+  return equipeRep.some(m => m.user_id === e.created_by || (v && m.nomes.includes(v)));
+}
+function entregaNoEscopoRep(e) {
+  if (!equipeRep.length || escopoEquipeRep === "tudo") return true;
+  return escopoEquipeRep === "eq" ? entregaDaEquipeRep(e) : !entregaDaEquipeRep(e);
+}
+function nomeDoSubRep(e) {
+  const v = (e.vendedor || "").trim().toLowerCase();
+  const m = equipeRep.find(x => x.user_id === e.created_by || (v && x.nomes.includes(v)));
+  return m ? m.nome : "";
+}
+// seletor "Tudo / Só minhas / Só da equipe": só aparece para quem tem equipe; um só estado para o portal inteiro
+function rotuloEscopoEquipeRep() {
+  return `<option value="tudo">Tudo (minhas e da equipe)</option><option value="meu">Só minhas</option><option value="eq">Só da equipe</option>`;
+}
+function initEscopoEquipeRep() {
+  const sels = Array.from(document.querySelectorAll(".rep-escopo-equipe"));
+  sels.forEach(sel => {
+    sel.innerHTML = rotuloEscopoEquipeRep();
+    sel.value = escopoEquipeRep;
+    const campo = sel.closest(".field") || sel;
+    campo.style.display = equipeRep.length ? "" : "none";
+    sel.addEventListener("change", () => {
+      escopoEquipeRep = sel.value;
+      sels.forEach(o => { o.value = escopoEquipeRep; });
+      renderRepDashboard(); renderRepFaturamento(); renderRepEntregas(); renderRepPropostas(); renderRepClientesLista();
+    });
+  });
+}
 
 function formatMesLabel(mesIso) {
   const nomes = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -3526,12 +3580,12 @@ function buildEvolucaoSvg(pontos, ano) {
 // Propostas do mês escolhido: enviadas (nasceram como proposta no mês), confirmadas e declinadas (pela data da decisão),
 // aguardando (todas as que estão em Pré-venda agora). Conversão = confirmadas ÷ (confirmadas + declinadas).
 function renderRepDashPropostas(mes) {
-  const todas = entregas.concat(propostasDeclinadas);
+  const todas = entregas.concat(propostasDeclinadas).filter(entregaNoEscopoRep);
   const noMes = (iso) => (iso || "").slice(0, 7) === mes;
   const enviadas = todas.filter(e => e.nasceu_proposta && noMes(e.data)).length;
   const confirmadas = todas.filter(e => e.confirmada_em && noMes(e.confirmada_em)).length;
-  const declinadasMes = propostasDeclinadas.filter(e => noMes(e.declinada_em));
-  const aguardando = entregas.filter(e => e.etapa === "PRE_VENDA").length;
+  const declinadasMes = propostasDeclinadas.filter(e => noMes(e.declinada_em) && entregaNoEscopoRep(e));
+  const aguardando = entregas.filter(e => e.etapa === "PRE_VENDA" && entregaNoEscopoRep(e)).length;
   const decididas = confirmadas + declinadasMes.length;
   const conversao = decididas ? Math.round((confirmadas / decididas) * 100) + "%" : "—";
   const valorDeclinado = declinadasMes.reduce((a, e) => a + totalItensRep(e), 0);
@@ -3806,6 +3860,7 @@ function repEntregaCardHtml(e) {
         <span class="kanban-card-tag" style="background:${cor.pale}; color:${cor.deep}; border-color:${cor.accent};">${escapeHtml(ETAPA_LABEL[e.etapa] || e.etapa || "—")}</span>
       </div>
       <div class="kanban-card-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
+      ${entregaDaEquipeRep(e) ? `<div class="note" style="margin:2px 0 0;">Sub: ${escapeHtml(nomeDoSubRep(e))}</div>` : ""}
       ${creditoSeloRep(e)}
       ${e.reserva_status === "pendente" ? `<span class="kanban-card-tag reserva" style="margin-top:6px; display:inline-block;">RESERVA</span>` : ""}
       ${itensHtml ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
@@ -3830,7 +3885,7 @@ function renderRepEntregas() {
   const search = (document.getElementById("repEntregasSearch").value || "").trim().toLowerCase();
   const filtroEtapa = document.getElementById("repEntregasFiltroEtapa").value;
   // proposta ainda em Pré-venda não é pedido em andamento: fica em Minhas Propostas
-  let rows = entregas.filter(e => e.etapa !== "PRE_VENDA");
+  let rows = entregas.filter(e => e.etapa !== "PRE_VENDA" && entregaNoEscopoRep(e));
   if (filtroEtapa === "EM_ANDAMENTO") rows = rows.filter(e => e.etapa !== "FINALIZADOS");
   else if (filtroEtapa) rows = rows.filter(e => e.etapa === filtroEtapa);
   if (search) {
@@ -4229,8 +4284,18 @@ let saldoEmAbertoPorCliente = {};
 // aprova o pré-cadastro dele, ou pelo vínculo em massa do histórico.
 let vinculosClientesRep = null;
 
+// todos os clientes que o portal precisa carregar (meus e da equipe), sem olhar o seletor
+function todosClientesNomesRep() {
+  const base = escopoEquipeRep;
+  escopoEquipeRep = "tudo";
+  const nomes = meusClientesNomes();
+  escopoEquipeRep = base;
+  return nomes;
+}
 function meusClientesNomes() {
-  if (vinculosClientesRep) return vinculosClientesRep.slice();
+  const daEquipe = vinculosEquipeRep.concat(equipeRep.length ? minhasVendas().filter(v => v.da_equipe && v.cliente).map(v => v.cliente) : []);
+  if (escopoEquipeRep === "eq") return Array.from(new Set(daEquipe));
+  if (vinculosClientesRep) return Array.from(new Set(vinculosClientesRep.concat(escopoEquipeRep === "tudo" ? daEquipe : [])));
   const meuNome = (currentUserNome || "").trim().toLowerCase();
   const nomes = new Set();
   minhasVendas().forEach(v => { if (v.cliente) nomes.add(v.cliente); });
@@ -4241,7 +4306,7 @@ function meusClientesNomes() {
 }
 
 async function carregarClientesDetalhadosRep() {
-  const nomes = meusClientesNomes();
+  const nomes = todosClientesNomesRep();
   if (!nomes.length) { clientesDetalhadosRep = []; saldoEmAbertoPorCliente = {}; return; }
   const [detalhesRes, saldosRes, pedidosRes] = await Promise.all([
     sb.from("clientes")
@@ -5064,7 +5129,7 @@ function resumoItensRep(e) {
 function renderRepPropostas() {
   const thead = document.getElementById("repPropostasThead");
   if (!thead) return;
-  const aguardando = entregas.filter(e => e.etapa === "PRE_VENDA");
+  const aguardando = entregas.filter(e => e.etapa === "PRE_VENDA" && entregaNoEscopoRep(e));
   const badge = document.getElementById("repNavPropostasBadge");
   badge.textContent = aguardando.length;
   badge.style.display = aguardando.length ? "" : "none";
@@ -5079,7 +5144,7 @@ function renderRepPropostas() {
   }
 
   const busca = (document.getElementById("repPropostasSearch").value || "").trim().toLowerCase();
-  let rows = (ehAguardando ? aguardando : propostasDeclinadas.slice())
+  let rows = (ehAguardando ? aguardando : propostasDeclinadas.filter(entregaNoEscopoRep))
     .filter(e => !busca || [e.numero_pedido, e.cliente].join(" ").toLowerCase().includes(busca));
   if (!ehAguardando && selMotivo.value) rows = rows.filter(e => e.declinada_motivo === selMotivo.value);
   rows.sort((a, b) => ((ehAguardando ? b.data : b.declinada_em) || "").localeCompare((ehAguardando ? a.data : a.declinada_em) || ""));
@@ -5090,7 +5155,7 @@ function renderRepPropostas() {
 
   document.getElementById("repPropostasTbody").innerHTML = rows.map(e => {
     const total = totalItensRep(e);
-    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}</td>`;
+    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Sub: ${escapeHtml(nomeDoSubRep(e))}</div>` : ""}</td>`;
     const itens = `<td>${resumoItensRep(e)}</td><td class="num mono">${total ? formatMoney(total) : "—"}</td>`;
     if (!ehAguardando) {
       return `<tr>${base}<td>${e.declinada_em ? formatDateBR(e.declinada_em.slice(0, 10)) : "—"}</td>${itens}
@@ -5109,7 +5174,7 @@ function renderRepPropostas() {
            <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : ""}>Confirmar</button>
            <button type="button" class="btn small danger" data-propdec="${escapeHtml(e.id)}">Declinar</button>
          </div>`
-      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">Lançada pelo escritório</div>`;
+      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">${entregaDaEquipeRep(e) ? "Lançada por " + escapeHtml(nomeDoSubRep(e)) + " (sub)" : "Lançada pelo escritório"}</div>`;
     return `<tr>${base}<td>${formatDateBR(e.data)}</td>${itens}<td>${estoque}</td><td>${acoes}</td></tr>`;
   }).join("");
 
