@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="maiusculo-padrao.js"></script>
+<title>TORUN PNEUS · Pedido de Compra</title>
+<script>
+(function(){
+  try{
+    var t = localStorage.getItem("torun_theme_v1");
+    if(t === "light" || t === "dark"){ document.documentElement.setAttribute("data-theme", t); }
+  }catch(e){}
+})();
+</script>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="usuarios.css">
+<link rel="stylesheet" href="maiusculo-visual.css">
+<link rel="stylesheet" href="pedido-representante.css">
+<link rel="stylesheet" href="avisos-sistema.css">
+<script src="fake-supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+<div id="mockBar" style="position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;background:#111;color:#fff;border-radius:99px;padding:6px 8px 6px 16px;display:flex;gap:6px;align-items:center;font:600 12px Inter,system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)">
+  <span style="opacity:.7">Mockup · entrar como:</span>
+  <button data-r="" style="font:inherit;border:0;border-radius:99px;padding:6px 12px;cursor:pointer">Carlos (principal)</button>
+  <button data-r="sub" style="font:inherit;border:0;border-radius:99px;padding:6px 12px;cursor:pointer">Ana (sub)</button>
+  <button data-r="sub2" style="font:inherit;border:0;border-radius:99px;padding:6px 12px;cursor:pointer">Rafael (sub)</button>
+</div>
+<script>
+(function(){var cur=window.__MOCKUP_ROLE==="sub"?"sub":window.__MOCKUP_ROLE==="sub2"?"sub2":"";
+document.querySelectorAll("#mockBar button").forEach(function(b){var on=b.dataset.r===cur;b.style.background=on?"#FF6A13":"#2b2b2b";b.style.color="#fff";
+b.onclick=function(){if(b.dataset.r===cur)return;location.hash=b.dataset.r;location.reload();};});})();
+</script>
+
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+      <g id="i-bell" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 2.5c-3 0-4.4 2.3-4.4 5.4 0 4.4-1.6 5-1.6 5.6 0 .5.5.9 1 .9h10c.5 0 1-.4 1-.9 0-.6-1.6-1.2-1.6-5.6 0-3.1-1.4-5.4-4.4-5.4Z"/>
+        <path d="M8.2 16.6a1.9 1.9 0 0 0 3.6 0"/>
+      </g>
+      <g id="i-close" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></g>
+      <g id="i-camera" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h2.4L7 4.5h6L14.6 7H17a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="10" cy="11" r="3"/></g>
+      <g id="i-user" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="6.7" r="3.2"/><path d="M3.3 16.5c.7-3.5 2.9-5.3 6.7-5.3s6 1.8 6.7 5.3"/></g>
+      <g id="i-lock" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></g>
+      <g id="i-palette" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5a7.5 7.5 0 1 0 0 15c1 0 1.6-.7 1.6-1.5 0-.4-.2-.7-.4-1-.2-.3-.4-.6-.4-1 0-.8.6-1.4 1.4-1.4h1.5A3.3 3.3 0 0 0 17 9.3C17 5.5 13.9 2.5 10 2.5Z"/><circle cx="6" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="9" cy="5.5" r=".9" fill="currentColor" stroke="none"/><circle cx="13" cy="6.5" r=".9" fill="currentColor" stroke="none"/></g>
+    <g id="i-image" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="3.5" width="15" height="13" rx="2"/><circle cx="7.3" cy="8" r="1.5"/><path d="m4 15 4.3-4.3a1.5 1.5 0 0 1 2.1 0L16 16"/>
+    </g>
+    <g id="i-pencil" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12.3 3.3 16.7 7.7 7 17.4 2.5 18l.6-4.5Z"/><path d="M10.9 4.7 15.3 9.1"/></g>
+    <g id="i-dashboard" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.6"/><rect x="11" y="2.5" width="6.5" height="6.5" rx="1.6"/>
+      <rect x="2.5" y="11" width="6.5" height="6.5" rx="1.6"/><rect x="11" y="11" width="6.5" height="6.5" rx="1.6"/>
+    </g>
+    <g id="i-invoice" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 2.5h7l3.5 3.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5Z"/><path d="M12 2.5V6h3.5"/><path d="M6.7 10h6.6M6.7 12.7h6.6M6.7 15h4.2"/>
+    </g>
+    <g id="i-truck" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.5 5.5h8V14h-8z"/><path d="M10.5 8h3.3L16 10.4V14h-5.5z"/><circle cx="6" cy="15.3" r="1.4"/><circle cx="13.5" cy="15.3" r="1.4"/>
+    </g>
+    <g id="i-users" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="7.2" cy="6.5" r="2.6"/><path d="M2.3 16c.6-3 2.4-4.6 4.9-4.6s4.3 1.6 4.9 4.6"/>
+      <circle cx="14" cy="7.3" r="2"/><path d="M13 11.6c2 .1 3.3 1.6 3.8 3.9"/>
+    </g>
+    <g id="i-report" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="2.5" width="14" height="15" rx="2"/><path d="M6.5 12v2.5M10 9v5.5M13.5 6.5v8"/>
+    </g>
+    <g id="i-calendar" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2.5" y="4" width="15" height="13.5" rx="2.4"/><path d="M2.5 8h15M6 2.3v3.2M14 2.3v3.2"/><path d="M6.3 11.3h1.6M9.2 11.3h1.6M12.1 11.3h1.6"/>
+    </g>
+  </defs>
+</svg>
+
+<div class="login-screen" id="loginScreen">
+  <form class="login-box" id="formLogin">
+    <img src="assets/logo-light.png" alt="Torun Pneus" class="login-logo">
+    <h1>Pedido de Compra</h1>
+    <div class="sub">Acesso exclusivo para representantes.</div>
+    <div class="login-fields">
+      <div class="field">
+        <label>E-mail</label>
+        <input type="email" id="loginEmail" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label>Senha</label>
+        <input type="password" id="loginSenha" autocomplete="current-password" required>
+      </div>
+    </div>
+    <div class="login-erro" id="loginErro" style="display:none;"></div>
+    <button type="submit" class="btn primary">Entrar</button>
+  </form>
+</div>
+
+<div class="login-screen" id="loadingScreen" style="display:none;">
+  <div class="loading-box">
+    <img src="assets/logo-dark.png" alt="Torun Pneus" class="login-logo">
+    <div class="loading-spinner"></div>
+    <div class="sub">Carregando...</div>
+  </div>
+</div>
+
+<div id="repShell" class="shell" style="display:none;">
+
+  <button type="button" class="mobile-topbar-btn" id="repMobileMenuBtn" aria-label="Abrir menu">☰</button>
+  <div class="mobile-menu-backdrop" id="repMobileMenuBackdrop"></div>
+
+  <aside class="sidebar" id="repSidebar">
+    <div class="brand">
+      <img src="assets/logo-dark.png" alt="Torun Pneus" class="brand-logo">
+      <span class="brand-sub">Pedido de Compra</span>
+    </div>
+
+    <nav class="nav">
+      <button type="button" class="nav-item active" data-reptab="dashboard">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-dashboard"/></svg> Meu Desempenho
+      </button>
+      <button type="button" class="nav-item" data-reptab="pedido">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-invoice"/></svg> Novo Pedido
+      </button>
+      <button type="button" class="nav-item" data-reptab="proposta">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-invoice"/></svg> Nova Proposta
+      </button>
+      <button type="button" class="nav-item" data-reptab="catalogo">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-image"/></svg> Catálogo
+      </button>
+      <button type="button" class="nav-item" data-reptab="relatorios">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Relatórios
+      </button>
+      <button type="button" class="nav-item" data-reptab="entregas">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-truck"/></svg> Status do Pedido
+      </button>
+      <button type="button" class="nav-item" data-reptab="propostas">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Minhas Propostas
+        <span class="nav-badge" id="repNavPropostasBadge" style="display:none;"></span>
+      </button>
+      <button type="button" class="nav-item" data-reptab="estoqueprevisto">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-calendar"/></svg> Estoque Previsto
+      </button>
+      <button type="button" class="nav-item" data-reptab="clientes">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-users"/></svg> Clientes
+      </button>
+      <button type="button" class="nav-item" data-reptab="precadastro">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-users"/></svg> Pré-cadastro de Cliente
+      </button>
+      <button type="button" class="nav-item" data-reptab="faturamento">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-report"/></svg> Faturamento
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="theme-toggle">
+        <button type="button" class="theme-opt" data-theme-choice="light" title="Modo claro">○</button>
+        <button type="button" class="theme-opt" data-theme-choice="dark" title="Modo escuro">●</button>
+        <button type="button" class="theme-opt" data-theme-choice="system" title="Modo do sistema">◐</button>
+      </div>
+      <button type="button" class="rep-perfil" id="repPerfil" title="Minhas configurações" aria-label="Minhas configurações"><span class="rep-perfil-av" id="repPerfilAvatar"></span><span class="rep-perfil-txt"><b id="repNomeVendedor"></b><small>Representante</small></span></button>
+      <a class="ghost-btn rep-trocar-sistema" id="btnTrocarSistemaRep" href="./?escolher=1" style="display:none;">⇄ Trocar de sistema</a>
+      <button type="button" class="ghost-btn" id="btnLogoutRep">⎋ Sair</button>
+    </div>
+  </aside>
+
+  <div class="rep-main">
+
+  <div class="rep-page rep-tab-content" id="repTabPedido" style="display:none;">
+    <form id="formPedidoRepresentante" class="rep-doc" novalidate>
+
+      <div class="note" id="repEdicaoBanner" style="display:none; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <span id="repEdicaoBannerTexto"></span>
+        <button type="button" class="btn small outline" id="btnCancelarEdicaoRep">Cancelar edição</button>
+      </div>
+
+      <div class="rep-doc-header">
+        <img src="assets/logo-dark.png" alt="Torun Pneus" class="rep-doc-logo">
+        <div class="rep-doc-title">
+          <div class="rep-doc-title-label" id="repDocTituloLabel">PEDIDO DE COMPRA</div>
+          <div class="rep-doc-numero">N° <span id="repNumeroPedido">a gerar</span></div>
+        </div>
+        <div class="rep-doc-data-box">
+          <div class="rep-doc-data-label">DATA DO PEDIDO</div>
+          <div class="rep-doc-data-valor" id="repDataPedido"></div>
+        </div>
+      </div>
+
+      <div class="rep-doc-cliente-box">
+        <div class="rep-cliente-busca">
+          <div class="field">
+            <label>Nome, CNPJ ou CPF do cliente</label>
+            <div class="produto-combo">
+              <input type="text" id="repDocumento" placeholder="Nome, CNPJ ou CPF do cliente" autocomplete="off">
+              <div class="produto-combo-lista" id="repClienteLista"></div>
+            </div>
+          </div>
+          <button type="button" class="btn primary" id="btnBuscarCliente">Buscar cliente</button>
+        </div>
+        <div class="rep-cliente-erro" id="repClienteErro" style="display:none;"></div>
+
+        <div class="rep-doc-cliente-grid" id="repClienteGrid" style="display:none;">
+          <div class="rep-doc-cliente-info">
+            <div><label>Cliente</label><div class="rep-readonly" id="repClienteNome">—</div></div>
+            <div><label>Razão social</label><div class="rep-readonly" id="repRazaoSocial">—</div></div>
+            <div><label>Endereço de entrega</label><div class="rep-readonly" id="repEndereco">—</div></div>
+            <div><label>Representante</label><div class="rep-readonly" id="repVendedorDisplay">—</div></div>
+          </div>
+          <div class="rep-doc-cliente-condicoes">
+            <div class="field"><label>Frete</label><select id="repFrete"><option value="">Selecione…</option><option value="CIF">CIF</option><option value="FOB">FOB</option></select></div>
+            <div class="field"><label>Condição de pagamento</label><select id="repFormaPagamento"><option value="">Selecione…</option><option value="PIX">PIX</option><option value="DINHEIRO">Dinheiro</option><option value="CARTÃO">Cartão</option><option value="BOLETO">Boleto</option></select></div>
+          </div>
+        </div>
+
+        <div class="rep-credito" id="repCredito" role="status" aria-live="polite" style="display:none;">
+          <div class="rep-credito-topo">
+            <b>Crédito para boleto</b>
+            <span class="status-pill" id="repCreditoSelo"></span>
+          </div>
+          <div class="rep-credito-nums" id="repCreditoNums"></div>
+          <div class="rep-credito-barra" id="repCreditoBarra" style="display:none;"></div>
+          <div class="rep-credito-legenda" id="repCreditoLegenda" style="display:none;">
+            <span style="--c:var(--ink-soft)">Em aberto e pedidos já lançados</span>
+            <span style="--c:var(--orange)">Este pedido</span>
+            <span style="--c:var(--danger-border)">Passa do limite</span>
+          </div>
+          <div class="rep-credito-msg" id="repCreditoMsg"></div>
+        </div>
+      </div>
+
+      <div class="rep-doc-itens-box" id="repItensBox" style="display:none;">
+        <div class="rep-doc-itens-head">
+          <h2 id="repItensTitulo">Itens do pedido</h2>
+          <button type="button" class="btn outline" id="btnAddItemRep">+ Adicionar item</button>
+        </div>
+
+        <div class="rep-doc-catalogo-precos">
+          <div class="field">
+            <label>Tabela de preço — Região</label>
+            <select id="repCatalogoRegiao">
+              <option value="">Selecione…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tipo de cliente</label>
+            <select id="repCatalogoTipoCliente">
+              <option value="">Selecione…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tabela de preço — Parcelamento</label>
+            <select id="repCatalogoCondicao">
+              <option value="">Selecione…</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Condição de parcelamento</label>
+            <input type="text" id="repCondicaoParcelamento" placeholder="Ex.: 20/40/60">
+          </div>
+          <div class="note">Escolha o <b>frete</b> (CIF ou FOB), a região, o tipo de cliente e o parcelamento pra completar o valor unitário ao selecionar um produto — CIF e FOB têm tabelas de preço diferentes.</div>
+        </div>
+        <div class="rep-itens-table-wrap">
+          <table class="rep-itens-table rep-itens-table-pedido">
+            <colgroup>
+              <col class="col-produto"><col class="col-qtd"><col class="col-valor">
+              <col class="col-desc"><col class="col-total"><col class="col-rm">
+            </colgroup>
+            <thead>
+              <tr>
+                <th>Código / Produto</th>
+                <th class="num">Quantidade</th>
+                <th class="num">Valor unitário (R$)</th>
+                <th class="num">Valor sugerido (R$)</th>
+                <th class="num">Valor total</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="repItens"></tbody>
+          </table>
+        </div>
+        <div class="rep-doc-total-row">
+          <span id="repTotalLabel">Total do pedido</span>
+          <b id="repTotalGeral">R$ 0,00</b>
+        </div>
+        <div id="repPesoCub"></div>
+
+        <div class="rep-doc-obs-grid">
+          <div class="field"><label>Observações para o pedido</label><textarea id="repObs" rows="2"></textarea></div>
+          <div class="field"><label>Observações para impressão na NF</label><textarea id="repObsImpressaoNF" rows="2"></textarea></div>
+        </div>
+
+        <div class="rep-precad-docs" id="repPedidoAnexos">
+          <h3>Anexos do pedido</h3>
+          <div class="note">Opcional. Pedido de compra do cliente, comprovante, planilha… PDF, imagem, Word ou Excel, até 10 MB cada.</div>
+          <div class="rep-precad-drop" id="repPedidoAnexosDrop">Arraste os arquivos aqui ou use o botão abaixo</div>
+          <div class="anexos-list" id="repPedidoAnexosPendentes"></div>
+          <input type="file" id="repPedidoAnexosInput" multiple style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+          <div><button type="button" class="btn small outline" id="btnRepPedidoAnexos">+ Anexar arquivos</button></div>
+        </div>
+
+        <div class="rep-aviso-estoque" id="repAvisoEstoque" role="alert" style="display:none;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6"/><path d="m15 9-6 6"/></svg>
+          <div>
+            <div class="rep-aviso-estoque-titulo" id="repAvisoEstoqueTitulo">Pedido não foi salvo</div>
+            <div class="rep-aviso-estoque-texto" id="repAvisoEstoqueTexto"></div>
+          </div>
+        </div>
+
+        <div class="rep-doc-actions">
+          <button type="submit" class="btn primary" id="btnGerarPropostaRep">Lançar pedido</button>
+        </div>
+        <div class="note" id="repNotaModo">O pedido entra direto em Pedido e o estoque é baixado na hora.</div>
+      </div>
+    </form>
+
+    <div class="rep-confirmacao" id="repConfirmacao" style="display:none;">
+      <div class="rep-confirmacao-msg"><span id="repTipoConfirmado">Pedido</span> nº <b id="repNumeroConfirmado"></b> salvo com sucesso.</div>
+      <div class="rep-confirmacao-reserva" id="repConfirmacaoReserva" style="display:none;">Reserva de estoque criada. Você tem 72h para finalizar este pedido na aba "Status do Pedido" — depois disso a reserva expira automaticamente.</div>
+      <button type="button" class="btn outline" id="btnImprimirPedidoRep">Imprimir / gerar PDF</button>
+      <button type="button" class="btn primary" id="btnNovoPedidoRep">Novo pedido</button>
+      <button type="button" class="btn outline" id="btnIrMinhasPropostasRep" style="display:none;">Ver Minhas Propostas</button>
+    </div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabCatalogo" style="display:none;">
+    <div class="rep-section-card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap;">
+        <div>
+          <h2>Catálogo</h2>
+          <div class="note">Pneus em estoque, com especificações técnicas e preço por região e parcelamento.</div>
+        </div>
+        <button type="button" class="btn primary" id="btnRepCatalogoPdf" title="Escolha os tipos de pneu e gere o catálogo em PDF, sem preço (respeita a busca da tela)">Gerar PDF</button>
+      </div>
+      <div class="form-row">
+        <div class="field grow">
+          <label>Buscar</label>
+          <input type="text" id="repCatSearch" placeholder="Código, medida ou modelo…">
+        </div>
+        <div class="field">
+          <label>Categoria</label>
+          <select id="repCatFiltroCategoria">
+            <option value="">Todas</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Tabela de frete</label>
+          <select id="repCatFrete">
+            <option value="CIF">CIF (frete incluso)</option>
+            <option value="FOB">FOB (cliente paga o frete)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Tipo de cliente</label>
+          <select id="repCatTipoClienteView"></select>
+        </div>
+        <div class="field">
+          <label>Parcelamento</label>
+          <select id="repCatCondicaoView">
+            <option value="">Todos os parcelamentos</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Região</label>
+          <select id="repCatRegiao">
+            <option value="">Todas as regiões</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>&nbsp;</label>
+          <label style="font-weight:600;"><input type="checkbox" id="repCatExibirValores"> Exibir valores</label>
+        </div>
+      </div>
+      <div class="note">Com um tipo de cliente escolhido, a lista traz os pneus com preço daquele tipo (e do <b>parcelamento</b> e da <b>região</b>, quando escolhidas). Marque <b>"Exibir valores"</b> pra ver o preço no card — some por padrão. Em <b>Todos os tipos</b> a lista traz todos os pneus e cada card mostra em quais tipos o pneu tem preço.</div>
+    </div>
+
+    <div class="cat-contador" id="repCatalogoContador" aria-live="polite"></div>
+
+    <div class="catalogo-grid" id="repCatalogoGrid"></div>
+    <div class="note" id="repCatalogoEmpty" style="display:none;">Nenhum produto em estoque encontrado.</div>
+  </div>
+
+  <div class="rep-page rep-tab-content" id="repTabRelatorios" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Relatórios</h2>
+      <div class="note">Gere PDF ou Excel para mandar ao cliente. Nenhum relatório leva logo.</div>
+    </div>
+    <div class="rep-rel-tabs" role="tablist" aria-label="Relatórios">
+      <button type="button" class="rep-rel-tab active" role="tab" data-relpane="preco">Preço</button>
+      <button type="button" class="rep-rel-tab" role="tab" data-relpane="estoque">Estoque</button>
+      <button type="button" class="rep-rel-tab" role="tab" data-relpane="previsto">Estoque Previsto</button>
+    </div>
+  <div data-relpane-box="preco" id="repTabRelatorioPreco">
+    <div class="rep-section-card">
+      <h2>Relatório de Preço</h2>
+      <div class="note">Gera um PDF com o preço dos pneus que você tem em estoque, pra mandar pro cliente. Só entram pneus com preço cadastrado pra essa combinação.</div>
+      <div class="form-row">
+        <div class="field">
+          <label>Tabela de frete</label>
+          <select id="repRelPrecoFrete">
+            <option value="CIF">CIF (frete incluso)</option>
+            <option value="FOB">FOB (cliente paga o frete)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Tipo de cliente</label>
+          <select id="repRelPrecoTipoCliente"></select>
+        </div>
+        <div class="field">
+          <label>Parcelamento</label>
+          <select id="repRelPrecoCondicao"></select>
+        </div>
+        <div class="field">
+          <label>Região</label>
+          <select id="repRelPrecoRegiao"></select>
+        </div>
+      </div>
+      <button type="button" class="btn primary" id="btnRepRelatorioPreco">Gerar PDF</button>
+    </div>
+  </div>
+
+  <div data-relpane-box="estoque" id="repTabRelEstoque" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Relatório de Estoque</h2>
+      <div class="note">Gera um PDF ou Excel com o estoque disponível hoje, pra mandar pro cliente. Sem preço e sem logo. Só entram os pneus do Catálogo.</div>
+      <div class="form-row">
+        <div class="field"><label>Tipo de pneu</label><select id="repRelEstoqueTipo"></select></div>
+        <div class="field"><label>Marca</label><select id="repRelEstoqueMarca"></select></div>
+      </div>
+      <div class="rep-rel-botoes">
+        <button type="button" class="btn primary" id="btnRepRelEstoquePdf">Gerar PDF</button>
+        <button type="button" class="btn" id="btnRepRelEstoqueXls">Gerar Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-relpane-box="previsto" id="repTabRelPrevisto" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Relatório de Estoque Previsto</h2>
+      <div class="note">Gera um PDF ou Excel com os processos a caminho vinculados a você: status, chegada, medida, marca e quantidade (sem o que outros representantes reservaram). Sem custo e sem logo.</div>
+      <div class="form-row">
+        <div class="field"><label>Chegada de</label><input type="date" id="repRelPrevistoDe"></div>
+        <div class="field"><label>Chegada até</label><input type="date" id="repRelPrevistoAte"></div>
+        <div class="field"><label>Marca</label><select id="repRelPrevistoMarca"></select></div>
+      </div>
+      <div class="field"><label>Status</label><div class="rep-rel-status" id="repRelPrevistoStatus"></div></div>
+      <div class="rep-rel-botoes">
+        <button type="button" class="btn primary" id="btnRepRelPrevistoPdf">Gerar PDF</button>
+        <button type="button" class="btn" id="btnRepRelPrevistoXls">Gerar Excel</button>
+      </div>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabEntregas" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Status do Pedido</h2>
+      <div class="note">Andamento dos seus pedidos (somente leitura). Clique num card pra ver os itens. Propostas ainda não confirmadas ficam em Minhas Propostas.</div>
+      <div class="search-row">
+        <input type="text" id="repEntregasSearch" placeholder="Buscar por NF, pedido, cliente ou transportadora…">
+        <select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select>
+        <select id="repEntregasFiltroEtapa">
+          <option value="EM_ANDAMENTO" selected>Em andamento</option>
+          <option value="">Todas as etapas</option>
+        </select>
+        <div class="rep-view-toggle" role="group" aria-label="Visualização">
+          <button type="button" class="btn" id="repEntregasViewKanban" aria-pressed="true">Kanban</button>
+          <button type="button" class="btn" id="repEntregasViewCards" aria-pressed="false">Cards</button>
+        </div>
+      </div>
+    </div>
+    <div id="repCreditoBanner"></div>
+    <div id="repEntregasBoard" class="kanban-board rep-entregas-board"></div>
+    <div id="repEntregasGrid" class="rep-entregas-grid" style="display:none;"></div>
+    <div class="note" id="repEntregasEmpty" style="display:none;">Nenhum pedido encontrado.</div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabPropostas" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Minhas Propostas</h2>
+      <div class="note">Propostas aguardando a sua confirmação. Ao confirmar, o pedido vai para Pedido e o estoque é baixado. Se faltar estoque em alguma medida, a confirmação fica bloqueada.</div>
+      <div class="search-row" style="margin-top:12px;">
+        <div class="rep-view-toggle" role="group" aria-label="Lista">
+          <button type="button" class="btn" id="repPropAbaAguardando" aria-pressed="true">Aguardando</button>
+          <button type="button" class="btn" id="repPropAbaDeclinadas" aria-pressed="false">Declinadas</button>
+        </div>
+        <input type="text" id="repPropostasSearch" placeholder="Buscar por cliente ou número…">
+        <select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select>
+        <select id="repPropostasFiltroMotivo" style="display:none;"></select>
+      </div>
+      <div class="rep-itens-table-wrap">
+        <table class="rep-itens-table">
+          <thead id="repPropostasThead"></thead>
+          <tbody id="repPropostasTbody"></tbody>
+        </table>
+      </div>
+      <div class="note" id="repPropostasEmpty" style="display:none; margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabEstoquePrevisto" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Estoque Previsto</h2>
+      <div class="note">Processos de compra vinculados a você — medida, quantidade e previsão de chegada. A quantidade já não inclui o que outros representantes reservaram.</div>
+    </div>
+    <div class="rep-section-card">
+      <div class="search-row">
+        <input type="text" id="repEstoquePrevistoSearch" placeholder="Buscar por processo ou medida…">
+        <select id="repEstoquePrevistoFiltro">
+          <option value="EM_ANDAMENTO" selected>Em andamento</option>
+          <option value="">Todos os status</option>
+        </select>
+        <select id="repEstoquePrevistoOrdem" aria-label="Ordenar por data de chegada">
+          <option value="ASC">Chegada: mais próxima primeiro</option>
+          <option value="DESC">Chegada: mais distante primeiro</option>
+        </select>
+        <div class="rep-view-toggle" role="group" aria-label="Visualização">
+          <button type="button" class="btn" id="repEstoquePrevistoViewKanban" aria-pressed="true">Kanban</button>
+          <button type="button" class="btn" id="repEstoquePrevistoViewCards" aria-pressed="false">Cards</button>
+        </div>
+      </div>
+    </div>
+    <div id="repEstoquePrevistoBoard" class="kanban-board rep-entregas-board"></div>
+    <div id="repEstoquePrevistoGrid" class="rep-entregas-grid" style="display:none;"></div>
+    <div class="note" id="repEstoquePrevistoEmpty" style="display:none;">Nenhum processo vinculado a você ainda.</div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabClientes" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Clientes</h2>
+      <div class="note">Seus clientes, com base nas suas vendas e pedidos. Limite e disponível são calculados com base no que ainda está em aberto.</div>
+    </div>
+
+    <div class="split-wrap">
+      <div class="split-lista">
+        <div class="split-lista-head">
+          <input type="text" id="repClientesSearch" placeholder="Buscar por nome, CNPJ/CPF, cidade ou UF…">
+          <select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select>
+          <div class="note" id="repClientesCount" style="margin-top:6px;"></div>
+        </div>
+        <div class="split-rows" id="repClientesRows"></div>
+      </div>
+      <div class="card split-detalhe">
+        <div class="muted" id="repClienteDetalheVazio" style="padding:60px 20px; text-align:center;">Você ainda não tem clientes com venda ou pedido registrado.</div>
+        <div id="repClienteDetalheConteudo" style="display:none;">
+          <div class="cliente-modal-head">
+            <h3 id="repClienteModalNome"></h3>
+          </div>
+          <div class="cliente-modal-info" id="repClienteModalInfo"></div>
+          <div class="kpis" id="repClienteModalKpis"></div>
+
+          <div class="cliente-modal-section">
+            <h4>Minhas vendas</h4>
+            <div class="rep-itens-table-wrap">
+              <table class="rep-itens-table">
+                <thead><tr><th>Data</th><th>NF</th><th class="num">Pneus</th><th class="num">Valor</th><th>Condição de pagamento</th></tr></thead>
+                <tbody id="repClienteModalVendasTbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="cliente-modal-section">
+            <h4>Status dos pedidos</h4>
+            <div id="repClienteModalEntregasList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabPreCadastro" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Pré-cadastro de cliente</h2>
+      <div class="note">Envie os dados de um cliente novo — alguém do escritório precisa aprovar antes dele virar um cadastro de verdade.</div>
+      <div class="note rep-precad-aviso" id="repPreCadAviso" style="display:none;">Você veio do novo pedido. Preencha os dados e envie. Quando o escritório aprovar, volte em Novo pedido e busque o cliente.</div>
+      <form id="formPreCadastroCliente">
+        <div class="form-row">
+          <div class="field grow"><label>Nome do cliente</label><input type="text" id="preCadNome" required></div>
+          <div class="field"><label>CNPJ/CPF</label><input type="text" id="preCadDocumento"></div>
+          <div class="field"><label>Inscrição estadual <span class="muted">(opcional)</span></label><input type="text" id="preCadInscricaoEstadual"></div>
+        </div>
+        <div class="precad-doc-aviso" id="preCadDocAviso" role="status" aria-live="polite" style="display:none;"></div>
+        <div class="form-row">
+          <div class="field grow"><label>Razão social</label><input type="text" id="preCadRazaoSocial"></div>
+          <div class="field"><label>Contato responsável</label><input type="text" id="preCadContato"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Telefone</label><input type="text" id="preCadTelefone"></div>
+          <div class="field grow"><label>E-mail</label><input type="email" id="preCadEmail"></div>
+        </div>
+        <div class="form-row">
+          <div class="field end-wrap" style="width:210px;"><label>Estado (UF)</label><input type="hidden" id="preCadEstado"><input type="text" id="preCadEstadoBusca" autocomplete="off" placeholder="Digite SC ou Santa…"><div class="end-lista" id="preCadEstadoLista"></div></div>
+          <div class="field grow end-wrap"><label>Cidade</label><input type="text" id="preCadCidade" autocomplete="off" disabled placeholder="Escolha o estado primeiro"><div class="end-lista" id="preCadCidadeLista"></div></div>
+          <div class="field grow end-wrap" id="preCadEnderecoWrap"><label>Endereço</label><input type="text" id="preCadEndereco" autocomplete="off" placeholder="Comece a digitar a rua…"><div class="end-lista" id="preCadEnderecoLista"></div></div>
+          <div class="field"><label>CEP</label><input type="text" id="preCadCep" placeholder="Preenche sozinho" maxlength="9" inputmode="numeric"></div>
+        </div>
+        <div class="form-row">
+          <div class="field"><label>Tipo de cliente</label><select id="preCadTipoCliente" required></select></div>
+          <div class="field"><label>Forma de pagamento do cliente</label>
+            <select id="preCadFormaPagamento" required>
+              <option value="">Selecione…</option>
+              <option value="PIX">PIX</option>
+              <option value="CARTÃO">CARTÃO</option>
+              <option value="BOLETO">BOLETO</option>
+              <option value="DINHEIRO">DINHEIRO</option>
+            </select>
+          </div>
+        </div>
+        <div class="rep-precad-docs" id="repPreCadDocs">
+          <h3>Documentos do cliente <span class="rep-precad-obrig">*</span></h3>
+          <div class="note" id="repPreCadDocsNota">Anexe a documentação do cliente (cartão CNPJ, contrato social, comprovante de endereço…). Pelo menos 1 arquivo é obrigatório. PDF, imagem, Word ou Excel, até 10 MB cada.</div>
+          <div class="rep-precad-drop" id="repPreCadDrop">Arraste os arquivos aqui ou use o botão abaixo</div>
+          <div class="anexos-list" id="repPreCadPendentes"></div>
+          <input type="file" id="repPreCadDocsInput" multiple style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+          <div><button type="button" class="btn small outline" id="btnRepPreCadDocs">+ Anexar arquivos</button></div>
+          <div class="rep-precad-erro" id="repPreCadDocsErro" style="display:none;">Anexe pelo menos 1 documento do cliente antes de enviar.</div>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn primary">Enviar para aprovação</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="rep-section-card">
+      <h2>Meus envios</h2>
+      <div class="note">Clique num envio pra anexar documentos (contrato social, cartão CNPJ, comprovante de endereço, etc.).</div>
+      <div class="rep-itens-table-wrap">
+        <table class="rep-itens-table">
+          <thead><tr><th>Nome</th><th>CNPJ/CPF</th><th>Enviado em</th><th>Status</th></tr></thead>
+          <tbody id="repPreCadastrosTbody"></tbody>
+        </table>
+      </div>
+      <div class="note" id="repPreCadastrosEmpty" style="display:none;">Nenhum pré-cadastro enviado ainda.</div>
+    </div>
+
+    <div class="rep-section-card" id="repPreCadAnexosCard" style="display:none;">
+      <h2>Anexos — <span id="repPreCadAnexosTitulo"></span></h2>
+      <div id="repPreCadAnexosList" class="anexos-list"></div>
+      <input type="file" id="repPreCadAnexoInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+      <button type="button" class="btn small outline" id="btnAnexarPreCad" style="margin-top:8px;">+ Anexar arquivo</button>
+    </div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content" id="repTabFaturamento" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Faturamento</h2>
+      <div class="note">Minhas vendas e comissão. Pra acompanhar reserva pendente ou anexar arquivo, abra o pedido na aba Entregas.</div>
+      <div class="form-row">
+        <div class="field"><label>Vendas de</label><select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select></div>
+        <div class="field"><label>Mês</label><select id="repFatMesFiltro"></select></div>
+        <div class="field grow"><label>Buscar</label><input type="text" id="repFatSearch" placeholder="Cliente, NF ou pedido…"></div>
+        <div class="field">
+          <label>Condição de pagamento</label>
+          <select id="repFatFiltroFormaPagamento">
+            <option value="">Todas</option>
+            <option value="PIX">PIX</option>
+            <option value="CARTÃO">CARTÃO</option>
+            <option value="BOLETO">BOLETO</option>
+          </select>
+        </div>
+        <div class="field"><label>De</label><input type="date" id="repFatFiltroDe"></div>
+        <div class="field"><label>Até</label><input type="date" id="repFatFiltroAte"></div>
+      </div>
+    </div>
+
+    <div class="kpis" id="repFatKpis"></div>
+
+    <div class="rep-section-card">
+      <div style="display:flex; justify-content:space-between; align-items:baseline;">
+        <h2 style="margin:0;">Minhas vendas</h2>
+        <div class="note" id="repFatCount" style="margin:0;"></div>
+      </div>
+      <div class="rep-itens-table-wrap">
+        <table class="rep-itens-table">
+          <thead><tr><th>Data</th><th>Cliente</th><th>NF / Pedido</th><th class="num">Pneus</th><th class="num">Valor</th><th class="num">Comissão</th><th>Obs.</th></tr></thead>
+          <tbody id="repFatVendasTbody"></tbody>
+        </table>
+      </div>
+      <div class="note" id="repFatVendasEmpty" style="display:none;">Nenhuma venda no período.</div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+      <div class="rep-section-card">
+        <h2>Condições de pagamento</h2>
+        <div class="rank-list" id="repFatFormaPagList"></div>
+      </div>
+      <div class="rep-section-card">
+        <h2>Faturamento por cliente</h2>
+        <div class="note">Os 5 primeiros (destacados) são os maiores clientes do período.</div>
+        <div class="rep-itens-table-wrap">
+          <table class="rep-itens-table">
+            <thead><tr><th>#</th><th>Cliente</th><th>Estado</th><th class="num">Faturamento</th><th class="num">Pneus</th></tr></thead>
+            <tbody id="repFatClienteTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="rep-page rep-page-wide rep-tab-content active" id="repTabDashboard">
+    <div id="repDashListaWrap">
+      <div class="rep-dash-header">
+        <div>
+          <div class="rep-dash-eyebrow">Meu desempenho</div>
+          <h2 id="repDashSaudacao" style="margin:4px 0 0;">Olá</h2>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;"><select class="rep-escopo-equipe" style="display:none;" aria-label="Ver minhas ou da equipe"></select><select id="repDashMesFiltro"></select></div>
+      </div>
+
+      <div class="rep-dash-card rep-cred-aviso ruim" id="repDashCreditoCard" style="display:none;" role="status">
+        <b id="repDashCreditoTitulo"></b>
+        <span id="repDashCreditoNota"></span>
+        <div id="repDashCreditoLista"></div>
+      </div>
+
+      <div class="kpis" id="repDashKpis"></div>
+
+      <div class="rep-dash-card" id="repDashPropostasCard">
+        <div class="rep-dash-card-head"><span>Propostas do mês</span></div>
+        <div class="kpis" id="repDashPropostasKpis"></div>
+        <div id="repDashPropostasMotivos"></div>
+      </div>
+
+      <div class="rep-dash-card" id="repDashEvolucaoCard">
+        <div class="rep-dash-card-head"><span>Evolução Mensal do Faturamento</span></div>
+        <div id="repDashEvolucaoChart"></div>
+        <div class="rep-dash-total-row">
+          <span>Total</span>
+          <span id="repDashEvolucaoTotal" class="mono"></span>
+        </div>
+      </div>
+
+      <div class="rep-dash-card" id="repDashClientesCard">
+        <div class="rep-dash-card-head">
+          <span>Meus clientes</span>
+          <span class="muted" style="font-size:11.5px; font-weight:400; text-transform:none; letter-spacing:0;">Toque num cliente pra ver as medidas que ele mais compra</span>
+        </div>
+        <div id="repDashClientesLista" class="rep-dash-clientes-lista"></div>
+      </div>
+
+      <div class="rep-section-card" id="repDashVazio" style="display:none;">
+        <div class="empty-state">
+          <div class="rep-dash-vazio-titulo">Nenhuma venda registrada ainda</div>
+          <div>Assim que uma venda for lançada com seu nome, seu desempenho aparece aqui.</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="repDashDetalheWrap" style="display:none;">
+      <button type="button" class="voltar-link" id="btnRepDashVoltar">← Meus clientes</button>
+      <div id="repDashDetalheConteudo"></div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repReservaOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="repReservaTitulo">
+      <div class="cliente-modal-head">
+        <h3 id="repReservaTitulo">Reservar processo</h3>
+        <button type="button" class="btn small outline" id="repReservaFechar" aria-label="Fechar">✕</button>
+      </div>
+      <div class="note" style="margin-bottom:12px;">Informe quantas unidades de cada medida ficam reservadas para você. O saldo aparece neste card, e você gera a proposta a partir dele. Os outros representantes passam a ver só o que sobrou livre.</div>
+      <div style="overflow-x:auto;">
+        <table class="rep-reserva-tabela">
+          <thead><tr><th>Medida</th><th class="num">Livre</th><th class="num">Já reservado por você</th><th class="num">Reservar mais</th></tr></thead>
+          <tbody id="repReservaCorpo"></tbody>
+        </table>
+      </div>
+      <div class="rep-reserva-erro" id="repReservaErro" style="display:none;"></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap; margin-top:14px;">
+        <button type="button" class="btn outline" id="repReservaCancelar">Fechar</button>
+        <button type="button" class="btn primary" id="repReservaSalvar">Salvar reserva</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repEntregaDetalheOverlay">
+    <div class="modal">
+      <div class="cliente-modal-head">
+        <h3 id="repEntregaDetalheTitulo"></h3>
+        <span style="display:flex; gap:8px;">
+          <button type="button" class="btn small outline" id="btnAbrirLinkRastreioRep" title="Abrir a página de rastreio desse pedido">🔗 Rastreio</button>
+          <button type="button" class="btn small outline" id="repEntregaDetalheClose">✕ Fechar</button>
+        </span>
+      </div>
+      <div id="repEntregaDetalheInfo" class="rep-doc-cliente-info" style="margin-bottom:14px;"></div>
+
+      <div id="repEntregaCreditoWrap" class="rep-cred-aviso" style="display:none;"></div>
+
+      <div id="repEntregaConfirmarVendaWrap" class="rep-acomp-reserva-aviso" style="display:none;">
+        <span>Esta é uma proposta — ainda não é um pedido em processamento.</span>
+        <span style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn outline" id="btnEditarPropostaRep">Editar</button>
+          <button type="button" class="btn danger" id="btnDeclinarPropostaRep">Declinar</button>
+          <button type="button" class="btn primary" id="btnConfirmarVendaRep">Confirmar venda</button>
+        </span>
+      </div>
+      <div id="repEntregaDeclinadaWrap" class="rep-acomp-reserva-estornada" style="display:none;"></div>
+      <div id="repEntregaReservaPendenteWrap" class="rep-acomp-reserva-aviso" style="display:none;">
+        <span id="repEntregaReservaPendenteTexto"></span>
+        <button type="button" class="btn primary" id="btnFinalizarReserva">Finalizar pedido</button>
+      </div>
+      <div id="repEntregaReservaEstornadaWrap" class="rep-acomp-reserva-estornada" style="display:none;"></div>
+
+      <div class="rep-itens-table-wrap">
+        <table class="rep-itens-table">
+          <thead><tr><th>Código</th><th>Medida</th><th>Quantidade</th></tr></thead>
+          <tbody id="repEntregaDetalheItens"></tbody>
+        </table>
+      </div>
+      <div id="repEntregaDetalhePesoCub"></div>
+
+      <div id="repEntregaAnexosWrap" class="rep-acomp-anexos" style="display:none;">
+        <h4>Anexos</h4>
+        <div id="repEntregaAnexosList" class="anexos-list"></div>
+        <div id="repEntregaAnexosPreviews"></div>
+        <input type="file" id="repEntregaAnexoInput" style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+        <button type="button" class="btn small outline" id="btnAnexarEntregaRep" style="margin-top:8px;">+ Anexar arquivo</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repDeclinarOverlay">
+    <div class="modal" role="dialog" aria-labelledby="repDeclinarTitulo" style="max-width:460px;">
+      <h3 id="repDeclinarTitulo">Declinar proposta</h3>
+      <div class="note" id="repDeclinarResumo" style="margin:8px 0 12px;"></div>
+      <div class="field"><label for="repDeclinarMotivo">Motivo</label><select id="repDeclinarMotivo"></select></div>
+      <div class="field" style="margin-top:10px;"><label for="repDeclinarObs">Observação (opcional)</label><textarea id="repDeclinarObs" rows="2"></textarea></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px;">
+        <button type="button" class="btn outline" id="btnDeclinarVoltar">Voltar</button>
+        <button type="button" class="btn danger" id="btnDeclinarConfirmar">Declinar proposta</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repCatalogoPdfOverlay">
+    <div class="modal" role="dialog" aria-labelledby="repCatalogoPdfTitulo">
+      <h3 id="repCatalogoPdfTitulo">Gerar catálogo em PDF</h3>
+      <p style="margin-bottom:12px;">Escolha os tipos de pneu que entram no PDF. O catálogo sai sem preço.</p>
+      <div class="catpdf-topo">
+        <span class="catpdf-rotulo">Tipos de pneu</span>
+        <span class="catpdf-acoes">
+          <button type="button" class="btn small outline" id="repCatalogoPdfTodos">Marcar todos</button>
+          <button type="button" class="btn small outline" id="repCatalogoPdfLimpar">Limpar</button>
+        </span>
+      </div>
+      <div class="catpdf-lista" id="repCatalogoPdfLista"></div>
+      <div class="catpdf-resumo" id="repCatalogoPdfResumo"></div>
+      <p class="catpdf-nota">A busca da tela continua valendo. Tipos sem nenhum pneu na lista aparecem esmaecidos e não podem ser marcados.</p>
+      <div class="form-actions">
+        <button type="button" class="btn outline" id="repCatalogoPdfCancelar">Cancelar</button>
+        <button type="button" class="btn primary" id="repCatalogoPdfGerar">Gerar PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="repCatalogoModalOverlay">
+    <div class="modal catalogo-modal">
+      <div class="cliente-modal-head">
+        <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+          <h3 id="repCatalogoModalTitulo"></h3>
+        </div>
+        <div class="cliente-modal-head-actions">
+          <button type="button" class="btn small outline" id="repCatalogoModalClose">✕ Fechar</button>
+        </div>
+      </div>
+
+      <div class="catalogo-modal-foto-row">
+        <div class="catalogo-foto-slot">
+          <div class="catalogo-foto-preview" id="repCatalogoModalFotoPreview1"></div>
+        </div>
+        <div class="catalogo-foto-slot">
+          <div class="catalogo-foto-preview" id="repCatalogoModalFotoPreview2"></div>
+        </div>
+      </div>
+
+      <div class="catalogo-modal-info" id="repCatalogoModalInfo"></div>
+
+      <div class="catalogo-modal-section">
+        <div class="catalogo-modal-section-head">
+          <h4>Preços por região e parcelamento</h4>
+          <select id="repCatalogoModalFrete" style="font-size:12px;"><option value="CIF">CIF</option><option value="FOB">FOB</option></select>
+          <select id="repCatalogoModalTipoCliente" style="font-size:12px;"></select>
+        </div>
+        <div id="repCatalogoModalPrecoWrap" style="max-height:280px; overflow-y:auto;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="catalogoFotoLightboxOverlay">
+    <div class="catalogo-lightbox">
+      <button type="button" class="catalogo-lightbox-close" id="catalogoFotoLightboxClose">✕</button>
+      <button type="button" class="catalogo-lightbox-nav prev" id="catalogoFotoLightboxPrev" style="display:none;">‹</button>
+      <img id="catalogoFotoLightboxImg" src="" alt="">
+      <button type="button" class="catalogo-lightbox-nav next" id="catalogoFotoLightboxNext" style="display:none;">›</button>
+      <div class="catalogo-lightbox-counter" id="catalogoFotoLightboxCounter" style="display:none;"></div>
+    </div>
+  </div>
+
+  </div>
+</div>
+
+<div class="modal-overlay drawer-overlay" id="minhasConfigOverlay">
+  <div class="modal drawer">
+    <div class="drawer-hero">
+      <button type="button" class="drawer-close" id="minhasConfigCancelar" title="Fechar">
+        <svg class="ic" viewBox="0 0 20 20"><use href="#i-close"/></svg>
+      </button>
+      <div class="drawer-avatar-wrap">
+        <div class="drawer-avatar" id="minhasConfigAvatarPreview"></div>
+        <button type="button" class="drawer-avatar-edit" id="btnMinhasConfigAvatar" title="Alterar foto">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-camera"/></svg>
+        </button>
+        <input type="file" id="minhasConfigAvatarInput" accept="image/*" style="display:none;">
+      </div>
+      <div class="drawer-name" id="minhasConfigDrawerNome"></div>
+      <div class="drawer-role">Representante</div>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-section">
+        <div class="drawer-section-head"><span class="ic-wrap"><svg class="ic" viewBox="0 0 20 20"><use href="#i-user"/></svg></span><h4>Informações</h4></div>
+        <div class="drawer-field">
+          <label>Nome de exibição</label>
+          <input type="text" id="minhasConfigNome" maxlength="120">
+        </div>
+        <div class="drawer-field">
+          <label>Telefone de contato</label>
+          <input type="text" id="minhasConfigTelefone" maxlength="30" placeholder="(00) 00000-0000">
+        </div>
+        <div class="drawer-field">
+          <label>E-mail</label>
+          <div class="ro mono" id="minhasConfigEmail"></div>
+        </div>
+      </div>
+
+      <div class="drawer-section" id="minhaSenhaSecao">
+        <div class="drawer-section-head"><span class="ic-wrap"><svg class="ic" viewBox="0 0 20 20"><use href="#i-lock"/></svg></span><h4>Senha</h4></div>
+        <div class="senha-ok" id="minhaSenhaOk" role="status" style="display:none;">
+          <svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5 8.5 14.5 15.5 6"/></svg>
+          <div><b>Senha alterada.</b> Use a nova senha no próximo login.</div>
+        </div>
+        <div id="minhaSenhaFechada">
+          <div class="senha-desc">Troque a senha por uma só sua. Vale na hora, sem precisar de “Salvar alterações”.</div>
+          <button type="button" class="btn small outline" id="minhaSenhaAbrir">Trocar senha</button>
+        </div>
+        <div id="minhaSenhaAberta" style="display:none;">
+          <div class="drawer-field" id="minhaSenhaAtualCampo">
+            <label for="minhaSenhaAtual">Senha atual</label>
+            <input type="password" id="minhaSenhaAtual" autocomplete="current-password" maxlength="72">
+            <div class="senha-msg" id="minhaSenhaAtualMsg" role="alert" style="display:none;"></div>
+          </div>
+          <div class="drawer-field" id="minhaSenhaNovaCampo">
+            <label for="minhaSenhaNova">Nova senha</label>
+            <input type="password" id="minhaSenhaNova" autocomplete="new-password" maxlength="72">
+            <div class="hint">Mínimo de 8 caracteres.</div>
+            <div class="senha-msg" id="minhaSenhaNovaMsg" role="alert" style="display:none;"></div>
+          </div>
+          <div class="drawer-field" id="minhaSenhaRepetirCampo">
+            <label for="minhaSenhaRepetir">Repetir a nova senha</label>
+            <input type="password" id="minhaSenhaRepetir" autocomplete="new-password" maxlength="72">
+            <div class="senha-msg" id="minhaSenhaRepetirMsg" role="alert" style="display:none;"></div>
+          </div>
+          <label class="senha-mostrar"><input type="checkbox" id="minhaSenhaMostrar">Mostrar as senhas</label>
+          <div class="senha-acoes">
+            <button type="button" class="btn small outline" id="minhaSenhaCancelar">Cancelar</button>
+            <button type="button" class="btn small primary" id="minhaSenhaSalvar">Salvar nova senha</button>
+          </div>
+          <div class="senha-desc">Você continua logado neste aparelho.</div>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-head"><span class="ic-wrap"><svg class="ic" viewBox="0 0 20 20"><use href="#i-palette"/></svg></span><h4>Aparência</h4></div>
+        <div class="drawer-field">
+          <label>Tema</label>
+          <div class="theme-toggle">
+            <button type="button" class="theme-opt" data-theme-choice="light" title="Modo claro">○</button>
+            <button type="button" class="theme-opt" data-theme-choice="dark" title="Modo escuro">●</button>
+            <button type="button" class="theme-opt" data-theme-choice="system" title="Modo do sistema">◐</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <div class="drawer-section-head"><span class="ic-wrap"><svg class="ic" viewBox="0 0 20 20"><use href="#i-bell"/></svg></span><h4>Notificações</h4></div>
+        <div class="drawer-toggle-row">
+          <div class="txt"><b>Pedido mudou de etapa</b><span>Avisa quando um pedido meu mudar de etapa</span></div>
+          <div class="switch"><input type="checkbox" id="minhasConfigNotifEtapa"><div class="track"></div><div class="thumb"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-foot">
+      <button type="button" class="btn outline" id="minhasConfigCancelarFoot">Fechar</button>
+      <button type="button" class="btn primary" id="minhasConfigSalvar">Salvar alterações</button>
+    </div>
+  </div>
+</div>
+
+<div id="propostaAlerts" class="estoque-baixo-alerts proposta-alerts"></div>
+
+<div id="printArea" class="print-only"></div>
+<div id="reportPrintArea" class="print-only"></div>
+<div id="toast"></div>
+
+<script src="esc-fechar.js"></script>
+<script src="avisos-sistema.js"></script>
+<script src="seletor-padrao.js"></script>
+<script src="pedido-representante.js"></script>
+</body>
+</html>

@@ -52,6 +52,19 @@ th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft
 td.n,th.n{text-align:right}
 .scroll{overflow-x:auto}
 .nota{margin:10px 0 0;font-size:12px;color:var(--soft)}
+.nomelink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--orange-deep);text-decoration:underline;text-underline-offset:2px}
+.nomelink:hover{color:var(--orange)}
+.faixa{display:none;align-items:center;gap:10px;margin:0 18px 10px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--sub)}
+.faixa b{flex:1}
+.stabs{display:flex;gap:22px;border-bottom:1px solid var(--line-strong);margin-bottom:14px;overflow-x:auto}
+.stabs button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:8px 0;font-weight:600;color:var(--soft);white-space:nowrap}
+.stabs button[aria-selected=true]{color:var(--orange-deep);border-bottom-color:var(--orange)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:14px 18px}
+.ped{border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:8px;padding:10px 12px;background:var(--surface)}
+.ped b{display:block}
+.ped .nota{margin:3px 0 0}
+.etp{float:right;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;background:var(--orange-pale);color:var(--orange-deep)}
+.barra{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .pane[hidden]{display:none}
 .regras{margin:0;padding:12px 18px 14px 36px;color:var(--ink)}
 .regras li{margin:3px 0}
@@ -85,16 +98,19 @@ td.n,th.n{text-align:right}
 </section>
 
 <section class="pane" id="p-rep" hidden>
-  <h1>Meu desempenho <span class="tag">Carlos Mendes</span></h1>
-  <div class="sub soft">Visão do representante principal. Aparece o seletor porque ele tem equipe.</div>
+  <h1>Portal do representante <span class="tag">Carlos Mendes</span></h1>
+  <div class="sub soft">Visão do principal. O filtro vale para todas as abas; clicar no nome de um sub filtra por ele.</div>
   <div class="card">
-    <div class="card-h"><h2>Dezembro/26</h2>
-      <div class="seg" id="seg"><button aria-pressed="true" data-v="tudo">Tudo</button><button aria-pressed="false" data-v="meu">Só minhas</button><button aria-pressed="false" data-v="eq">Só da equipe</button></div></div>
-    <div class="kpis" id="kpis"></div>
-    <div class="scroll"><table>
-      <thead><tr><th>Data</th><th>Cliente</th><th>Vendedor</th><th class="n">Pneus</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead>
-      <tbody id="vendas"></tbody></table></div>
-    <div class="dica">Pedidos, propostas e clientes dos subs também aparecem em Status do Pedido, Pré-vendas e Clientes, com a coluna "Vendedor" e o mesmo filtro. Telas da equipe são só para consulta.</div>
+    <div class="barra"><span class="soft">Ver:</span>
+      <select id="escopo" aria-label="Ver de"><option value="tudo">Tudo (minhas e da equipe)</option><option value="meu">Só minhas</option><option value="eq">Só da equipe (todos os subs)</option><optgroup label="Um sub por vez"><option value="sub:Ana Paula Reis">Ana Paula Reis</option><option value="sub:Rafael Souza">Rafael Souza</option></optgroup></select>
+      <span id="faixa" style="display:none" class="tag">Vendo só: <span id="faixaNome"></span> · <button class="nomelink" id="faixaVoltar">voltar para tudo</button></span></div>
+    <div style="padding:0 18px"><div class="stabs" id="stabs"><button aria-selected="true" data-s="desp">Meu desempenho</button><button aria-selected="false" data-s="ped">Status do Pedido</button><button aria-selected="false" data-s="prop">Propostas</button><button aria-selected="false" data-s="cli">Clientes</button></div></div>
+    <div id="sp-desp"><div class="kpis" id="kpis"></div>
+      <div class="scroll"><table><thead><tr><th>Data</th><th>Cliente</th><th>Vendedor</th><th class="n">Pneus</th><th class="n">Valor</th><th class="n">Comissão</th></tr></thead><tbody id="vendas"></tbody></table></div></div>
+    <div id="sp-ped" hidden><div class="grid" id="peds"></div></div>
+    <div id="sp-prop" hidden><div class="scroll"><table><thead><tr><th>Nº</th><th>Cliente</th><th>Data</th><th class="n">Total</th><th>Estoque</th><th></th></tr></thead><tbody id="props"></tbody></table></div></div>
+    <div id="sp-cli" hidden><div class="scroll"><table><thead><tr><th>Cliente</th><th>Cidade</th><th>Carteira de</th><th class="n">Faturamento</th><th class="n">Crédito disponível</th></tr></thead><tbody id="clis"></tbody></table></div></div>
+    <div class="dica">Tudo aqui é só consulta para o que é da equipe: o principal não edita, não confirma nem declina proposta de sub. Nos cartões e nas linhas dos subs aparece o nome dele, e clicar no nome filtra por ele.</div>
   </div>
 </section>
 
@@ -142,18 +158,32 @@ var V=[
  ["10/12","Pneus Mineiro","Carlos Mendes",24,11040,276,0],
  ["09/12","Pneus do Sul","Ana Paula Reis",56,23400,468,1]
 ];
+var P=[["Transportes Oliveira","Carlos Mendes","Entrada","295/80R22.5 x 60"],["Auto Center Silva","Ana Paula Reis","Separação","275/80R22.5 x 40"],["Frota Norte","Rafael Souza","Em trânsito","11R22.5 x 32"],["Pneus Mineiro","Carlos Mendes","Finalizado","295/80R22.5 x 24"],["Pneus do Sul","Ana Paula Reis","Finalizado","315/80R22.5 x 56"]];
+var PR=[["2026-41","Distribuidora Vale","Carlos Mendes","15/12","R$ 32.800,00","OK"],["2026-43","Auto Center Silva","Ana Paula Reis","16/12","R$ 21.500,00","OK"],["2026-44","Frota Norte","Rafael Souza","16/12","R$ 9.900,00","Falta"]];
+var C=[["Transportes Oliveira","Chapecó/SC","Carlos Mendes","R$ 27.600,00","R$ 40.000,00"],["Pneus Mineiro","Uberlândia/MG","Carlos Mendes","R$ 11.040,00","R$ 15.000,00"],["Auto Center Silva","Joinville/SC","Ana Paula Reis","R$ 18.400,00","R$ 22.000,00"],["Pneus do Sul","Porto Alegre/RS","Ana Paula Reis","R$ 23.400,00","R$ 12.500,00"],["Frota Norte","Londrina/PR","Rafael Souza","R$ 15.200,00","R$ 8.000,00"]];
+var SUBS=["Ana Paula Reis","Rafael Souza"], CHEFE="Carlos Mendes";
 function brl(v){return "R$ "+v.toLocaleString("pt-BR",{minimumFractionDigits:2})}
-function vendas(f){
-  var l=V.filter(function(v){return f=="tudo"||(f=="eq"?v[6]:!v[6])});
+function ok(f,quem){if(f=="tudo")return true;if(f=="eq")return SUBS.indexOf(quem)>=0;if(f=="meu")return quem==CHEFE;return quem==f.slice(4)}
+function nm(q){return SUBS.indexOf(q)>=0?'<button class="nomelink" data-sub="'+q+'" title="Ver só '+q+'">'+q+'</button> <span class="tag">Sub</span>':q}
+function tudo(f){
+  document.getElementById("escopo").value=f;
+  document.getElementById("faixa").style.display=f.indexOf("sub:")==0?"inline-block":"none";
+  document.getElementById("faixaNome").textContent=f.slice(4);
+  var l=V.filter(function(v){return ok(f,v[2])});
   var t=l.reduce(function(a,v){return[a[0]+v[3],a[1]+v[4],a[2]+v[5]]},[0,0,0]);
   document.getElementById("kpis").innerHTML='<div class="kpi"><span class="soft">Vendas</span><b>'+brl(t[1])+'</b></div><div class="kpi"><span class="soft">Comissão</span><b>'+brl(t[2])+'</b></div><div class="kpi"><span class="soft">Pneus</span><b>'+t[0]+'</b></div>';
-  document.getElementById("vendas").innerHTML=l.map(function(v){return '<tr><td>'+v[0]+'</td><td>'+v[1]+'</td><td>'+v[2]+(v[6]?' <span class="tag">Sub</span>':'')+'</td><td class="n">'+v[3]+'</td><td class="n">'+brl(v[4])+'</td><td class="n">'+brl(v[5])+'</td></tr>'}).join("");
+  document.getElementById("vendas").innerHTML=l.map(function(v){return '<tr><td>'+v[0]+'</td><td>'+v[1]+'</td><td>'+nm(v[2])+'</td><td class="n">'+v[3]+'</td><td class="n">'+brl(v[4])+'</td><td class="n">'+brl(v[5])+'</td></tr>'}).join("");
+  document.getElementById("peds").innerHTML=P.filter(function(p){return ok(f,p[1])}).map(function(p){return '<div class="ped"><span class="etp">'+p[2]+'</span><b>'+p[0]+'</b><div class="nota">'+p[3]+'</div>'+(p[1]!=CHEFE?'<div class="nota">Sub: '+nm(p[1])+'</div>':'')+'</div>'}).join("")||'<div class="soft" style="padding:8px">Nenhum pedido.</div>';
+  document.getElementById("props").innerHTML=PR.filter(function(p){return ok(f,p[2])}).map(function(p){var mine=p[2]==CHEFE;return '<tr><td>'+p[0]+'</td><td>'+p[1]+(mine?'':'<div class="nota" style="margin:0">Sub: '+nm(p[2])+'</div>')+'</td><td>'+p[3]+'</td><td class="n">'+p[4]+'</td><td><span class="tag '+(p[5]=="OK"?'ok':'')+'">'+p[5]+'</span></td><td>'+(mine?'<button class="btn peq">Editar</button> <button class="btn peq pri">Confirmar</button>':'<button class="btn peq">Ver</button> <span class="soft">Lançada por '+p[2].split(" ")[0]+' (sub)</span>')+'</td></tr>'}).join("")||'<tr><td colspan="6" class="soft">Nenhuma proposta.</td></tr>';
+  document.getElementById("clis").innerHTML=C.filter(function(c){return ok(f,c[2])}).map(function(c){return '<tr><td>'+c[0]+'</td><td>'+c[1]+'</td><td>'+nm(c[2])+'</td><td class="n">'+c[3]+'</td><td class="n">'+c[4]+'</td></tr>'}).join("");
 }
-vendas("tudo");
-document.getElementById("seg").addEventListener("click",function(ev){
-  var b=ev.target.closest("button");if(!b)return;
-  this.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",x===b)});vendas(b.dataset.v);
-});
+tudo("tudo");
+document.getElementById("escopo").addEventListener("change",function(){tudo(this.value)});
+document.getElementById("faixaVoltar").onclick=function(){tudo("tudo")};
+document.getElementById("p-rep").addEventListener("click",function(ev){var b=ev.target.closest("[data-sub]");if(b)tudo("sub:"+b.dataset.sub)});
+document.getElementById("stabs").addEventListener("click",function(ev){var b=ev.target.closest("button");if(!b)return;
+  document.querySelectorAll("#stabs button").forEach(function(x){x.setAttribute("aria-selected",x===b)});
+  ["desp","ped","prop","cli"].forEach(function(k){document.getElementById("sp-"+k).hidden=(k!==b.dataset.s)});});
 document.querySelectorAll(".tabs button").forEach(function(b){b.onclick=function(){
   document.querySelectorAll(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===b)});
   ["adm","rep","sub"].forEach(function(k){document.getElementById("p-"+k).hidden=(k!==b.dataset.t)});

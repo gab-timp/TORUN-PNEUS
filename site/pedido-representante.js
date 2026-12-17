@@ -10,8 +10,12 @@ let currentUser = null;
 let currentUserNome = "";
 // Equipe (sql/equipes_representantes.sql): subs deste representante principal. Só leitura. Sem o SQL rodado fica vazia.
 let equipeRep = [];            // [{ user_id, nome, nomes: [minúsculos] }]
-let vinculosEquipeRep = [];    // nomes de clientes vinculados aos subs
-let escopoEquipeRep = "tudo";  // "tudo" | "meu" | "eq"
+let vinculosEquipeRep = [];    // [{ cliente, user_id }] clientes vinculados aos subs
+let escopoEquipeRep = "tudo";  // "tudo" | "meu" | "eq" | "sub:<user_id>" (um sub por vez)
+// em "sub:<id>": o membro da equipe escolhido (ou null nos outros escopos)
+function membroEscopoRep() {
+  return escopoEquipeRep.startsWith("sub:") ? (equipeRep.find(m => "sub:" + m.user_id === escopoEquipeRep) || null) : null;
+}
 let nomesApelidosRep = []; // outras grafias do nome do representante nas vendas (minúsculas)
 let produtos = [];
 let produtosPrecos = [];
@@ -753,7 +757,7 @@ async function afterLogin() {
   ]);
   // sem a tabela ainda (SQL não rodado): cai no histórico de vendas/pedidos, como era antes
   vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).filter(r => r.user_id === currentUser.id).map(r => r.cliente);
-  vinculosEquipeRep = vinculosRes.error ? [] : (vinculosRes.data || []).filter(r => r.user_id !== currentUser.id).map(r => r.cliente);
+  vinculosEquipeRep = vinculosRes.error ? [] : (vinculosRes.data || []).filter(r => r.user_id !== currentUser.id).map(r => ({ cliente: r.cliente, user_id: r.user_id }));
   if (produtosRes.error) toast("Erro ao carregar produtos.");
   if (precosRes.error) toast("Erro ao carregar tabela de preços.");
   if (movimentosRes.error) toast("Erro ao carregar movimentações de estoque.");
@@ -1734,7 +1738,7 @@ function renderRepFaturamento() {
       return `
         <tr>
           <td class="mono">${formatDateBR(v.data)}</td>
-          <td>${escapeHtml(v.cliente)}${v.da_equipe ? `<div class="note" style="margin:0;">Vendedor: ${escapeHtml(v.vendedor_equipe)} (sub)</div>` : ""}</td>
+          <td>${escapeHtml(v.cliente)}${v.da_equipe ? `<div class="note" style="margin:0;">Vendedor: ${nomeSubLinkRep(v.vendedor_equipe, v.vendedor_equipe_id)} (sub)</div>` : ""}</td>
           <td class="mono">${nfHtml}${v.numero_pedido ? `<div class="note" style="margin:0;">Ped. ${escapeHtml(v.numero_pedido)}</div>` : ""}</td>
           <td class="num mono">${fmt(v.quantidade_pneus)}</td>
           <td class="num mono">${formatMoney(v.valor_venda)}</td>
@@ -3429,16 +3433,18 @@ function minhasVendas() {
   const sou = (n) => nomes.has((n || "").trim().toLowerCase());
   const minhas = [];
   vendas.forEach(v => {
-    if (sou(v.vendedor)) { if (escopoEquipeRep !== "eq") minhas.push(v); return; }
+    const soMeu = escopoEquipeRep === "tudo" || escopoEquipeRep === "meu";
+    if (sou(v.vendedor)) { if (soMeu) minhas.push(v); return; }
     const sub = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).find(x => sou(x.nome));
-    if (sub) { if (escopoEquipeRep !== "eq") minhas.push({ ...v, comissao: Number(sub.valor) || 0, sou_sub: true }); return; }
+    if (sub) { if (soMeu) minhas.push({ ...v, comissao: Number(sub.valor) || 0, sou_sub: true }); return; }
     // venda de alguém da minha equipe (o banco só entrega a venda se ele for meu sub)
     if (equipeRep.length && escopoEquipeRep !== "meu") {
       const norm = (n) => (n || "").trim().toLowerCase();
+      const so = membroEscopoRep();
       const membro = equipeRep.find(m => m.nomes.includes(norm(v.vendedor)));
-      if (membro) { minhas.push({ ...v, da_equipe: true, vendedor_equipe: membro.nome }); return; }
+      if (membro) { if (!so || so.user_id === membro.user_id) minhas.push({ ...v, da_equipe: true, vendedor_equipe: membro.nome, vendedor_equipe_id: membro.user_id }); return; }
       const subV = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).map(x => ({ x, m: equipeRep.find(m => m.nomes.includes(norm(x.nome))) })).find(p => p.m);
-      if (subV) minhas.push({ ...v, comissao: Number(subV.x.valor) || 0, da_equipe: true, vendedor_equipe: subV.m.nome });
+      if (subV && (!so || so.user_id === subV.m.user_id)) minhas.push({ ...v, comissao: Number(subV.x.valor) || 0, da_equipe: true, vendedor_equipe: subV.m.nome, vendedor_equipe_id: subV.m.user_id });
     }
   });
   return minhas;
@@ -3456,7 +3462,21 @@ function entregaDaEquipeRep(e) {
 }
 function entregaNoEscopoRep(e) {
   if (!equipeRep.length || escopoEquipeRep === "tudo") return true;
+  const so = membroEscopoRep();
+  if (so) { const v = (e.vendedor || "").trim().toLowerCase(); return e.created_by === so.user_id || (!!v && so.nomes.includes(v)); }
   return escopoEquipeRep === "eq" ? entregaDaEquipeRep(e) : !entregaDaEquipeRep(e);
+}
+// "Carteira de <sub>" na lista de clientes (só quando o cliente é de alguém da equipe e não meu)
+function carteiraDoSubRep(cliente) {
+  if (!equipeRep.length || (vinculosClientesRep || []).includes(cliente)) return "";
+  const r = vinculosEquipeRep.find(x => x.cliente === cliente);
+  const m = r && equipeRep.find(x => x.user_id === r.user_id);
+  return m ? `<div class="split-row-meta" style="margin-top:2px;"><span>Carteira de ${nomeSubLinkRep(m.nome, m.user_id)}</span></div>` : "";
+}
+function idDoSubRep(e) {
+  const v = (e.vendedor || "").trim().toLowerCase();
+  const m = equipeRep.find(x => x.user_id === e.created_by || (v && x.nomes.includes(v)));
+  return m ? m.user_id : "";
 }
 function nomeDoSubRep(e) {
   const v = (e.vendedor || "").trim().toLowerCase();
@@ -3465,7 +3485,17 @@ function nomeDoSubRep(e) {
 }
 // seletor "Tudo / Só minhas / Só da equipe": só aparece para quem tem equipe; um só estado para o portal inteiro
 function rotuloEscopoEquipeRep() {
-  return `<option value="tudo">Tudo (minhas e da equipe)</option><option value="meu">Só minhas</option><option value="eq">Só da equipe</option>`;
+  return `<option value="tudo">Tudo (eu + equipe)</option><option value="meu">Só minhas</option><option value="eq">Só da equipe (subs)</option>`
+    + `<optgroup label="Um sub por vez">${equipeRep.map(m => `<option value="sub:${escapeHtml(m.user_id)}">${escapeHtml(m.nome)}</option>`).join("")}</optgroup>`;
+}
+// nome do sub clicável: abre só a equipe dele (o clique é tratado em initEscopoEquipeRep)
+function nomeSubLinkRep(nome, userId) {
+  return `<button type="button" class="rep-sublink" data-repsub="${escapeHtml(userId)}" title="Ver só o que é de ${escapeHtml(nome)}">${escapeHtml(nome)}</button>`;
+}
+function aplicarEscopoEquipeRep(valor) {
+  escopoEquipeRep = valor;
+  document.querySelectorAll(".rep-escopo-equipe").forEach(o => { o.value = escopoEquipeRep; });
+  renderRepDashboard(); renderRepFaturamento(); renderRepEntregas(); renderRepPropostas(); renderRepClientesLista();
 }
 function initEscopoEquipeRep() {
   const sels = Array.from(document.querySelectorAll(".rep-escopo-equipe"));
@@ -3474,12 +3504,18 @@ function initEscopoEquipeRep() {
     sel.value = escopoEquipeRep;
     const campo = sel.closest(".field") || sel;
     campo.style.display = equipeRep.length ? "" : "none";
-    sel.addEventListener("change", () => {
-      escopoEquipeRep = sel.value;
-      sels.forEach(o => { o.value = escopoEquipeRep; });
-      renderRepDashboard(); renderRepFaturamento(); renderRepEntregas(); renderRepPropostas(); renderRepClientesLista();
-    });
+    sel.addEventListener("change", () => aplicarEscopoEquipeRep(sel.value));
   });
+  // fase de captura: o clique no nome não abre o cartão/linha que está embaixo dele
+  if (!window.__escopoLinkRep) {
+    window.__escopoLinkRep = true;
+    document.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-repsub]");
+      if (!b) return;
+      ev.stopPropagation(); ev.preventDefault();
+      aplicarEscopoEquipeRep("sub:" + b.dataset.repsub);
+    }, true);
+  }
 }
 
 function formatMesLabel(mesIso) {
@@ -3860,7 +3896,7 @@ function repEntregaCardHtml(e) {
         <span class="kanban-card-tag" style="background:${cor.pale}; color:${cor.deep}; border-color:${cor.accent};">${escapeHtml(ETAPA_LABEL[e.etapa] || e.etapa || "—")}</span>
       </div>
       <div class="kanban-card-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
-      ${entregaDaEquipeRep(e) ? `<div class="note" style="margin:2px 0 0;">Sub: ${escapeHtml(nomeDoSubRep(e))}</div>` : ""}
+      ${entregaDaEquipeRep(e) ? `<div class="note" style="margin:2px 0 0;">Sub: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}
       ${creditoSeloRep(e)}
       ${e.reserva_status === "pendente" ? `<span class="kanban-card-tag reserva" style="margin-top:6px; display:inline-block;">RESERVA</span>` : ""}
       ${itensHtml ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
@@ -4293,8 +4329,10 @@ function todosClientesNomesRep() {
   return nomes;
 }
 function meusClientesNomes() {
-  const daEquipe = vinculosEquipeRep.concat(equipeRep.length ? minhasVendas().filter(v => v.da_equipe && v.cliente).map(v => v.cliente) : []);
-  if (escopoEquipeRep === "eq") return Array.from(new Set(daEquipe));
+  const so = membroEscopoRep();
+  const doSub = vinculosEquipeRep.filter(r => !so || r.user_id === so.user_id).map(r => r.cliente);
+  const daEquipe = doSub.concat(equipeRep.length ? minhasVendas().filter(v => v.da_equipe && v.cliente).map(v => v.cliente) : []);
+  if (escopoEquipeRep === "eq" || so) return Array.from(new Set(daEquipe));
   if (vinculosClientesRep) return Array.from(new Set(vinculosClientesRep.concat(escopoEquipeRep === "tudo" ? daEquipe : [])));
   const meuNome = (currentUserNome || "").trim().toLowerCase();
   const nomes = new Set();
@@ -4400,6 +4438,7 @@ function renderRepClientesLista() {
           <div class="split-row-meta" style="margin-top:2px;">
             <span>${escapeHtml([d.cidade, d.estado].filter(Boolean).join(" · ") || "—")}</span>
           </div>
+          ${carteiraDoSubRep(nome)}
         </div>
       </div>
     `;
@@ -5155,7 +5194,7 @@ function renderRepPropostas() {
 
   document.getElementById("repPropostasTbody").innerHTML = rows.map(e => {
     const total = totalItensRep(e);
-    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Sub: ${escapeHtml(nomeDoSubRep(e))}</div>` : ""}</td>`;
+    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Sub: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}</td>`;
     const itens = `<td>${resumoItensRep(e)}</td><td class="num mono">${total ? formatMoney(total) : "—"}</td>`;
     if (!ehAguardando) {
       return `<tr>${base}<td>${e.declinada_em ? formatDateBR(e.declinada_em.slice(0, 10)) : "—"}</td>${itens}
@@ -5174,7 +5213,7 @@ function renderRepPropostas() {
            <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : ""}>Confirmar</button>
            <button type="button" class="btn small danger" data-propdec="${escapeHtml(e.id)}">Declinar</button>
          </div>`
-      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">${entregaDaEquipeRep(e) ? "Lançada por " + escapeHtml(nomeDoSubRep(e)) + " (sub)" : "Lançada pelo escritório"}</div>`;
+      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">${entregaDaEquipeRep(e) ? "Lançada por " + nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e)) + " (sub)" : "Lançada pelo escritório"}</div>`;
     return `<tr>${base}<td>${formatDateBR(e.data)}</td>${itens}<td>${estoque}</td><td>${acoes}</td></tr>`;
   }).join("");
 
