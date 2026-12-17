@@ -2432,13 +2432,13 @@
           <div class="kanban-col-head"><span>Pedido</span><span class="kanban-count" id="countENTRADA">0</span><span class="kanban-col-toggle">⌄</span></div>
           <div class="kanban-cards" data-etapa="ENTRADA" id="colENTRADA"></div>
         </div>
-        <div class="kanban-col" data-etapa="AUTORIZACAO_GERENCIA">
-          <div class="kanban-col-head"><span>Pedido confirmado</span><span class="kanban-count" id="countAUTORIZACAO_GERENCIA">0</span><span class="kanban-col-toggle">⌄</span></div>
-          <div class="kanban-cards" data-etapa="AUTORIZACAO_GERENCIA" id="colAUTORIZACAO_GERENCIA"></div>
-        </div>
         <div class="kanban-col" data-etapa="ANALISE_CREDITO">
           <div class="kanban-col-head"><span>Análise de Crédito</span><span class="kanban-count" id="countANALISE_CREDITO">0</span><span class="kanban-col-toggle">⌄</span></div>
           <div class="kanban-cards" data-etapa="ANALISE_CREDITO" id="colANALISE_CREDITO"></div>
+        </div>
+        <div class="kanban-col" data-etapa="AUTORIZACAO_GERENCIA">
+          <div class="kanban-col-head"><span>Pedido confirmado</span><span class="kanban-count" id="countAUTORIZACAO_GERENCIA">0</span><span class="kanban-col-toggle">⌄</span></div>
+          <div class="kanban-cards" data-etapa="AUTORIZACAO_GERENCIA" id="colAUTORIZACAO_GERENCIA"></div>
         </div>
         <div class="kanban-col" data-etapa="AGUARDANDO_PAGAMENTO">
           <div class="kanban-col-head"><span>Aguardando Pagamento</span><span class="kanban-count" id="countAGUARDANDO_PAGAMENTO">0</span><span class="kanban-col-toggle">⌄</span></div>
@@ -5443,8 +5443,8 @@
           <select id="pedEtapa">
             <option value="PRE_VENDA">Pré-venda</option>
             <option value="ENTRADA">Pedido</option>
-            <option value="AUTORIZACAO_GERENCIA">Pedido confirmado</option>
             <option value="ANALISE_CREDITO">Análise de Crédito</option>
+            <option value="AUTORIZACAO_GERENCIA">Pedido confirmado</option>
             <option value="AGUARDANDO_PAGAMENTO">Aguardando Pagamento</option>
             <option value="VALIDACAO_TRANSPORTE">Validação de Transporte</option>
             <option value="FATURAMENTO">Faturamento</option>

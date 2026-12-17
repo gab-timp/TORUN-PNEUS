@@ -126,8 +126,8 @@ const MOTIVOS_DECLINIO = [
 const ETAPA_COR = {
   PRE_VENDA: { pale: "#EFECEA", deep: "#44403C", accent: "#78716C" },
   ENTRADA: { pale: "#E4EEFD", deep: "#1D4FA8", accent: "#2F80ED" },
-  AUTORIZACAO_GERENCIA: { pale: "#F1E7FB", deep: "#6B2FA6", accent: "#9B51E0" },
   ANALISE_CREDITO: { pale: "#E7E7FE", deep: "#4338CA", accent: "#6366F1" },
+  AUTORIZACAO_GERENCIA: { pale: "#F1E7FB", deep: "#6B2FA6", accent: "#9B51E0" },
   AGUARDANDO_PAGAMENTO: { pale: "#FCECC9", deep: "#92400E", accent: "#D97706" },
   VALIDACAO_TRANSPORTE: { pale: "#E9ECEF", deep: "#334155", accent: "#64748B" },
   FATURAMENTO: { pale: "#DEFAF6", deep: "#0D7A6E", accent: "#14B8A6" },
