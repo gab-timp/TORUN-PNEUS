@@ -7810,9 +7810,12 @@ function renderDetalhePreCadastro() {
   box.querySelectorAll("[data-excluirprecad]").forEach(btn => btn.addEventListener("click", () => excluirPreCadastroRejeitado(btn.dataset.excluirprecad)));
 }
 
+// ids em aprovação: segura clique duplo (a função do banco também trava a linha, ver sql/aprovar_precadastro_atomico.sql)
+const aprovandoPreCad = new Set();
 async function aprovarPreCadastro(id) {
   const p = (state.clientesPendentes || []).find(x => x.id === id);
   if (!p) return;
+  if (aprovandoPreCad.has(id)) return;
 
   const docNormalizado = normalizarDocumentoTexto(p.documento);
   const conflito = state.clientes.find(c =>
@@ -7824,6 +7827,17 @@ async function aprovarPreCadastro(id) {
     return;
   }
 
+  aprovandoPreCad.add(id);
+  document.querySelectorAll("[data-aprovarprecad], [data-rejeitarprecad]").forEach(b => { b.disabled = true; });
+  try {
+    await aprovarPreCadastroExecutar(p, id);
+  } finally {
+    aprovandoPreCad.delete(id);
+    document.querySelectorAll("[data-aprovarprecad], [data-rejeitarprecad]").forEach(b => { b.disabled = false; });
+  }
+}
+
+async function aprovarPreCadastroExecutar(p, id) {
   const novoCliente = {
     nome: p.nome, estado: p.estado || "", cidade: p.cidade || "",
     documento: p.documento || "", razaoSocial: p.razao_social || "", inscricaoEstadual: p.inscricao_estadual || "",
@@ -7832,8 +7846,17 @@ async function aprovarPreCadastro(id) {
     formaPagamento: p.forma_pagamento || "",
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento
   };
-  const { data: inserido, error: errInsert } = await sb.from("clientes").insert(clienteToRow(novoCliente)).select();
-  if (errInsert) { toast("Erro ao aprovar: " + errInsert.message); return; }
+  // cria o cliente E apaga o pré-cadastro numa transação só (função aprovar_pre_cadastro): nunca sobra pré-cadastro
+  // "pendente" de um cliente que já foi criado
+  const { data: res, error: errAprovar } = await sb.rpc("aprovar_pre_cadastro", { p_id: String(id), p_cliente: clienteToRow(novoCliente) });
+  if (errAprovar) { toast("Erro ao aprovar: " + errAprovar.message); return; }
+  if (!res || res.status === "ja_processado") {
+    // outra pessoa/aba já aprovou ou rejeitou: só atualiza a tela
+    state.clientesPendentes = state.clientesPendentes.filter(x => x.id !== id);
+    renderPreCadastrosClientes();
+    toast(`O pré-cadastro de "${p.nome}" já tinha sido tratado por outra pessoa ou aba. Lista atualizada.`);
+    return;
+  }
 
   // o cliente novo nasce vinculado a quem fez o pré-cadastro: passa a aparecer na tela de Clientes do portal dele.
   // Se falhar (ex.: SQL clientes_representantes.sql ainda não rodado), o cliente já foi criado: avisa e segue.
@@ -7846,26 +7869,11 @@ async function aprovarPreCadastro(id) {
 
   // os documentos que o representante anexou passam para o Arquivos do cliente novo
   const { copiados, falhas } = await copiarAnexosPreCadastroParaCliente(p, novoCliente.nome);
-
-  const { error: errDelete } = await sb.from("clientes_pendentes").delete().eq("id", id);
-  if (!errDelete && copiados.length) {
+  if (copiados.length) {
     // só apaga do armazenamento do pré-cadastro o que já foi copiado (melhor esforço)
     sb.storage.from(PRECAD_ANEXOS_BUCKET).remove(copiados).then(({ error }) => { if (error) console.warn("Anexos do pré-cadastro ficaram no armazenamento:", error.message); });
   }
-  guardarNoEstado("clientes", "nome", clienteFromRow(inserido[0]));
-  if (errDelete) {
-    // Não tira do estado local se a limpeza falhou -- senão esse card some da
-    // tela agora, mas continua "pendente" de verdade no banco e reaparece
-    // sozinho num próximo reload, só que agora travado (o cliente já existe,
-    // então aprovar de novo bate no conflito acima) -- ficava um pré-cadastro
-    // preso sem indicação clara de como resolver (achado em revisão). Deixa
-    // visível de propósito, pra "Rejeitar" limpar manualmente.
-    toast(`Cliente "${p.nome}" criado, mas o pré-cadastro continua na lista por um erro ao limpar (${errDelete.message}). Use "Rejeitar" nesse item pra remover.`);
-    renderPreCadastrosClientes();
-    renderClientes();
-    renderClienteSelect();
-    return;
-  }
+  guardarNoEstado("clientes", "nome", clienteFromRow(res.cliente));
   state.clientesPendentes = state.clientesPendentes.filter(x => x.id !== id);
   renderPreCadastrosClientes();
   renderClientes();
