@@ -2318,6 +2318,83 @@ function initRepRelatoriosEstoque() {
   document.getElementById("btnRepRelEstoqueXls").addEventListener("click", () => gerarRelEstoqueRep("estoque", "xls"));
   document.getElementById("btnRepRelPrevistoPdf").addEventListener("click", () => gerarRelEstoqueRep("previsto", "pdf"));
   document.getElementById("btnRepRelPrevistoXls").addEventListener("click", () => gerarRelEstoqueRep("previsto", "xls"));
+  document.getElementById("btnRepRelEquipePdf").addEventListener("click", () => gerarRelEstoqueRep("equipe", "pdf"));
+  document.getElementById("btnRepRelEquipeXls").addEventListener("click", () => gerarRelEstoqueRep("equipe", "xls"));
+}
+
+// aba "Comissão da equipe": só para quem tem pré-postos (equipeRep); cada pré-posto com o que vendeu, o que ganhou e o que o líder ganha em cima
+function renderRepRelEquipeFiltros() {
+  const tem = equipeRep.length > 0;
+  document.getElementById("repRelTabEquipe").style.display = tem ? "" : "none";
+  if (!tem) return;
+  const sel = document.getElementById("repRelEquipePessoa"), atual = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>' + equipeRep.map(m => `<option value="${escapeHtml(m.user_id)}">${escapeHtml(m.nome)}</option>`).join("");
+  sel.value = equipeRep.some(m => m.user_id === atual) ? atual : "";
+}
+
+function montarRelEquipe() {
+  const de = document.getElementById("repRelEquipeDe").value, ate = document.getElementById("repRelEquipeAte").value;
+  const pessoaId = document.getElementById("repRelEquipePessoa").value;
+  const norm = n => (n || "").trim().toLowerCase();
+  const nomesMeus = new Set([norm(currentUserNome), ...nomesApelidosRep]);
+  const sou = n => nomesMeus.has(norm(n));
+  const num = x => Number(x) || 0;
+  const por = new Map(equipeRep.map(m => [m.user_id, { m, vendas: 0, fat: 0, com: 0, lider: 0, lista: [] }]));
+  const proprias = { vendas: 0, fat: 0, com: 0 };
+  vendas.forEach(v => {
+    if (!v.data || (de && v.data < de) || (ate && v.data > ate)) return;
+    const subs = Array.isArray(v.sub_representantes) ? v.sub_representantes : [];
+    const meuLider = subs.find(x => x.lider && sou(x.nome));
+    let membro = equipeRep.find(m => m.nomes.includes(norm(v.vendedor))), comDele = num(v.comissao);
+    if (!membro) {
+      const s = subs.map(x => ({ x, m: !x.lider && equipeRep.find(mm => mm.nomes.includes(norm(x.nome))) })).find(p => p.m);
+      if (s) { membro = s.m; comDele = num(s.x.valor); }
+    }
+    if (membro) {
+      const a = por.get(membro.user_id);
+      a.vendas++; a.fat += num(v.valor_venda); a.com += comDele; a.lider += meuLider ? num(meuLider.valor) : 0;
+      a.lista.push({ v, comDele, lider: meuLider ? num(meuLider.valor) : 0 });
+    } else if (sou(v.vendedor)) {
+      proprias.vendas++; proprias.fat += num(v.valor_venda); proprias.com += num(v.comissao);
+    }
+  });
+  const dinheiro = n => formatMoney(n);
+  const periodo = (de || ate) ? `Vendas de ${de ? formatDateBR(de) : "início"} até ${ate ? formatDateBR(ate) : "hoje"}` : "Todas as vendas";
+  if (pessoaId) {
+    const a = por.get(pessoaId);
+    const columns = [
+      { key: "data", label: "Data" }, { key: "cliente", label: "Cliente" }, { key: "nf", label: "NF" },
+      { key: "valor", label: "Valor", numeric: true }, { key: "comDele", label: "Comissão dele", numeric: true }, { key: "lider", label: "Você em cima", numeric: true }
+    ];
+    const rows = a.lista.sort((x, y) => (x.v.data || "").localeCompare(y.v.data || "")).map(l => ({
+      data: formatDateBR(l.v.data), cliente: l.v.cliente || "—", nf: l.v.numero_nf_venda || "—",
+      valor: dinheiro(num(l.v.valor_venda)), comDele: dinheiro(l.comDele), lider: dinheiro(l.lider)
+    }));
+    return {
+      titulo: "Relatório de Comissão da Equipe", arquivo: "Relatorio_de_Comissao_da_Equipe", columns, rows,
+      subtitulo: `${a.m.nome} · ${periodo}`,
+      resumo: [{ label: "Vendas", value: fmt(a.vendas) }, { label: "Faturamento dele", value: dinheiro(a.fat) }, { label: "Comissão dele", value: dinheiro(a.com) }, { label: "Você em cima", value: dinheiro(a.lider), total: true }]
+    };
+  }
+  const columns = [
+    { key: "quem", label: "Quem vendeu" }, { key: "vendas", label: "Vendas", numeric: true }, { key: "fat", label: "Faturamento", numeric: true },
+    { key: "comDele", label: "Comissão dele", numeric: true }, { key: "lider", label: "Você em cima", numeric: true }
+  ];
+  const lista = [...por.values()].filter(a => a.vendas).sort((x, y) => y.fat - x.fat);
+  const rows = lista.map(a => ({ quem: a.m.nome, vendas: fmt(a.vendas), fat: dinheiro(a.fat), comDele: dinheiro(a.com), lider: dinheiro(a.lider) }));
+  const tot = lista.reduce((t, a) => ({ vendas: t.vendas + a.vendas, fat: t.fat + a.fat, com: t.com + a.com, lider: t.lider + a.lider }), { vendas: 0, fat: 0, com: 0, lider: 0 });
+  if (rows.length) rows.push({ quem: "Subtotal dos pré-postos", vendas: fmt(tot.vendas), fat: dinheiro(tot.fat), comDele: dinheiro(tot.com), lider: dinheiro(tot.lider), _negrito: true });
+  if (proprias.vendas) rows.push({ quem: "Vendas próprias", vendas: fmt(proprias.vendas), fat: dinheiro(proprias.fat), comDele: dinheiro(proprias.com), lider: "—" });
+  return {
+    titulo: "Relatório de Comissão da Equipe", arquivo: "Relatorio_de_Comissao_da_Equipe", columns, rows,
+    subtitulo: `Sua equipe · ${periodo}`,
+    resumo: [
+      { label: "Faturamento da equipe", value: dinheiro(tot.fat + proprias.fat) },
+      { label: "Você sobre os pré-postos", value: dinheiro(tot.lider) },
+      { label: "Suas vendas próprias", value: dinheiro(proprias.com) },
+      { label: "Total que você ganha", value: dinheiro(tot.lider + proprias.com), total: true }
+    ]
+  };
 }
 
 // chamado ao abrir cada tela: monta as opções dos filtros com o que o representante realmente tem
@@ -2333,6 +2410,7 @@ function renderRepRelEstoqueFiltros() {
 }
 
 function renderRepRelPrevistoFiltros() {
+  renderRepRelEquipeFiltros();
   const selM = document.getElementById("repRelPrevistoMarca");
   const marcaAtual = selM.value;
   const marcas = [...new Set(produtos.map(p => p.marca).filter(Boolean))].sort();
@@ -2393,7 +2471,7 @@ function montarRelPrevisto() {
 function buildRelEstoqueRepHtml(d) {
   const th = d.columns.map(c => `<th${c.numeric ? ' style="text-align:right;"' : ""}>${escapeHtml(c.label)}</th>`).join("");
   const tbody = d.rows.length
-    ? d.rows.map(r => `<tr>${d.columns.map(c => `<td class="${c.numeric ? "num" : ""} ${c.mono ? "mono" : ""}">${escapeHtml(c.numeric ? fmt(r[c.key]) : r[c.key])}</td>`).join("")}</tr>`).join("")
+    ? d.rows.map(r => `<tr${r._negrito ? ' style="font-weight:700;"' : ""}>${d.columns.map(c => `<td class="${c.numeric ? "num" : ""} ${c.mono ? "mono" : ""}">${escapeHtml(c.numeric && typeof r[c.key] === "number" ? fmt(r[c.key]) : r[c.key])}</td>`).join("")}</tr>`).join("")
     : `<tr><td colspan="${d.columns.length}" style="text-align:center;color:#888;">Nenhum dado encontrado.</td></tr>`;
   const resumo = d.resumo.map(s => `<div class="print-report-summary-row ${s.total ? "total" : ""}"><span>${escapeHtml(s.label)}</span><span>${escapeHtml(s.value)}</span></div>`).join("");
   return `
@@ -2418,7 +2496,7 @@ function limparImpressaoRelEstoqueRep() {
 }
 
 function gerarRelEstoqueRep(qual, formato) {
-  const d = qual === "estoque" ? montarRelEstoqueAtual() : montarRelPrevisto();
+  const d = qual === "estoque" ? montarRelEstoqueAtual() : qual === "equipe" ? montarRelEquipe() : montarRelPrevisto();
   if (!d.rows.length) { toast("Nada para o relatório com esses filtros."); return; }
   if (formato === "xls") {
     if (typeof XLSX === "undefined") { toast("Não foi possível carregar o gerador de Excel. Recarregue a página."); return; }

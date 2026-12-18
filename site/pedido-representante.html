@@ -376,6 +376,7 @@
       <button type="button" class="rep-rel-tab active" role="tab" data-relpane="preco">Preço</button>
       <button type="button" class="rep-rel-tab" role="tab" data-relpane="estoque">Estoque</button>
       <button type="button" class="rep-rel-tab" role="tab" data-relpane="previsto">Estoque Previsto</button>
+      <button type="button" class="rep-rel-tab" role="tab" data-relpane="equipe" id="repRelTabEquipe" style="display:none;">Comissão da equipe</button>
     </div>
   <div data-relpane-box="preco" id="repTabRelatorioPreco">
     <div class="rep-section-card">
@@ -434,6 +435,22 @@
       <div class="rep-rel-botoes">
         <button type="button" class="btn primary" id="btnRepRelPrevistoPdf">Gerar PDF</button>
         <button type="button" class="btn" id="btnRepRelPrevistoXls">Gerar Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-relpane-box="equipe" id="repTabRelEquipe" style="display:none;">
+    <div class="rep-section-card">
+      <h2>Relatório de Comissão da Equipe</h2>
+      <div class="note">Gera um PDF ou Excel com o que cada pré-posto da sua equipe vendeu e ganhou, e quanto você ganha em cima de cada um. Só aparece para quem tem equipe.</div>
+      <div class="form-row">
+        <div class="field"><label>Vendas de</label><input type="date" id="repRelEquipeDe"></div>
+        <div class="field"><label>Até</label><input type="date" id="repRelEquipeAte"></div>
+        <div class="field"><label>Pré-posto</label><select id="repRelEquipePessoa"></select></div>
+      </div>
+      <div class="rep-rel-botoes">
+        <button type="button" class="btn primary" id="btnRepRelEquipePdf">Gerar PDF</button>
+        <button type="button" class="btn" id="btnRepRelEquipeXls">Gerar Excel</button>
       </div>
     </div>
   </div>
