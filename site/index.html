@@ -2579,6 +2579,10 @@
               Essa venda tem pré-posto? (mais de um representante)
             </label>
             <div id="venSubBox" class="divisao-pagamento-box" style="display:none;">
+              <div id="venEquipeNota" style="display:none;margin-bottom:8px;">
+                <div class="sub">Equipe: a linha do líder entrou sozinha, com a comissão fixa da equipe (em Administração, Equipes de representantes). A venda conta inteira no faturamento do pré-posto e do líder.</div>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;text-transform:none;letter-spacing:0;font-size:13px;color:var(--ink);margin-top:6px;"><input type="checkbox" id="venEquipeAjustar" style="width:auto;"> Ajustar o líder só desta venda</label>
+              </div>
               <div class="sub" style="margin-bottom:8px;">O representante acima é o principal. Cada pré-posto tem a própria %, calculada sobre o valor total da venda, e a venda conta inteira no faturamento dele.</div>
               <div id="venSubLista" class="item-list"></div>
               <button type="button" class="btn small outline" id="btnAddSub" style="margin-top:8px;">+ Adicionar pré-posto</button>
@@ -3340,6 +3344,37 @@
               <label>Estado</label>
               <select class="report-filtro2" id="reportFatEstado">
                 <option value="">Todos os estados</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn outline report-btn-pdf">Gerar PDF</button>
+            <button type="button" class="btn primary report-btn-excel">Gerar Excel</button>
+          </div>
+        </div>
+
+        <div class="card report-card" data-report="equipe">
+          <div class="card-head"><h2>Comissão por equipe</h2></div>
+          <div class="note">Quanto cada pré-posto vendeu e ganhou, e quanto o líder ganha em cima da equipe dele. Escolhendo um pré-posto, sai a lista das vendas dele.</div>
+          <div class="form-row report-daterange">
+            <div class="field">
+              <label>De</label>
+              <input type="date" class="report-de">
+            </div>
+            <div class="field">
+              <label>Até</label>
+              <input type="date" class="report-ate">
+            </div>
+            <div class="field">
+              <label>Equipe</label>
+              <select class="report-filtro" id="reportEqEquipe">
+                <option value="">Todas as equipes</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Pré-posto</label>
+              <select class="report-filtro2" id="reportEqPrePosto">
+                <option value="">Todos</option>
               </select>
             </div>
           </div>

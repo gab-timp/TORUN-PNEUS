@@ -3449,13 +3449,15 @@ function minhasVendas() {
     const soMeu = escopoEquipeRep === "tudo" || escopoEquipeRep === "meu";
     if (sou(v.vendedor)) { if (soMeu) minhas.push(v); return; }
     const sub = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).find(x => sou(x.nome));
-    if (sub) { if (soMeu) minhas.push({ ...v, comissao: Number(sub.valor) || 0, sou_sub: true }); return; }
+    // entrada de líder (sql/equipes_comissao.sql): a venda é de um pré-posto meu; vale a atribuição da equipe, com a comissão do líder
+    const liderMeu = sub && sub.lider && equipeRep.length ? sub : null;
+    if (sub && !liderMeu) { if (soMeu) minhas.push({ ...v, comissao: Number(sub.valor) || 0, sou_sub: true }); return; }
     // venda de alguém da minha equipe (o banco só entrega a venda se ele for meu sub)
     if (equipeRep.length && escopoEquipeRep !== "meu") {
       const norm = (n) => (n || "").trim().toLowerCase();
       const so = membroEscopoRep();
       const membro = equipeRep.find(m => m.nomes.includes(norm(v.vendedor)));
-      if (membro) { if (!so || so.user_id === membro.user_id) minhas.push({ ...v, da_equipe: true, vendedor_equipe: membro.nome, vendedor_equipe_id: membro.user_id }); return; }
+      if (membro) { if (!so || so.user_id === membro.user_id) minhas.push({ ...v, ...(liderMeu ? { comissao: Number(liderMeu.valor) || 0 } : {}), da_equipe: true, vendedor_equipe: membro.nome, vendedor_equipe_id: membro.user_id }); return; }
       const subV = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).map(x => ({ x, m: equipeRep.find(m => m.nomes.includes(norm(x.nome))) })).find(p => p.m);
       if (subV && (!so || so.user_id === subV.m.user_id)) minhas.push({ ...v, comissao: Number(subV.x.valor) || 0, da_equipe: true, vendedor_equipe: subV.m.nome, vendedor_equipe_id: subV.m.user_id });
     }

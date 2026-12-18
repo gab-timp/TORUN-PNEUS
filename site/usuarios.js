@@ -1252,19 +1252,32 @@ function initMinhaSenha() {
 
 /* ---------------- Equipes de representantes (sql/equipes_representantes.sql) ---------------- */
 // equipes_representantes: uma linha por sub (sub_user_id) com o principal (chefe_user_id). Só o administrador grava.
-const admEq = { linhas: [], vazias: [], erro: null, carregou: false };
+const admEq = { linhas: [], vazias: [], erro: null, carregou: false, pct: new Map(), pctOk: true };
+// percentuais fixos da equipe (sql/equipes_comissao.sql); sem linha vale o padrão
+const ADM_EQ_PADRAO = { pct_pre_posto: 2.5, pct_lider: 1.5, pct_lider_proprio: 4 };
 
 async function admEqAbrir() {
   const { data, error } = await sb.from("equipes_representantes").select("sub_user_id, chefe_user_id");
   admEq.erro = error ? error.message : null;
   admEq.linhas = error ? [] : (data || []);
   admEq.carregou = true;
+  const pc = await sb.from("equipes_comissao").select("chefe_user_id, pct_pre_posto, pct_lider, pct_lider_proprio");
+  admEq.pctOk = !pc.error;
+  admEq.pct = new Map((pc.error ? [] : (pc.data || [])).map(x => [x.chefe_user_id, x]));
   admEqRender();
 }
 
 function admEqNome(id) {
   const u = usrState.lista.find(x => x.user_id === id);
   return u ? (u.nome || u.email || "(sem nome)") : "(usuário removido)";
+}
+
+function admEqPctHtml(cid) {
+  if (!admEq.pctOk) return '<div class="note usr-aviso" style="margin:10px 0 0 40px;">Para definir a comissão da equipe, rode sql/equipes_comissao.sql no Supabase.</div>';
+  const p = { ...ADM_EQ_PADRAO, ...(admEq.pct.get(cid) || {}) };
+  const campo = (k, rot) => `<div class="field"><label for="admEqPct-${k}-${escapeAttr(cid)}">${rot}</label><input type="number" min="0" max="100" step="0.01" id="admEqPct-${k}-${escapeAttr(cid)}" value="${Number(p[k])}"></div>`;
+  return `<div class="form-row" style="margin:10px 0 0 40px;">${campo("pct_pre_posto", "Comissão do pré-posto (%)")}${campo("pct_lider", "Comissão do líder sobre cada venda de pré-posto (%)")}${campo("pct_lider_proprio", "Comissão do líder em venda própria (%)")}
+    <div class="field" style="flex:0 0 auto;justify-content:flex-end;"><button type="button" class="btn small primary" style="width:auto;" data-admeqpct="${escapeAttr(cid)}">Salvar percentuais</button></div></div>`;
 }
 
 function admEqRender() {
@@ -1283,6 +1296,7 @@ function admEqRender() {
     return `<div class="adm-eq">
       <div class="usr-pessoa"><div class="usr-av">${escapeHtml(usrIniciais(admEqNome(cid), ""))}</div><div><b>${escapeHtml(admEqNome(cid))}</b> <span class="usr-tag">Principal</span> <span class="muted">${subs.length} pré-posto${subs.length === 1 ? "" : "s"}</span></div>
         ${subs.length ? "" : `<button type="button" class="btn small outline" data-admeqdesfazer="${escapeAttr(cid)}">Remover equipe</button>`}</div>
+      ${admEqPctHtml(cid)}
       <div class="adm-eq-subs">${subs.map(s => `<div class="adm-eq-sub"><span>${escapeHtml(admEqNome(s))}</span> <span class="usr-tag">Pré-posto</span><button type="button" class="btn small outline" data-admeqremover="${escapeAttr(s)}">Remover da equipe</button></div>`).join("")}</div>
       <div class="adm-eq-add"><select id="admEqSel-${escapeAttr(cid)}"><option value="">Adicionar pré-posto…</option>${opcoes}</select>
         <button type="button" class="btn small outline" data-admeqadd="${escapeAttr(cid)}">Adicionar</button></div></div>`;
@@ -1310,6 +1324,19 @@ async function admEqClique(e) {
   }
   const des = e.target.closest("[data-admeqdesfazer]");
   if (des) { admEq.vazias = admEq.vazias.filter(x => x !== des.dataset.admeqdesfazer); admEqRender(); return; }
+  const pctBtn = e.target.closest("[data-admeqpct]");
+  if (pctBtn) {
+    const cid = pctBtn.dataset.admeqpct;
+    const lido = (k) => parseFloat(String(document.getElementById("admEqPct-" + k + "-" + cid).value).replace(",", "."));
+    const linha = { chefe_user_id: cid, pct_pre_posto: lido("pct_pre_posto"), pct_lider: lido("pct_lider"), pct_lider_proprio: lido("pct_lider_proprio"), updated_at: new Date().toISOString() };
+    if ([linha.pct_pre_posto, linha.pct_lider, linha.pct_lider_proprio].some(n => !Number.isFinite(n) || n < 0 || n > 100)) { toast("Os percentuais precisam estar entre 0 e 100."); return; }
+    const { error } = await sb.from("equipes_comissao").upsert(linha, { onConflict: "chefe_user_id" });
+    if (error) { toast("Erro ao salvar: " + error.message); return; }
+    admEq.pct.set(cid, linha);
+    if (typeof carregarEquipesVenda === "function") carregarEquipesVenda();
+    toast("Percentuais da equipe salvos. Valem para as vendas lançadas a partir de agora.");
+    return;
+  }
   const add = e.target.closest("[data-admeqadd]");
   if (add) {
     const cid = add.dataset.admeqadd;

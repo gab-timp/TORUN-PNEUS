@@ -873,6 +873,7 @@ async function loadState() {
   motivosListasAplicar(listasLinhas); // motivos de declínio e de negação de crédito
 
   await carregarReservasPrevisto();
+  await carregarEquipesVenda();
   atualizarAlertaEstoqueBaixo();
   atualizarAlertaNovaProposta();
   await carregarPreCadRejeitados();
@@ -10548,9 +10549,10 @@ function comissaoVendaVoltarAuto(restaurarPct = true) {
 /* ---------------- sub-representantes da venda ---------------- */
 // Marcando "tem sub-representante", abre uma lista: cada linha tem o representante e a % dele. A % é sobre o
 // valor TOTAL da venda e o valor em R$ é calculado sozinho. O representante principal fica no campo de cima.
-function criarLinhaSub(nome, pct) {
+function criarLinhaSub(nome, pct, lider) {
   const row = document.createElement("div");
   row.className = "item-row sub-row";
+  if (lider) row.dataset.lider = "1"; // comissão do líder da equipe (equipes_comissao): sai com "lider": true na venda
   row.innerHTML = `
     <select class="sub-nome" aria-label="Pré-posto"></select>
     <input type="number" class="sub-pct" min="0" step="0.01" placeholder="Comissão (%)" aria-label="Comissão do pré-posto em %">
@@ -10561,6 +10563,7 @@ function criarLinhaSub(nome, pct) {
   if (pct != null && pct !== "") row.querySelector(".sub-pct").value = pct;
   row.querySelector(".sub-pct").addEventListener("input", atualizarResumoSub);
   row.querySelector(".item-remove").addEventListener("click", () => { row.remove(); atualizarResumoSub(); });
+  if (lider) travarLinhaLider(row);
   return row;
 }
 function linhasSub() {
@@ -10579,11 +10582,63 @@ function atualizarResumoSub() {
     totalSubs += v;
     row.querySelector(".sub-valor").value = formatMoney(v);
   });
+  atualizarNotaEquipeVenda();
   const principal = comissaoVendaValorFinal();
   resumo.innerHTML = `Comissão total da venda: <b>${formatMoney(principal + totalSubs)}</b>` +
     ` <span class="muted">· principal ${formatMoney(principal)} · pré-postos ${formatMoney(totalSubs)}</span>`;
 }
+/* ---------------- equipes: comissão automática do pré-posto e do líder ---------------- */
+// sql/equipes_comissao.sql: equipes_para_venda() devolve uma linha por pré-posto e uma por líder, com os percentuais fixos da
+// equipe. Sem o SQL rodado a lista fica vazia e o lançamento funciona como sempre (tudo à mão).
+let equipesVenda = [];
+async function carregarEquipesVenda() {
+  try {
+    const { data, error } = await sb.rpc("equipes_para_venda");
+    equipesVenda = !error && Array.isArray(data) ? data : [];
+  } catch (e) { equipesVenda = []; }
+}
+// a pessoa (pré-posto ou líder) a que o nome do representante da venda corresponde, ou null
+function equipePessoaDaVenda(nome) {
+  const k = chaveNomeVendedor((nome || "").trim());
+  if (!k) return null;
+  return equipesVenda.find(p => (p.pessoa_nomes || []).some(n => chaveNomeVendedor(n) === k)) || null;
+}
+function travarLinhaLider(row) {
+  const aj = document.getElementById("venEquipeAjustar");
+  const travar = !(aj && aj.checked);
+  row.querySelector(".sub-pct").disabled = travar;
+  row.querySelector(".sub-nome").disabled = travar;
+}
+function atualizarNotaEquipeVenda() {
+  const nota = document.getElementById("venEquipeNota");
+  if (!nota) return;
+  const linhas = linhasSub().filter(r => r.dataset.lider === "1");
+  nota.style.display = linhas.length ? "" : "none";
+  linhas.forEach(travarLinhaLider);
+}
+// ao escolher o representante: pré-posto = a % dele + o líder entra sozinho; líder = a % de venda própria; outro = nada muda
+function aplicarEquipeNaVenda() {
+  const sel = document.getElementById("venVendedor");
+  linhasSub().filter(r => r.dataset.lider === "1").forEach(r => r.remove());
+  const p = equipePessoaDaVenda(sel.value);
+  const pctEl = document.getElementById("venComissaoPct");
+  if (p) {
+    if (comissaoVendaManual()) comissaoVendaVoltarAuto(false);
+    pctEl.value = String(p.papel === "lider" ? Number(p.pct_lider_proprio) : Number(p.pct_pre_posto));
+    comissaoVendaDesenhar();
+    if (p.papel === "pre_posto") {
+      document.getElementById("venTemSub").checked = true;
+      document.getElementById("venSubBox").style.display = "";
+      document.getElementById("venSubLista").prepend(criarLinhaSub(p.chefe_nome, Number(p.pct_lider), true));
+      toast(`${p.pessoa_nome} é pré-posto da equipe de ${p.chefe_nome}: comissão ${Number(p.pct_pre_posto)}% e ${p.chefe_nome} ${Number(p.pct_lider)}%.`);
+    }
+  }
+  if (!linhasSub().length) { document.getElementById("venTemSub").checked = false; document.getElementById("venSubBox").style.display = "none"; }
+  atualizarResumoSub();
+}
+
 function resetSubRepresentantes() {
+  const aj = document.getElementById("venEquipeAjustar"); if (aj) aj.checked = false;
   document.getElementById("venTemSub").checked = false;
   document.getElementById("venSubBox").style.display = "none";
   document.getElementById("venSubLista").innerHTML = "";
@@ -10595,7 +10650,7 @@ function carregarSubRepresentantes(subs) {
   document.getElementById("venTemSub").checked = true;
   document.getElementById("venSubBox").style.display = "";
   const lista = document.getElementById("venSubLista");
-  subs.forEach(s => lista.appendChild(criarLinhaSub(s.nome, s.pct)));
+  subs.forEach(s => lista.appendChild(criarLinhaSub(s.nome, s.pct, !!s.lider)));
   atualizarResumoSub();
 }
 // devolve [] com a caixa desmarcada, a lista [{nome, pct, valor}] ou undefined (já avisou o erro na tela)
@@ -10623,7 +10678,7 @@ function coletarSubRepresentantes(valorVenda, principal) {
       return undefined;
     }
     vistos.add(chave);
-    subs.push({ nome, pct, valor: valorSubDe(valorVenda, pct) });
+    subs.push({ nome, pct, valor: valorSubDe(valorVenda, pct), ...(row.dataset.lider === "1" ? { lider: true } : {}) });
   }
   return subs;
 }
@@ -11567,6 +11622,9 @@ function initForms() {
     atualizarResumoDivisaoPagamento();
   });
   document.getElementById("venValor").addEventListener("input", atualizarResumoDivisaoPagamento);
+  document.getElementById("venVendedor").addEventListener("change", aplicarEquipeNaVenda);
+  const ajEq = document.getElementById("venEquipeAjustar");
+  if (ajEq) ajEq.addEventListener("change", atualizarNotaEquipeVenda);
   document.getElementById("venTemSub").addEventListener("change", (e) => {
     document.getElementById("venSubBox").style.display = e.target.checked ? "" : "none";
     if (e.target.checked && linhasSub().length === 0) document.getElementById("venSubLista").appendChild(criarLinhaSub("", ""));
@@ -12133,6 +12191,67 @@ const REPORT_DEFS = {
         { label: "Clientes no relatório", value: fmt(lista.length), total: true }
       ];
       return { columns, rows, summaryLines, summaryLarga: true, subtitulo: `Situação em ${formatDateBR(todayISO())} · Ordenado por ${INATIVOS_ORDEM_REL[agrupar || ""] || INATIVOS_ORDEM_REL[""]}` };
+    }
+  },
+  equipe: {
+    title: "Relatório de Comissão por Equipe",
+    hasDateRange: true,
+    // filtro = id do líder ("" = todas as equipes); filtro2 = nome de um pré-posto ("" = todos; com ele sai a lista das vendas dele)
+    build(de, ate, filtro, codigos, agrupar, filtro2) {
+      const vendas = filtrarPorPeriodo(state.vendas, de, ate).slice().sort((a, b) => a.data.localeCompare(b.data));
+      const periodo = `Período: ${de ? formatDateBR(de) : "início"} até ${ate ? formatDateBR(ate) : "hoje"}`;
+      const doNome = (v, nomes) => nomes.some(n => mesmoNomeRep(v.vendedor, n));
+      const liderDe = (v, e) => subsDaVenda(v).filter(s => s.lider || mesmoNomeRep(s.nome, e.nome)).reduce((a, s) => a + (Number(s.valor) || 0), 0);
+      let equipes = equipesDoRelatorio();
+      if (filtro) equipes = equipes.filter(e => e.id === filtro);
+
+      if (filtro2) {
+        const pre = equipes.flatMap(e => e.pre).find(p => p.nome === filtro2);
+        const minhas = pre ? vendas.filter(v => doNome(v, [pre.nome, ...pre.nomes])) : [];
+        const columns = [
+          { key: "data", label: "Data" }, { key: "cliente", label: "Cliente" }, { key: "nf", label: "NF" },
+          { key: "valor", label: "Valor da venda", money: true }, { key: "pct", label: "Comissão (%)", numeric: true },
+          { key: "comissao", label: "Comissão", money: true }
+        ];
+        const rows = minhas.map(v => ({ data: formatDateBR(v.data), cliente: v.cliente, nf: v.numeroNFVenda || "—", valor: v.valorVenda, pct: v.comissaoPercentual || 0, comissao: v.comissao || 0 }));
+        const fat = minhas.reduce((a, v) => a + v.valorVenda, 0), com = minhas.reduce((a, v) => a + (v.comissao || 0), 0);
+        return { columns, rows, summaryLines: [
+          { label: "Pré-posto", value: filtro2 },
+          { label: "Vendas no período", value: fmt(minhas.length) },
+          { label: "Comissão do pré-posto", value: formatMoney(com) },
+          { label: "Faturamento", value: formatMoney(fat), total: true }
+        ], subtitulo: periodo + " · Vendas do pré-posto" };
+      }
+
+      const columns = [
+        { key: "equipe", label: "Equipe" }, { key: "quem", label: "Quem vendeu" }, { key: "qtd", label: "Vendas", numeric: true },
+        { key: "fat", label: "Faturamento", money: true }, { key: "com", label: "Comissão dele", money: true }, { key: "lider", label: "Líder em cima", money: true }
+      ];
+      const rows = [];
+      let tFat = 0, tPre = 0, tLiderSobre = 0, tLiderProp = 0, tVendas = 0;
+      equipes.forEach(e => {
+        let eFat = 0, eCom = 0, eLider = 0, eQtd = 0;
+        e.pre.forEach(p => {
+          const vs = vendas.filter(v => doNome(v, [p.nome, ...p.nomes]));
+          const fat = vs.reduce((a, v) => a + v.valorVenda, 0), com = vs.reduce((a, v) => a + (v.comissao || 0), 0), lid = vs.reduce((a, v) => a + liderDe(v, e), 0);
+          rows.push({ equipe: e.nome, quem: p.nome + " (pré-posto)", qtd: vs.length, fat, com, lider: lid });
+          eFat += fat; eCom += com; eLider += lid; eQtd += vs.length;
+        });
+        const proprias = vendas.filter(v => doNome(v, [e.nome, ...e.nomes]));
+        const pFat = proprias.reduce((a, v) => a + v.valorVenda, 0), pCom = proprias.reduce((a, v) => a + (v.comissao || 0), 0);
+        rows.push({ equipe: e.nome, quem: e.nome + " (vendas próprias)", qtd: proprias.length, fat: pFat, com: pCom, lider: "" });
+        rows.push({ equipe: e.nome, quem: "Total da equipe " + e.nome, qtd: eQtd + proprias.length, fat: eFat + pFat, com: eCom, lider: eLider + pCom,
+          _negrito: { equipe: true, quem: true, qtd: true, fat: true, com: true, lider: true } });
+        tFat += eFat + pFat; tPre += eCom; tLiderSobre += eLider; tLiderProp += pCom; tVendas += eQtd + proprias.length;
+      });
+      return { columns, rows, summaryLines: [
+        { label: "Equipes", value: filtro ? (equipes[0] ? equipes[0].nome : "—") : "Todas (" + fmt(equipes.length) + ")" },
+        { label: "Vendas no período", value: fmt(tVendas) },
+        { label: "Comissão dos pré-postos", value: formatMoney(tPre) },
+        { label: "Líder sobre os pré-postos", value: formatMoney(tLiderSobre) },
+        { label: "Líder, vendas próprias", value: formatMoney(tLiderProp) },
+        { label: "Faturamento das equipes", value: formatMoney(tFat), total: true }
+      ], subtitulo: periodo + " · No total da equipe, \"Líder em cima\" soma o que o líder ganha sobre os pré-postos e a comissão das vendas próprias dele" };
     }
   },
   faturamento: {
@@ -12722,7 +12841,7 @@ function limparImpressaoRelatorio() {
 // Cada relatório do Varejo segue a permissão da tela de onde vêm os dados: quem não abre a tela também não gera o relatório
 // (nem pelo cartão em Relatórios, nem pelos atalhos de dentro das telas).
 const RELATORIO_TELA = {
-  faturamento: "faturamento", estoque: "estoque", movimentacoes: "movimentacoes", previsto: "previsto",
+  faturamento: "faturamento", equipe: "faturamento", estoque: "estoque", movimentacoes: "movimentacoes", previsto: "previsto",
   frete: "fretes", precos: "catalogo", credito: "limitecredito", inativos: "clientes",
   svEstoque: "sv-estoque", svPrevisto: "sv-previsto", svReservasVendas: "sv-reserva"
 };
@@ -12811,6 +12930,28 @@ function gerarRelatorioCSV(reportKey, de, ate, filtro, codigo, agrupar, filtro2,
   URL.revokeObjectURL(url);
 }
 
+// Relatório "Comissão por equipe": equipes e pré-postos vêm de equipes_para_venda() (sql/equipes_comissao.sql)
+function equipesDoRelatorio() {
+  const mapa = new Map();
+  equipesVenda.forEach(p => {
+    if (!mapa.has(p.chefe_user_id)) mapa.set(p.chefe_user_id, { id: p.chefe_user_id, nome: p.chefe_nome, nomes: [], pre: [] });
+    const e = mapa.get(p.chefe_user_id);
+    if (p.papel === "lider") e.nomes = p.pessoa_nomes || [];
+    else e.pre.push({ nome: p.pessoa_nome, nomes: p.pessoa_nomes || [] });
+  });
+  return Array.from(mapa.values()).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+function populateReportEquipe() {
+  const selE = document.getElementById("reportEqEquipe"), selP = document.getElementById("reportEqPrePosto");
+  if (!selE || !selP) return;
+  const eq = equipesDoRelatorio();
+  const atualE = selE.value, atualP = selP.value;
+  selE.innerHTML = '<option value="">Todas as equipes</option>' + eq.map(e => `<option value="${escapeAttr(e.id)}">${escapeHtml(e.nome)}</option>`).join("");
+  if (eq.some(e => e.id === atualE)) selE.value = atualE;
+  const pre = (selE.value ? eq.filter(e => e.id === selE.value) : eq).flatMap(e => e.pre);
+  selP.innerHTML = '<option value="">Todos</option>' + pre.map(p => `<option value="${escapeAttr(p.nome)}">${escapeHtml(p.nome)}</option>`).join("");
+  if (pre.some(p => p.nome === atualP)) selP.value = atualP;
+}
 function populateReportFatVendedor() {
   const sel = document.getElementById("reportFatVendedor");
   const atual = sel.value;
@@ -12853,6 +12994,9 @@ function populateReportCreditoInativos() {
 
 function initRelatorios() {
   populateReportFatVendedor();
+  populateReportEquipe();
+  const selEqRel = document.getElementById("reportEqEquipe");
+  if (selEqRel) selEqRel.addEventListener("change", () => { document.getElementById("reportEqPrePosto").value = ""; populateReportEquipe(); });
   populateReportFatEstado();
   populateReportCreditoInativos();
   // atalhos dentro das telas Limite de Crédito e Clientes: mesmo relatório, opções padrão
@@ -12887,6 +13031,7 @@ function initRelatorios() {
     const statusNoFiltro3 = temStatus && !!card.dataset.statusSv;
     const filtro3Valor = () => statusNoFiltro3 ? relatorioStatusSelecionados(card) : filtro3Input ? (filtro3Input.type === "checkbox" ? filtro3Input.checked : filtro3Input.value) : null;
     const atualizarOpcoes = () => {
+      if (reportKey === "equipe") populateReportEquipe();
       if (reportKey === "faturamento") { populateReportFatVendedor(); populateReportFatEstado(); } // pega vendedor/estado novo, se houve venda desde o init
       if (reportKey === "credito" || reportKey === "inativos") populateReportCreditoInativos();
     };
