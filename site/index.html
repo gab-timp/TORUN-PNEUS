@@ -3070,6 +3070,10 @@
               <span class="autofill-spinner" id="spinnerCliDocumento"></span>
             </div>
             <div class="field">
+              <label>Inscrição estadual (opcional)</label>
+              <input type="text" id="cliInscricaoEstadual" placeholder="Ex: 255.123.456">
+            </div>
+            <div class="field">
               <label>Tipo de pessoa</label>
               <div class="tipo-pessoa" id="cliTipoPessoa">
                 <label class="tp-check"><input type="checkbox" value="PF"> Pessoa Física (PF)</label>
@@ -3120,6 +3124,16 @@
               <label>Tipo de cliente</label>
               <select id="cliTipoCliente" required></select>
             </div>
+            <div class="field">
+              <label>Forma de pagamento (opcional)</label>
+              <select id="cliFormaPagamento">
+                <option value="">Não informada</option>
+                <option value="PIX">PIX</option>
+                <option value="CARTÃO">CARTÃO</option>
+                <option value="BOLETO">BOLETO</option>
+                <option value="DINHEIRO">DINHEIRO</option>
+              </select>
+            </div>
           </div>
           <div class="form-actions">
             <button type="submit" class="btn primary">Adicionar cliente</button>
@@ -3166,6 +3180,10 @@
                 <label>CNPJ/CPF</label>
                 <input type="text" id="clienteEditDocumento" placeholder="Ex: 00.000.000/0001-00">
                 <span class="autofill-spinner" id="spinnerClienteEditDocumento"></span>
+              </div>
+              <div class="field">
+                <label>Inscrição estadual</label>
+                <input type="text" id="clienteEditInscricaoEstadual" placeholder="Ex: 255.123.456">
               </div>
               <div class="field">
                 <label>Tipo de pessoa</label>

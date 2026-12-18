@@ -8708,7 +8708,7 @@ function openClienteModal(nome) {
   seloTipoPessoa.textContent = c.tipoPessoa || "";
   seloTipoPessoa.style.display = c.tipoPessoa ? "" : "none";
   document.getElementById("clienteModalInfo").innerHTML = [
-    ["Documento", c.documento], ["Tipo de pessoa", TIPO_PESSOA_LABEL[c.tipoPessoa]], ["Razão social", c.razaoSocial], ["Telefone", c.telefone], ["E-mail", c.email],
+    ["Documento", c.documento], ["Inscrição estadual", c.inscricaoEstadual], ["Tipo de pessoa", TIPO_PESSOA_LABEL[c.tipoPessoa]], ["Razão social", c.razaoSocial], ["Telefone", c.telefone], ["E-mail", c.email],
     ["Endereço", c.endereco], ["Cidade/UF", [c.cidade, c.estado].filter(Boolean).join(" / ")],
     ["Contato responsável", c.contato], ["Tipo de cliente", TIPO_CLIENTE_LABEL[c.tipoCliente] || c.tipoCliente],
     ["Forma de pagamento", c.formaPagamento],
@@ -9125,6 +9125,7 @@ function abrirEdicaoCliente() {
   document.getElementById("clienteEditCep").value = c.cep || "";
   document.getElementById("clienteEditTipoCliente").value = c.tipoCliente || "";
   document.getElementById("clienteEditFormaPagamento").value = c.formaPagamento || "";
+  document.getElementById("clienteEditInscricaoEstadual").value = c.inscricaoEstadual || "";
   document.getElementById("clienteModalInfo").style.display = "none";
   document.getElementById("formEditarCliente").style.display = "block";
 }
@@ -9168,6 +9169,9 @@ async function salvarEdicaoCliente() {
   // só envia quando mudou: assim editar outros dados não depende da coluna nova do banco
   const formaPagEditada = document.getElementById("clienteEditFormaPagamento").value;
   if (formaPagEditada !== (c.formaPagamento || "")) dados.forma_pagamento = formaPagEditada || null;
+  // idem: só quando mudou (coluna do sql/cliente_inscricao_estadual.sql)
+  const ieEditada = document.getElementById("clienteEditInscricaoEstadual").value.trim();
+  if (ieEditada !== (c.inscricaoEstadual || "")) dados.inscricao_estadual = ieEditada || null;
 
   const { error } = await sb.from("clientes").update(dados).eq("nome", nomeOriginal);
   if (error) { toast("Erro ao salvar cliente: " + error.message); return; }
@@ -9199,6 +9203,7 @@ async function salvarEdicaoCliente() {
   c.tipoCliente = dados.tipo_cliente || "";
   c.tipoPessoa = dados.tipo_pessoa || "";
   c.formaPagamento = formaPagEditada;
+  c.inscricaoEstadual = ieEditada;
 
   await registrarLog("clientes", novoNome, "edicao", "Ação automática",
     `Cadastro do cliente atualizado${renomeou ? ` (renomeado de "${nomeOriginal}")` : ""}`);
@@ -11730,6 +11735,8 @@ function initForms() {
       endereco: document.getElementById("cliEndereco").value.trim(),
       cep: document.getElementById("cliCep").value.trim(),
       contato: document.getElementById("cliContato").value.trim(),
+      inscricaoEstadual: document.getElementById("cliInscricaoEstadual").value.trim(),
+      formaPagamento: document.getElementById("cliFormaPagamento").value,
       tipoCliente: document.getElementById("cliTipoCliente").value || null,
       // as caixas já marcam sozinhas ao digitar o documento; o inferir cobre documento que entrou sem digitar
       tipoPessoa: tipoPessoaMarcado("cliTipoPessoa") || inferirTipoPessoa(document.getElementById("cliDocumento").value) || null
