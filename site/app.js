@@ -11796,8 +11796,8 @@ function initForms() {
       inscricaoEstadual: document.getElementById("cliInscricaoEstadual").value.trim(),
       formaPagamento: document.getElementById("cliFormaPagamento").value,
       tipoCliente: document.getElementById("cliTipoCliente").value || null,
-      // as caixas já marcam sozinhas ao digitar o documento; o inferir cobre documento que entrou sem digitar
-      tipoPessoa: tipoPessoaMarcado("cliTipoPessoa") || inferirTipoPessoa(document.getElementById("cliDocumento").value) || null
+      // sem caixas no cadastro manual: o tipo vem do documento (11 dígitos = PF, 14 = PJ; outro tamanho = não informado)
+      tipoPessoa: inferirTipoPessoa(document.getElementById("cliDocumento").value) || null
     };
     const { data: inserido, error } = await sb.from("clientes").insert(clienteToRow(novoCliente)).select();
     if (error) { toast("Erro ao adicionar cliente: " + error.message); return; }
@@ -13634,7 +13634,6 @@ async function init() {
 
   document.getElementById("btnEditarCliente").addEventListener("click", abrirEdicaoCliente);
   document.getElementById("btnExcluirCliente").addEventListener("click", excluirClienteAtual);
-  initTipoPessoa("cli");
   initTipoPessoa("clienteEdit");
   document.getElementById("btnArquivosCliente").addEventListener("click", abrirArquivosCliente);
   document.getElementById("btnEmailCliente").addEventListener("click", abrirEmailCreditoCliente);
