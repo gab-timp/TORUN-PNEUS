@@ -186,7 +186,8 @@ function crmWizCarregarCliente(nome, info) {
   if (!d.nomeFantasia) d.nomeFantasia = cl.nome || nome;
   if (!d.cnpj) d.cnpj = cl.documento || "";
   if (!d.cep) d.cep = cl.cep || "";
-  if (!d.endereco) d.endereco = cl.endereco || "";
+  // o cliente guarda tipo (Rua), via e número em campos separados; o perfil do CRM tem um campo só
+  if (!d.endereco) d.endereco = enderecoCompletoCliente(cl) || "";
   if (!d.cidadeUf) d.cidadeUf = [cl.cidade, cl.estado].filter(Boolean).join(" / ");
   if (!d.limite && cl.limiteCredito != null) d.limite = crmNumParaBR(cl.limiteCredito);
   crmWiz.d = d;
@@ -672,7 +673,7 @@ function crmClienteToRow(info, origem, extra) {
     id: "crmcli_" + crypto.randomUUID().replace(/-/g, ""),
     nome: info.nome, tipo_pessoa: tipo, documento: crmTxt(info.documento), razao_social: crmTxt(info.razaoSocial),
     contato: crmTxt(info.contato), telefone: crmTxt(info.telefone), email: crmTxt(info.email), cep: crmTxt(info.cep),
-    endereco: crmTxt(info.endereco), cidade: crmTxt(info.cidade), estado: crmTxt(info.estado),
+    endereco: crmTxt(enderecoCompletoCliente(info)), cidade: crmTxt(info.cidade), estado: crmTxt(info.estado),
     limite_credito: info.limiteCredito != null ? info.limiteCredito : null, origem, ...(extra || {})
   };
 }
