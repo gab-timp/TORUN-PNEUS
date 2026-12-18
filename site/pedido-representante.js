@@ -809,7 +809,7 @@ async function afterLogin() {
   const tipoClienteOpcoesHtml = `<option value="">Selecione…</option>` + TIPO_CLIENTE_OPCOES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
   document.getElementById("repCatalogoTipoCliente").innerHTML = tipoClienteOpcoesHtml;
   document.getElementById("preCadTipoCliente").innerHTML = tipoClienteOpcoesHtml;
-  document.getElementById("preCadTipoLogradouro").innerHTML = `<option value="">Tipo…</option>` + TIPOS_LOGRADOURO.map(t => `<option value="${t}">${t}</option>`).join("");
+  document.getElementById("preCadTipoImovel").innerHTML = `<option value="">Tipo…</option>` + TIPOS_IMOVEL.map(t => `<option value="${t}">${t}</option>`).join("");
 
   document.getElementById("loadingScreen").style.display = "none";
   document.getElementById("repShell").style.display = "flex";
@@ -847,7 +847,7 @@ let clientesBuscaCache = null;
 async function carregarClientesBusca(forcar) {
   if (clientesBuscaCache && !forcar) return { data: clientesBuscaCache };
   let { data, error } = await sb.from("clientes")
-    .select("nome, razao_social, documento, endereco, estado, cidade, tipo_cliente, tipo_logradouro, numero_endereco");
+    .select("nome, razao_social, documento, endereco, estado, cidade, tipo_cliente, numero_endereco");
   // colunas novas ainda não criadas no banco (sql/cliente_endereco_numero_tipo.sql): usa a consulta de antes
   if (error) ({ data, error } = await sb.from("clientes")
     .select("nome, razao_social, documento, endereco, estado, cidade, tipo_cliente"));
@@ -4704,9 +4704,7 @@ function escolherSugestaoEnderecoPreCad(i) {
   const s = preCadSugestoes[i];
   if (!s) return;
   preCadCepSeq++; // descarta busca em andamento
-  const sep = separarTipoLogradouro(s.logradouro);
-  if (sep.tipo) document.getElementById("preCadTipoLogradouro").value = sep.tipo;
-  document.getElementById("preCadEndereco").value = sep.resto + (s.bairro ? " - " + s.bairro : "");
+  document.getElementById("preCadEndereco").value = s.logradouro + (s.bairro ? " - " + s.bairro : "");
   const campoCep = document.getElementById("preCadCep");
   campoCep.value = s.cep; preCadCepAuto = s.cep;
   campoCep.classList.add("cep-auto");
@@ -4723,25 +4721,11 @@ const UF_NOMES = {
   RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins"
 };
 const semAcentoPreCad = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-// Tipo do endereço (tipo de logradouro). O endereço do cliente é guardado em 3 partes: tipo, nome da via (+ bairro) e número.
-const TIPOS_LOGRADOURO = ["Rua", "Avenida", "Rodovia", "Estrada", "Travessa", "Alameda", "Praça", "Largo", "Beco", "Viela", "Via", "Servidão", "Linha"];
-const TIPO_LOGRADOURO_ABREV = { r: "Rua", av: "Avenida", avn: "Avenida", rod: "Rodovia", est: "Estrada", estr: "Estrada", tv: "Travessa", trav: "Travessa", al: "Alameda", pc: "Praça", pca: "Praça", pça: "Praça", lgo: "Largo", srv: "Servidão" };
-function tipoLogradouroDe(palavra) {
-  const t = semAcentoPreCad(String(palavra || "").replace(/\./g, "").trim());
-  if (!t) return "";
-  return TIPOS_LOGRADOURO.find(x => semAcentoPreCad(x) === t) || TIPO_LOGRADOURO_ABREV[t] || "";
-}
-// "Rua Sete de Setembro" -> { tipo: "Rua", resto: "Sete de Setembro" }; sem tipo reconhecido, o texto fica inteiro em "resto"
-function separarTipoLogradouro(texto) {
-  const t = String(texto || "").trim();
-  const m = t.match(/^(\S+)\s+(.+)$/);
-  const tipo = m ? tipoLogradouroDe(m[1]) : "";
-  return tipo ? { tipo, resto: m[2] } : { tipo: "", resto: t };
-}
-// "Rua Sete de Setembro, 123" a partir das três partes (destino do pedido e tela do cliente)
+// Tipo do imóvel do endereço do cliente (campo opcional). O endereço em si é guardado em "endereco" (via + bairro) e "numero_endereco".
+const TIPOS_IMOVEL = ["Casa", "Apartamento", "Galpão", "Comercial", "Loja", "Sala comercial", "Terreno", "Chácara", "Sítio", "Outro"];
+// "Rua Sete de Setembro, 123" a partir do endereço e do número (destino do pedido e tela do cliente)
 function enderecoCompletoCliente(c) {
-  const via = [c.tipo_logradouro, c.endereco].filter(Boolean).join(" ");
-  return [via, c.numero_endereco].filter(Boolean).join(", ");
+  return [c.endereco, c.numero_endereco].filter(Boolean).join(", ");
 }
 const preCadMunicipios = {}; // uf -> Promise<string[] | null>
 // BrasilAPI (nomes em MAIÚSCULAS, convertidos aqui) com o IBGE direto como reserva: o IBGE costuma ficar fora do ar
@@ -4823,7 +4807,6 @@ function escolherEstadoPreCad(uf) {
   busca.value = `${uf} · ${UF_NOMES[uf]}`;
   document.getElementById("preCadCidade").value = "";
   document.getElementById("preCadEndereco").value = "";
-  document.getElementById("preCadTipoLogradouro").value = "";
   document.getElementById("preCadNumeroEndereco").value = "";
   limparCepAutoPreCad();
   atualizarBloqueiosPreCad();
@@ -4949,7 +4932,7 @@ function initPreCadastroForm() {
       ...(document.getElementById("preCadInscricaoEstadual").value.trim() ? { inscricao_estadual: document.getElementById("preCadInscricaoEstadual").value.trim() } : {}),
       // só vai quando preenchido: pré-cadastro sem CEP não depende da coluna nova (sql/precadastro_cep.sql)
       // só vão quando preenchidos: pré-cadastro sem tipo/número não depende das colunas novas (sql/cliente_endereco_numero_tipo.sql)
-      ...(document.getElementById("preCadTipoLogradouro").value ? { tipo_logradouro: document.getElementById("preCadTipoLogradouro").value } : {}),
+      ...(document.getElementById("preCadTipoImovel").value ? { tipo_imovel: document.getElementById("preCadTipoImovel").value } : {}),
       ...(document.getElementById("preCadNumeroEndereco").value.trim() ? { numero_endereco: document.getElementById("preCadNumeroEndereco").value.trim() } : {}),
       ...(document.getElementById("preCadCep").value.trim() ? { cep: document.getElementById("preCadCep").value.trim() } : {}),
       razao_social: document.getElementById("preCadRazaoSocial").value.trim() || null,

@@ -1,3 +1,5 @@
+-- ATENÇÃO (18/12/2026): o tipo de logradouro (Rua/Avenida) foi substituído pelo tipo do imóvel -- veja sql/cliente_tipo_imovel.sql.
+-- As colunas numero_endereco continuam valendo; tipo_logradouro deixou de ser usado pelo site.
 -- NÚMERO E TIPO DO ENDEREÇO DO CLIENTE (18/12/2026).
 -- O endereço do cliente era uma linha só ("Rua X, 123 - Centro"). Agora tem dois campos separados, no Novo cliente,
 -- no pré-cadastro do representante, no Editar cliente e na ficha:
