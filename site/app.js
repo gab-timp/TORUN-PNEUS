@@ -13865,6 +13865,7 @@ function initAdministracao() {
   document.getElementById("btnSalvarConfigSite").addEventListener("click", salvarConfiguracoesSite);
   initUsuariosAdmin();
   initListasOpcoes();
+  if (typeof initPermissoes === "function") initPermissoes();
 }
 
 /* ---------------- menu mobile (gaveta lateral) ---------------- */

@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="styles.css?v=213">
 <link rel="stylesheet" href="semvenda.css?v=57">
 <link rel="stylesheet" href="crm.css?v=51">
-<link rel="stylesheet" href="usuarios.css?v=23">
+<link rel="stylesheet" href="usuarios.css?v=24">
 <link rel="stylesheet" href="maiusculo-visual.css?v=2">
 <link rel="stylesheet" href="seletores-dash.css?v=2">
 <link rel="stylesheet" href="avisos-sistema.css?v=3">
@@ -443,6 +443,9 @@
         <button type="button" class="nav-label">Pessoas <svg class="ic nav-label-chevron" viewBox="0 0 20 20"><use href="#i-chevron"/></svg></button>
         <button class="nav-item" data-view="administracao" data-admsec="usu" data-label="Usuários e acessos">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-users"/></svg> Usuários e acessos
+        </button>
+        <button class="nav-item" data-view="administracao" data-admsec="perm" data-label="Telas e permissões">
+          <svg class="ic" viewBox="0 0 20 20"><use href="#i-lock"/></svg> Telas e permissões
         </button>
         <button class="nav-item" data-view="administracao" data-admsec="rep" data-label="Representantes e pneus">
           <svg class="ic" viewBox="0 0 20 20"><use href="#i-truck"/></svg> Representantes e pneus
@@ -3728,6 +3731,25 @@
         </div>
       </div>
 
+      <div class="card usr-view" id="prmCard" data-admsec="perm" style="display:none;">
+        <div class="card-head"><h2>Quem acessa e o que pode fazer</h2></div>
+        <div class="note">Cada linha é uma pessoa. As telas de cada sistema e o papel no CRM continuam em “Escolher”, que abre o Editar acesso dela.</div>
+        <div class="form-row usr-filtros">
+          <div class="field grow"><label for="prmBusca">Buscar</label><input type="text" id="prmBusca" placeholder="Nome ou e-mail…" autocomplete="off"></div>
+        </div>
+        <div class="adm-seg" id="prmSeg" role="group" aria-label="Filtro rápido">
+          <button type="button" class="on" data-prmseg="">Todos</button><button type="button" data-prmseg="rep">Representantes</button><button type="button" data-prmseg="int">Internos</button>
+        </div>
+        <div class="note usr-aviso" id="prmAviso" style="display:none;"></div>
+        <div class="adm-matriz-wrap"><div class="prm-matriz" id="prmMatriz"></div></div>
+        <div class="empty-state" id="prmVazio" style="display:none;"></div>
+        <div class="prm-barra" id="prmBarra" style="display:none;">
+          <span id="prmBarraTxt"></span>
+          <div class="prm-barra-acoes"><button type="button" class="btn outline" id="prmDescartar">Descartar</button><button type="button" class="btn primary" id="prmSalvar">Salvar</button></div>
+        </div>
+        <div class="adm-dica">O administrador sempre vê tudo. Tirar o último acesso de alguém não apaga o login: a pessoa só entra numa tela vazia, e o sistema avisa antes de salvar. Criar papéis novos continua fora desta tela, porque muda regras do banco.</div>
+      </div>
+
       <div class="card usr-view" id="admRepCard" data-admsec="rep" style="display:none;">
         <div class="card-head"><h2>Categorias de pneu por representante</h2>
           <div class="adm-atalhos"><button type="button" class="btn small outline" data-admrepall="todos">Liberar tudo</button><button type="button" class="btn small outline" data-admrepall="nenhum">Bloquear tudo</button></div></div>
@@ -5910,7 +5932,8 @@
 <script src="crm-editar.js?v=3"></script>
 <script src="avisos-sistema.js?v=4"></script>
 <script src="listas-opcoes.js?v=9"></script>
-<script src="usuarios.js?v=27"></script>
-<script src="app.js?v=352"></script>
+<script src="usuarios.js?v=28"></script>
+<script src="permissoes.js?v=1"></script>
+<script src="app.js?v=353"></script>
 </body>
 </html>

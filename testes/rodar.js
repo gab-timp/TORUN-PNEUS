@@ -623,6 +623,78 @@ grupo('formas de pagamento do Sem Venda (listas_opcoes)', () => {
   iguais(/<b>3 reservas do Sem Venda<\/b> passam de/.test(previa(3)) && /divisão do pagamento/.test(previa(3)), true, 'prévia forma: várias reservas, no plural, e diz que a divisão do pagamento também muda');
 });
 
+grupo('telas e permissões (matriz da Administração)', () => {
+  const { ctx, run } = contexto();
+  run([
+    linha('usuarios.js', 'const USR_PAPEL_VAREJO'), linha('usuarios.js', 'const USR_SISTEMA'),
+    trecho('usuarios.js', 'const USR_TIPOS_PNEU = [', '\n];'), trecho('usuarios.js', 'const USR_TELAS_SV = [', '\n];'), trecho('usuarios.js', 'const USR_TELAS_CRM = [', '\n];'),
+    linha('usuarios.js', 'const USR_TELAS_EXTRA'), trecho('usuarios.js', 'const USR_BASE = {', '\n};'),
+    funcao('usuarios.js', 'usrValoresDe'), funcao('usuarios.js', 'usrTextoTelas'), funcao('usuarios.js', 'usrAcessosDe'), funcao('usuarios.js', 'usrEhRepresentante'),
+    trecho('permissoes.js', 'const PRM_COLUNAS = [', '\n];'),
+    funcao('permissoes.js', 'prmEfetivos'), funcao('permissoes.js', 'prmCelula'), funcao('permissoes.js', 'prmSemAcesso'), funcao('permissoes.js', 'prmPlano'),
+    funcao('permissoes.js', 'prmContar'), funcao('permissoes.js', 'prmTextoBarra'), funcao('permissoes.js', 'prmTextoAviso')
+  ].join('\n'));
+  const base = { user_id: 'u1', nome: 'Ana', email: 'ana@x', role: 'editor', is_admin: false, pode_acessar_varejo: true, pode_acessar_sem_venda: false, pode_acessar_portal_representante: false,
+    pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_transferir_estoque: false, pode_reservar_processos: false, tipos_pneu_liberados: null, crm_papel: null, crm_sistema: null, crm_sistemas: null, crm_representante: null, visible_views: null };
+  const pessoa = (x) => Object.assign({}, base, x);
+  ctx.colunas = new Set(Object.keys(base));
+  ctx.nomeDe = (r) => r.nome;
+  const celula = (row, campo, mud) => run('(function(){ const r = ' + JSON.stringify(row) + '; return prmCelula(r, ' + JSON.stringify(campo) + ', colunas, prmEfetivos(r, ' + JSON.stringify(mud || {}) + ')); })()');
+  const plano = (lista, mud, colunas) => { ctx.lista = lista; ctx.mud = mud; if (colunas) ctx.colunas2 = colunas; return run('prmPlano(lista, mud, ' + (colunas ? 'colunas2' : 'colunas') + ')'); };
+
+  // colunas da matriz
+  iguais(run('PRM_COLUNAS.map(c => c.campo)'), ['pode_acessar_varejo', 'pode_acessar_sem_venda', 'pode_acessar_portal_representante', 'pode_autorizar_gerencia', 'pode_exportar_backup', 'pode_transferir_estoque', 'pode_reservar_processos'], 'matriz: as 7 colunas, na ordem da tela');
+  // células travadas: as mesmas regras do Editar acesso
+  iguais(celula(pessoa({ is_admin: true }), 'pode_acessar_sem_venda'), { marcado: true, travado: true, motivo: 'Administrador sempre acessa o Sem Venda.' }, 'matriz: administrador sempre acessa o Sem Venda (marcado e travado)');
+  iguais(celula(pessoa({ is_admin: true }), 'pode_transferir_estoque').travado, true, 'matriz: administrador sempre pode transferir estoque (travado)');
+  iguais(celula(pessoa({ role: 'representante' }), 'pode_acessar_portal_representante').marcado, true, 'matriz: papel Representante já é o portal (marcado)');
+  iguais(celula(pessoa({ role: 'representante' }), 'pode_acessar_portal_representante').travado, true, 'matriz: papel Representante já é o portal (travado)');
+  iguais(celula(pessoa(), 'pode_acessar_varejo'), { marcado: true, travado: false, motivo: '' }, 'matriz: Varejo ligado e livre para mudar');
+  iguais(celula(pessoa(), 'pode_autorizar_gerencia', { u1: { pode_autorizar_gerencia: true } }).marcado, true, 'matriz: a célula mostra a alteração pendente');
+  iguais(celula(pessoa(), 'pode_reservar_processos').travado, true, 'matriz: reservar processos travado para quem não usa o portal');
+  iguais(celula(pessoa({ pode_acessar_portal_representante: true }), 'pode_reservar_processos').travado, false, 'matriz: reservar processos livre para quem usa o portal');
+  iguais(celula(pessoa(), 'pode_reservar_processos', { u1: { pode_acessar_portal_representante: true } }).travado, false, 'matriz: ligar o portal destrava reservar processos na hora (antes de salvar)');
+  ctx.colunas = new Set(Object.keys(base).filter(k => k !== 'pode_transferir_estoque'));
+  iguais(celula(pessoa(), 'pode_transferir_estoque'), { marcado: false, travado: true, motivo: 'O banco ainda não tem esta coluna.' }, 'matriz: coluna que o banco ainda não tem fica travada');
+  ctx.colunas = new Set(Object.keys(base));
+
+  // o que vai ser gravado
+  iguais(plano([pessoa()], {}).length, 0, 'plano: sem alterações não grava nada');
+  iguais(plano([pessoa()], { u1: { pode_acessar_varejo: true } }).length, 0, 'plano: alteração igual ao salvo não conta');
+  iguais(plano([pessoa()], { u1: { pode_exportar_backup: true, pode_acessar_varejo: true } }).map(p => p.payload), [{ pode_exportar_backup: true }], 'plano: só os campos que mudaram vão no UPDATE');
+  iguais(plano([pessoa({ user_id: 'u2' }), pessoa()], { u1: { pode_exportar_backup: true } }).map(p => p.row.user_id), ['u1'], 'plano: quem não mudou fica de fora');
+  iguais(plano([pessoa()], { u1: { pode_transferir_estoque: true } }, new Set(['user_id', 'role'])).length, 0, 'plano: campo de coluna que o banco não tem é ignorado');
+  const rep = plano([pessoa()], { u1: { pode_acessar_portal_representante: true } })[0];
+  iguais([rep.payload, rep.semCategorias], [{ pode_acessar_portal_representante: true, tipos_pneu_liberados: [] }, true], 'plano: quem passa a usar o portal entra sem categoria de pneu (igual ao Editar acesso)');
+  const rep2 = plano([pessoa({ tipos_pneu_liberados: ['PASSEIO'] })], { u1: { pode_acessar_portal_representante: true } })[0];
+  iguais([rep2.payload, rep2.semCategorias], [{ pode_acessar_portal_representante: true }, false], 'plano: quem já tinha categorias escolhidas mantém');
+  const rep3 = plano([pessoa({ pode_acessar_portal_representante: true })], { u1: { pode_exportar_backup: true } })[0];
+  iguais([rep3.payload, rep3.semCategorias], [{ pode_exportar_backup: true }, false], 'plano: quem já usava o portal não perde nem ganha categorias');
+  const rep4 = plano([pessoa({ role: 'representante' })], { u1: { pode_reservar_processos: true } })[0];
+  iguais(rep4.semCategorias, false, 'plano: papel Representante que ganha só uma permissão não mexe nas categorias');
+
+  // sem acesso a nada
+  iguais(plano([pessoa()], { u1: { pode_acessar_varejo: false } })[0].ficaSemAcesso, true, 'sem acesso: tirar o Varejo de quem só tinha o Varejo');
+  iguais(plano([pessoa({ pode_acessar_sem_venda: true })], { u1: { pode_acessar_varejo: false } })[0].ficaSemAcesso, false, 'sem acesso: tem Sem Venda, então não fica sem nada');
+  iguais(plano([pessoa({ crm_papel: 'executivo', crm_sistema: 'atacado', crm_sistemas: ['atacado'] })], { u1: { pode_acessar_varejo: false } })[0].ficaSemAcesso, false, 'sem acesso: tem o CRM, então não fica sem nada');
+  iguais(plano([pessoa({ is_admin: true })], { u1: { pode_acessar_varejo: false } })[0].ficaSemAcesso, false, 'sem acesso: administrador sempre tem o Sem Venda');
+  iguais(plano([pessoa({ pode_acessar_portal_representante: true })], { u1: { pode_acessar_varejo: false } })[0].ficaSemAcesso, false, 'sem acesso: quem usa o portal do representante não fica sem nada');
+  iguais(plano([pessoa({ pode_acessar_sem_venda: true })], { u1: { pode_acessar_sem_venda: false, pode_acessar_varejo: false } })[0].ficaSemAcesso, true, 'sem acesso: tirar os dois ao mesmo tempo');
+  iguais(plano([pessoa({ pode_acessar_varejo: false })], { u1: { pode_acessar_varejo: true } })[0].ficaSemAcesso, false, 'sem acesso: quem já estava sem nada e ganha o Varejo não conta como "ficou sem"');
+  iguais(plano([pessoa({ pode_acessar_varejo: false })], { u1: { pode_exportar_backup: true } })[0].ficaSemAcesso, false, 'sem acesso: quem já estava sem nada e muda outra coisa não conta como "ficou sem"');
+
+  // contagem e textos
+  iguais(run('prmContar({ a: { x: 1, y: 2 }, b: { z: 3 } })'), 3, 'contagem: soma as alterações de todas as pessoas');
+  iguais(run('prmContar({})'), 0, 'contagem: nada pendente');
+  iguais([run('prmTextoBarra(1)'), run('prmTextoBarra(4)')], ['1 alteração não salva', '4 alterações não salvas'], 'barra: singular e plural');
+  iguais(run('prmTextoAviso([], nomeDe)'), '', 'aviso: sem pendência de risco, sem janela');
+  const doisSem = plano([pessoa(), pessoa({ user_id: 'u2', nome: 'Beto' })], { u1: { pode_acessar_varejo: false }, u2: { pode_acessar_varejo: false } });
+  ctx.p2 = doisSem;
+  iguais(run('prmTextoAviso(p2, nomeDe)'), 'Vão ficar sem acesso a nenhum sistema (o login continua, mas as pessoas entram numa tela vazia): Ana, Beto. Salvar assim mesmo?', 'aviso: lista os nomes de quem fica sem nada');
+  ctx.p3 = [rep];
+  iguais(run('prmTextoAviso(p3, nomeDe)'), 'Vai entrar no portal do representante sem nenhuma categoria de pneu liberada (libere em Representantes e pneus): Ana. Salvar assim mesmo?', 'aviso: avisa quem entra no portal sem categoria');
+});
+
 grupo('formatos e datas', () => {
   const { run } = contexto({ todayISO: () => '2026-11-03' });
   run(funcao('app.js', 'formatMoney') + '\n' + funcao('app.js', 'formatDateBR') + '\n' + funcao('app.js', 'diasDesde') + '\n' + funcao('app.js', 'dataMaisDias') + '\n' + funcao('app.js', 'normalizarProcesso'));

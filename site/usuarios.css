@@ -284,3 +284,17 @@
 .adm-eq-add{margin:8px 0 0 40px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
 .adm-eq-add select{min-width:240px;}
 #admEqLista > .adm-eq-add{margin:12px 18px;}
+
+/* Telas e permissões: todas as pessoas lado a lado (permissoes.js) */
+.prm-matriz{min-width:1060px;}
+.prm-m{display:grid;grid-template-columns:minmax(230px,1.7fr) repeat(7,minmax(88px,1fr)) minmax(86px,.7fr);align-items:center;border-bottom:1px solid var(--line);}
+.prm-m:last-child{border-bottom:0;}
+.prm-m>div{padding:10px 12px;}
+.prm-m .c{text-align:center;}
+.prm-m.h>div{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);font-weight:700;background:var(--paper);padding:10px 12px;}
+.prm-m.mud{background:var(--tint-orange);}
+.prm-m .c.mud .adm-sw{box-shadow:0 0 0 2px var(--orange-pale);}
+.prm-m .adm-sw:disabled{opacity:.5;cursor:not-allowed;}
+.prm-barra{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;border:1px solid var(--orange-pale);border-radius:10px;background:var(--tint-orange);box-shadow:0 -4px 14px rgba(0,0,0,.06);}
+#prmBarraTxt{color:var(--orange-deep);font-weight:700;font-size:13px;}
+.prm-barra-acoes{display:flex;gap:8px;}

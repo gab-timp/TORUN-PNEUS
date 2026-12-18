@@ -240,6 +240,7 @@ const ADM_SECOES = {
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." },
   online: { titulo: "Quem está online", sub: "Quem está com o sistema aberto agora, em qual sistema e tela. Dá pra mandar um aviso só para uma pessoa." },
   eq: { titulo: "Equipes de representantes", sub: "Monte a equipe de um representante principal com os sub-representantes dele. O principal passa a ver o que os subs fazem; o sub não vê nada do principal." },
+  perm: { titulo: "Telas e permissões", sub: "Todas as pessoas lado a lado: quem acessa cada sistema e o que cada uma pode fazer. Marque e desmarque à vontade; nada vale até clicar em Salvar." },
   aviso: { titulo: "Aviso geral", sub: "Avisa na hora quem está com o sistema aberto, por exemplo que houve uma atualização e é preciso recarregar a página." }
 };
 const admUi = { secao: "usu", svTab: "vend", lstTab: "previsto_status", seg: "" };
@@ -267,6 +268,7 @@ function admAplicarSecao() {
     });
   }
   if (sec === "rep") admRenderMatriz();
+  if (sec === "perm" && typeof prmAoAbrir === "function") prmAoAbrir();
   if (sec === "eq") admEqAbrir();
   if (sec === "cfg") cfgHistoricoCarregar();
   if (sec === "listas" && typeof listasAoAbrir === "function") listasAoAbrir();
@@ -491,6 +493,7 @@ function usrRenderLista() {
   usrRenderPendentes();
   admRenderResumo();
   if (admUi.secao === "rep") admRenderMatriz();
+  if (admUi.secao === "perm" && typeof prmRender === "function") prmRender();
   if (admUi.secao === "eq" && typeof admEqRender === "function") admEqRender();
   const linhas = usrFiltrar();
   document.getElementById("usrTbody").innerHTML = linhas.map(usrLinhaPessoa).join("");
@@ -747,7 +750,7 @@ function usrAbrirAcesso(userId) {
   usrUi.aba = "geral";
   usrUi.avancadoAberto = !!(row.is_admin || row.pode_autorizar_gerencia || row.pode_exportar_backup || row.pode_acessar_portal_representante || row.pode_transferir_estoque);
   setView("usuario-acesso");
-  document.querySelectorAll('.nav-item[data-view="administracao"]').forEach(b => b.classList.toggle("active", b.dataset.admsec === "usu" || b.dataset.admsec === undefined));
+  document.querySelectorAll('.nav-item[data-view="administracao"]').forEach(b => b.classList.toggle("active", b.dataset.admsec === (admUi.secao === "perm" ? "perm" : "usu") || b.dataset.admsec === undefined));
 }
 
 // diferenças entre o que está na tela e o que está salvo, já com texto para a pessoa ler
