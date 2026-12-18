@@ -11781,6 +11781,7 @@ function initForms() {
     const estado = document.getElementById("cliEstado").value;
     const cidade = document.getElementById("cliCidade").value.trim();
     if (!nome) return;
+    if (!document.getElementById("cliDocumento").value.trim()) { toast("Informe o CNPJ/CPF do cliente."); return; }
     const duplicado = clienteDuplicado(nome, document.getElementById("cliDocumento").value, null);
     if (duplicado) { toast(mensagemClienteDuplicado(duplicado)); return; }
 

@@ -4893,6 +4893,7 @@ function initPreCadastroForm() {
     if (preCadDocBloqueado) { toast("Esse CNPJ/CPF já está cadastrado ou em análise. Veja o aviso abaixo do campo.", 6000); return; }
     const nome = document.getElementById("preCadNome").value.trim();
     if (!nome) { toast("Informe o nome do cliente."); return; }
+    if (!document.getElementById("preCadDocumento").value.trim()) { toast("Informe o CNPJ/CPF do cliente."); return; }
     if (!document.getElementById("preCadFormaPagamento").value) { toast("Escolha a forma de pagamento do cliente."); return; }
     if (preCadDocsObrigatorios() && !preCadArquivosPendentes.length) { mostrarErroDocsPreCad(true); toast("Anexe pelo menos 1 documento do cliente."); return; }
     const btnEnviar = e.target.querySelector('button[type="submit"]');
