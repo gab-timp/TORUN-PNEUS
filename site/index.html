@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=214">
+<link rel="stylesheet" href="styles.css?v=215">
 <link rel="stylesheet" href="semvenda.css?v=57">
 <link rel="stylesheet" href="crm.css?v=51">
 <link rel="stylesheet" href="usuarios.css?v=24">
@@ -3119,6 +3119,14 @@
               </select>
             </div>
           </div>
+          <div class="cli-docs" id="cliDocs">
+            <h3>Documentos do cliente <span class="muted">(opcional)</span></h3>
+            <div class="note">Anexe a documentação do cliente (cartão CNPJ, contrato social, comprovante de endereço…). PDF, imagem, Word ou Excel, até 10 MB cada. Os arquivos ficam na pasta Arquivos do cliente.</div>
+            <div class="cli-docs-drop" id="cliDocsDrop">Arraste os arquivos aqui ou use o botão abaixo</div>
+            <div class="anexos-list" id="cliDocsPendentes"></div>
+            <input type="file" id="cliDocsInput" multiple style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+            <div><button type="button" class="btn small outline" id="btnCliDocs">+ Anexar arquivos</button></div>
+          </div>
           <div class="form-actions">
             <button type="submit" class="btn primary">Adicionar cliente</button>
           </div>
@@ -5967,6 +5975,6 @@
 <script src="listas-opcoes.js?v=9"></script>
 <script src="usuarios.js?v=28"></script>
 <script src="permissoes.js?v=1"></script>
-<script src="app.js?v=355"></script>
+<script src="app.js?v=356"></script>
 </body>
 </html>

@@ -11121,6 +11121,74 @@ function initSeletoresLocalCli() {
   atualizarBloqueiosCli();
 }
 
+/* ---------------- Novo cliente: documentos do cliente ----------------
+   Os arquivos ficam na tela até o cliente ser salvo; depois sobem para o bucket clientes-arquivos e viram linhas
+   em cliente_arquivos (a pasta "Arquivos" da ficha). Mesmos tipos e limite do pré-cadastro do representante. */
+let cliDocsPendentes = [];
+const CLI_DOCS_EXT = ["pdf", "jpg", "jpeg", "png", "doc", "docx", "xls", "xlsx"];
+
+function renderCliDocsPendentes() {
+  document.getElementById("cliDocsPendentes").innerHTML = cliDocsPendentes.map((f, i) => `
+    <div class="anexo-row">
+      <span class="anexo-nome" style="cursor:default;">${escapeHtml(f.name)}</span>
+      <span class="anexo-tamanho">${escapeHtml(tamanhoArquivoBR(f.size))}</span>
+      <button type="button" class="cli-docs-rem" data-rem-cli-doc="${i}" aria-label="Remover ${escapeHtml(f.name)}">×</button>
+    </div>`).join("");
+}
+function adicionarCliDocsPendentes(arquivos) {
+  const recusados = [];
+  arquivos.forEach(f => {
+    const ext = (f.name.split(".").pop() || "").toLowerCase();
+    if (!CLI_DOCS_EXT.includes(ext)) recusados.push(f.name + " (tipo não aceito)");
+    else if (f.size === 0) recusados.push(f.name + " (arquivo vazio)");
+    else if (f.size > CLIENTE_ARQUIVO_MAX_BYTES) recusados.push(f.name + " (acima de 10MB)");
+    else cliDocsPendentes.push(f);
+  });
+  if (recusados.length) toast("Não anexado: " + recusados.join("; "), 6000);
+  renderCliDocsPendentes();
+}
+// sobe os arquivos do formulário para o cliente recém-criado; devolve os nomes que falharam
+async function subirDocsClienteNovo(nome, arquivos) {
+  const falhas = [];
+  let enviados = 0;
+  for (const file of arquivos) {
+    const pasta = sanitizarNomeArquivo(nome).slice(0, 60) || "cliente";
+    const path = `${pasta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizarNomeArquivo(file.name)}`;
+    const { error: erroUpload } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).upload(path, file, { contentType: file.type || undefined });
+    if (erroUpload) { falhas.push(file.name); continue; }
+    const { error: erroLinha } = await sb.from("cliente_arquivos").insert({
+      cliente: nome, nome: file.name, path, tamanho: file.size, tipo: file.type || null,
+      criado_por: currentUser ? currentUser.email : null
+    });
+    if (erroLinha) {
+      await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).remove([path]); // não deixa arquivo solto no bucket
+      falhas.push(file.name);
+      continue;
+    }
+    enviados++;
+    await registrarLog("clientes", nome, "edicao", "Ação automática", `Arquivo anexado ao cliente ${nome}: ${file.name}`);
+  }
+  return { falhas, enviados };
+}
+function initCliDocs() {
+  document.getElementById("btnCliDocs").addEventListener("click", () => document.getElementById("cliDocsInput").click());
+  document.getElementById("cliDocsInput").addEventListener("change", (ev) => {
+    adicionarCliDocsPendentes([...ev.target.files]);
+    ev.target.value = "";
+  });
+  const drop = document.getElementById("cliDocsDrop");
+  ["dragenter", "dragover"].forEach(t => drop.addEventListener(t, (ev) => { ev.preventDefault(); drop.classList.add("sobre"); }));
+  ["dragleave", "drop"].forEach(t => drop.addEventListener(t, (ev) => { ev.preventDefault(); drop.classList.remove("sobre"); }));
+  drop.addEventListener("drop", (ev) => adicionarCliDocsPendentes([...ev.dataTransfer.files]));
+  document.getElementById("cliDocsPendentes").addEventListener("click", (ev) => {
+    const x = ev.target.closest("[data-rem-cli-doc]");
+    if (!x) return;
+    cliDocsPendentes.splice(Number(x.dataset.remCliDoc), 1);
+    renderCliDocsPendentes();
+  });
+  document.getElementById("formCliente").addEventListener("reset", () => { cliDocsPendentes = []; renderCliDocsPendentes(); });
+}
+
 function initAutofillCnpjCep() {
   ["cli", "clienteEdit"].forEach(prefixo => {
     const docInput = document.getElementById(prefixo + "Documento");
@@ -12024,10 +12092,16 @@ function initForms() {
     const { data: inserido, error } = await sb.from("clientes").insert(clienteToRow(novoCliente)).select();
     if (error) { toast("Erro ao adicionar cliente: " + error.message); return; }
     guardarNoEstado("clientes", "nome", clienteFromRow(inserido[0]));
+    const docsParaSubir = cliDocsPendentes.slice();
     e.target.reset();
     renderClientes();
     renderClienteSelect();
     toast("Cliente adicionado.");
+    if (docsParaSubir.length) {
+      const { falhas, enviados } = await subirDocsClienteNovo(nome, docsParaSubir);
+      if (falhas.length) toast(`Cliente adicionado, mas não foi possível anexar: ${falhas.join(", ")}. Anexe de novo em Arquivos, na ficha do cliente.`, 8000);
+      else if (enviados) toast(enviados === 1 ? "Cliente adicionado com 1 documento." : `Cliente adicionado com ${enviados} documentos.`);
+    }
   });
 }
 
@@ -13950,6 +14024,7 @@ async function init() {
   initBuscaGeral();
   initAutofillCnpjCep();
   initSeletoresLocalCli();
+  initCliDocs();
   initAdministracao();
   const btnCentralAjuda = document.getElementById("btnCentralAjuda");
   if (btnCentralAjuda) btnCentralAjuda.addEventListener("click", () => toast("Central de ajuda ainda não está disponível — fale com o time por enquanto."));
