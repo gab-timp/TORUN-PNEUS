@@ -10631,6 +10631,10 @@ function atualizarNotaEquipeVenda() {
   if (!nota) return;
   const linhas = linhasSub().filter(r => r.dataset.lider === "1");
   nota.style.display = linhas.length ? "" : "none";
+  // venda de pré-posto: só a linha do líder, sem o texto geral nem o botão de adicionar outro pré-posto
+  const geral = document.getElementById("venSubTextoGeral"), add = document.getElementById("btnAddSub");
+  if (geral) geral.style.display = linhas.length ? "none" : "";
+  if (add) add.style.display = linhas.length ? "none" : "";
   linhas.forEach(travarLinhaLider);
 }
 // ao escolher o representante: pré-posto = a % dele + o líder entra sozinho; líder = a % de venda própria; outro = nada muda
