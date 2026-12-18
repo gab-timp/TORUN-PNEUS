@@ -10547,9 +10547,9 @@ function criarLinhaSub(nome, pct) {
   const row = document.createElement("div");
   row.className = "item-row sub-row";
   row.innerHTML = `
-    <select class="sub-nome" aria-label="Sub-representante"></select>
-    <input type="number" class="sub-pct" min="0" step="0.01" placeholder="Comissão (%)" aria-label="Comissão do sub-representante em %">
-    <input type="text" class="sub-valor" value="R$ 0,00" disabled aria-label="Comissão do sub-representante em R$">
+    <select class="sub-nome" aria-label="Pré-posto"></select>
+    <input type="number" class="sub-pct" min="0" step="0.01" placeholder="Comissão (%)" aria-label="Comissão do pré-posto em %">
+    <input type="text" class="sub-valor" value="R$ 0,00" disabled aria-label="Comissão do pré-posto em R$">
     <button type="button" class="btn small danger item-remove" title="Remover">✕</button>
   `;
   preencherVendedorSelect(row.querySelector(".sub-nome"), nome || "");
@@ -10576,7 +10576,7 @@ function atualizarResumoSub() {
   });
   const principal = comissaoVendaValorFinal();
   resumo.innerHTML = `Comissão total da venda: <b>${formatMoney(principal + totalSubs)}</b>` +
-    ` <span class="muted">· principal ${formatMoney(principal)} · sub-representantes ${formatMoney(totalSubs)}</span>`;
+    ` <span class="muted">· principal ${formatMoney(principal)} · pré-postos ${formatMoney(totalSubs)}</span>`;
 }
 function resetSubRepresentantes() {
   document.getElementById("venTemSub").checked = false;
@@ -10598,7 +10598,7 @@ function coletarSubRepresentantes(valorVenda, principal) {
   if (!document.getElementById("venTemSub").checked) return [];
   const linhas = linhasSub();
   if (linhas.length === 0) {
-    toast("Adicione ao menos um sub-representante, ou desmarque a opção.");
+    toast("Adicione ao menos um pré-posto, ou desmarque a opção.");
     return undefined;
   }
   const subs = [];
@@ -10607,11 +10607,11 @@ function coletarSubRepresentantes(valorVenda, principal) {
     const nome = row.querySelector(".sub-nome").value.trim();
     const pctRaw = row.querySelector(".sub-pct").value;
     if (!nome || pctRaw === "") {
-      toast("Preencha o representante e a comissão (%) em todas as linhas de sub-representante.");
+      toast("Preencha o representante e a comissão (%) em todas as linhas de pré-posto.");
       return undefined;
     }
     const pct = parseFloat(pctRaw);
-    if (isNaN(pct) || pct < 0) { toast("A comissão do sub-representante não pode ser negativa."); return undefined; }
+    if (isNaN(pct) || pct < 0) { toast("A comissão do pré-posto não pode ser negativa."); return undefined; }
     const chave = nome.toLowerCase();
     if (vistos.has(chave)) {
       toast(`${nome} já está nesta venda. Cada representante entra uma vez só.`);

@@ -1751,7 +1751,7 @@ function renderRepFaturamento() {
       return `
         <tr>
           <td class="mono">${formatDateBR(v.data)}</td>
-          <td>${escapeHtml(v.cliente)}${v.da_equipe ? `<div class="note" style="margin:0;">Vendedor: ${nomeSubLinkRep(v.vendedor_equipe, v.vendedor_equipe_id)} (sub)</div>` : ""}</td>
+          <td>${escapeHtml(v.cliente)}${v.da_equipe ? `<div class="note" style="margin:0;">Vendedor: ${nomeSubLinkRep(v.vendedor_equipe, v.vendedor_equipe_id)} (pré-posto)</div>` : ""}</td>
           <td class="mono">${nfHtml}${v.numero_pedido ? `<div class="note" style="margin:0;">Ped. ${escapeHtml(v.numero_pedido)}</div>` : ""}</td>
           <td class="num mono">${fmt(v.quantidade_pneus)}</td>
           <td class="num mono">${formatMoney(v.valor_venda)}</td>
@@ -3498,8 +3498,8 @@ function nomeDoSubRep(e) {
 }
 // seletor "Tudo / Só minhas / Só da equipe": só aparece para quem tem equipe; um só estado para o portal inteiro
 function rotuloEscopoEquipeRep() {
-  return `<option value="tudo">Tudo (eu + equipe)</option><option value="meu">Só minhas</option><option value="eq">Só da equipe (subs)</option>`
-    + `<optgroup label="Um sub por vez">${equipeRep.map(m => `<option value="sub:${escapeHtml(m.user_id)}">${escapeHtml(m.nome)}</option>`).join("")}</optgroup>`;
+  return `<option value="tudo">Tudo (eu + equipe)</option><option value="meu">Só minhas</option><option value="eq">Só da equipe (pré-postos)</option>`
+    + `<optgroup label="Um pré-posto por vez">${equipeRep.map(m => `<option value="sub:${escapeHtml(m.user_id)}">${escapeHtml(m.nome)}</option>`).join("")}</optgroup>`;
 }
 // nome do sub clicável: abre só a equipe dele (o clique é tratado em initEscopoEquipeRep)
 function nomeSubLinkRep(nome, userId) {
@@ -3909,7 +3909,7 @@ function repEntregaCardHtml(e) {
         <span class="kanban-card-tag" style="background:${cor.pale}; color:${cor.deep}; border-color:${cor.accent};">${escapeHtml(ETAPA_LABEL[e.etapa] || e.etapa || "—")}</span>
       </div>
       <div class="kanban-card-cliente">${escapeHtml(e.cliente || "(sem cliente)")}</div>
-      ${entregaDaEquipeRep(e) ? `<div class="note" style="margin:2px 0 0;">Sub: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}
+      ${entregaDaEquipeRep(e) ? `<div class="note" style="margin:2px 0 0;">Pré-posto: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}
       ${creditoSeloRep(e)}
       ${e.reserva_status === "pendente" ? `<span class="kanban-card-tag reserva" style="margin-top:6px; display:inline-block;">RESERVA</span>` : ""}
       ${itensHtml ? `<ul class="kanban-card-itens-list">${itensHtml}</ul>` : ""}
@@ -5221,7 +5221,7 @@ function renderRepPropostas() {
 
   document.getElementById("repPropostasTbody").innerHTML = rows.map(e => {
     const total = totalItensRep(e);
-    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Sub: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}</td>`;
+    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Pré-posto: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}</td>`;
     const itens = `<td>${resumoItensRep(e)}</td><td class="num mono">${total ? formatMoney(total) : "—"}</td>`;
     if (!ehAguardando) {
       return `<tr>${base}<td>${e.declinada_em ? formatDateBR(e.declinada_em.slice(0, 10)) : "—"}</td>${itens}
@@ -5240,7 +5240,7 @@ function renderRepPropostas() {
            <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : ""}>Confirmar</button>
            <button type="button" class="btn small danger" data-propdec="${escapeHtml(e.id)}">Declinar</button>
          </div>`
-      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">${entregaDaEquipeRep(e) ? "Lançada por " + nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e)) + " (sub)" : "Lançada pelo escritório"}</div>`;
+      : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">${entregaDaEquipeRep(e) ? "Lançada por " + nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e)) + " (pré-posto)" : "Lançada pelo escritório"}</div>`;
     return `<tr>${base}<td>${formatDateBR(e.data)}</td>${itens}<td>${estoque}</td><td>${acoes}</td></tr>`;
   }).join("");
 

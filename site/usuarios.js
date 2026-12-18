@@ -239,7 +239,7 @@ const ADM_SECOES = {
   listas: { titulo: "Listas e opções", sub: "Status do Estoque Previsto, regiões e condições do Catálogo, armazéns e formas de pagamento do Sem Venda, e motivos de declínio e de negação de crédito. Item em uso não some: desative e ele deixa de ser oferecido para registros novos." },
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." },
   online: { titulo: "Quem está online", sub: "Quem está com o sistema aberto agora, em qual sistema e tela. Dá pra mandar um aviso só para uma pessoa." },
-  eq: { titulo: "Equipes de representantes", sub: "Monte a equipe de um representante principal com os sub-representantes dele. O principal passa a ver o que os subs fazem; o sub não vê nada do principal." },
+  eq: { titulo: "Equipes de representantes", sub: "Monte a equipe de um representante principal com os pré-postos dele. O principal passa a ver o que os pré-postos fazem; o pré-posto não vê nada do principal." },
   perm: { titulo: "Telas e permissões", sub: "Todas as pessoas lado a lado: quem acessa cada sistema e o que cada uma pode fazer. Marque e desmarque à vontade; nada vale até clicar em Salvar." },
   aviso: { titulo: "Aviso geral", sub: "Avisa na hora quem está com o sistema aberto, por exemplo que houve uma atualização e é preciso recarregar a página." }
 };
@@ -1281,10 +1281,10 @@ function admEqRender() {
     const subs = admEq.linhas.filter(l => l.chefe_user_id === cid).map(l => l.sub_user_id).sort(ordenar);
     const opcoes = livres(cid).map(u => `<option value="${escapeAttr(u.user_id)}">${escapeHtml(u.nome || u.email)}</option>`).join("");
     return `<div class="adm-eq">
-      <div class="usr-pessoa"><div class="usr-av">${escapeHtml(usrIniciais(admEqNome(cid), ""))}</div><div><b>${escapeHtml(admEqNome(cid))}</b> <span class="usr-tag">Principal</span> <span class="muted">${subs.length} sub${subs.length === 1 ? "" : "s"}</span></div>
+      <div class="usr-pessoa"><div class="usr-av">${escapeHtml(usrIniciais(admEqNome(cid), ""))}</div><div><b>${escapeHtml(admEqNome(cid))}</b> <span class="usr-tag">Principal</span> <span class="muted">${subs.length} pré-posto${subs.length === 1 ? "" : "s"}</span></div>
         ${subs.length ? "" : `<button type="button" class="btn small outline" data-admeqdesfazer="${escapeAttr(cid)}">Remover equipe</button>`}</div>
-      <div class="adm-eq-subs">${subs.map(s => `<div class="adm-eq-sub"><span>${escapeHtml(admEqNome(s))}</span> <span class="usr-tag">Sub</span><button type="button" class="btn small outline" data-admeqremover="${escapeAttr(s)}">Remover da equipe</button></div>`).join("")}</div>
-      <div class="adm-eq-add"><select id="admEqSel-${escapeAttr(cid)}"><option value="">Adicionar sub-representante…</option>${opcoes}</select>
+      <div class="adm-eq-subs">${subs.map(s => `<div class="adm-eq-sub"><span>${escapeHtml(admEqNome(s))}</span> <span class="usr-tag">Pré-posto</span><button type="button" class="btn small outline" data-admeqremover="${escapeAttr(s)}">Remover da equipe</button></div>`).join("")}</div>
+      <div class="adm-eq-add"><select id="admEqSel-${escapeAttr(cid)}"><option value="">Adicionar pré-posto…</option>${opcoes}</select>
         <button type="button" class="btn small outline" data-admeqadd="${escapeAttr(cid)}">Adicionar</button></div></div>`;
   }).join("");
 }
@@ -1326,7 +1326,7 @@ async function admEqClique(e) {
   if (rem) {
     const sid = rem.dataset.admeqremover;
     const linha = admEq.linhas.find(l => l.sub_user_id === sid);
-    const ok = await confirmModal("Remover da equipe?", `${admEqNome(sid)} deixa de ser sub de ${admEqNome(linha.chefe_user_id)}. O principal para de ver o que ele faz; o histórico do sub não muda.`);
+    const ok = await confirmModal("Remover da equipe?", `${admEqNome(sid)} deixa de ser pré-posto de ${admEqNome(linha.chefe_user_id)}. O principal para de ver o que ele faz; o histórico do pré-posto não muda.`);
     if (!ok) return;
     const { error } = await sb.from("equipes_representantes").delete().eq("sub_user_id", sid);
     if (error) { toast("Erro ao remover: " + error.message); return; }
