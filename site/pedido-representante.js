@@ -754,7 +754,8 @@ async function afterLogin() {
     selectTudoPaginadoRep("produtos_precos", "id, codigo, regiao, tipo_cliente, condicao_pagamento, frete, preco", "id"),
     selectTudoPaginadoRep("movimentos", "id, codigo, tipo, quantidade, data, entrega_id", "id"),
     sb.from("entregas").select("*").order("data", { ascending: false }),
-    sb.from("vendas").select("id, data, numero_nf_venda, numero_pedido, cliente, quantidade_pneus, valor_venda, valor_recebido, vendedor, comissao, forma_pagamento, obs, sub_representantes").order("data", { ascending: false }),
+    // view vendas_portal (sql/equipes_comissao_privacidade.sql): igual a vendas, mas sem a comissão do líder para quem não é o líder
+    sb.from("vendas_portal").select("id, data, numero_nf_venda, numero_pedido, cliente, quantidade_pneus, valor_venda, valor_recebido, vendedor, comissao, forma_pagamento, obs, sub_representantes").order("data", { ascending: false }),
     sb.from("clientes").select("nome, estado"),
     carregarPrevisoesRep(),
     sb.from("clientes_pendentes").select("*").eq("created_by", currentUser.id).order("created_at", { ascending: false }),
@@ -774,7 +775,6 @@ async function afterLogin() {
   if (precosRes.error) toast("Erro ao carregar tabela de preços.");
   if (movimentosRes.error) toast("Erro ao carregar movimentações de estoque.");
   if (entregasRes.error) toast("Erro ao carregar entregas.");
-  if (vendasRes.error) toast("Erro ao carregar vendas (meu desempenho ficará incompleto).");
   produtos = produtosRes.data || [];
   produtosPrecos = precosRes.data || [];
   movimentos = movimentosRes.data || [];
@@ -782,9 +782,15 @@ async function afterLogin() {
   separarDeclinadasRep(entregasRes.data || []);
   vendas = vendasRes.data || [];
   if (vendasRes.error) {
+    // view vendas_portal ainda não criada (SQL não rodado): lê a tabela como antes
+    const daTabela = await sb.from("vendas").select("id, data, numero_nf_venda, numero_pedido, cliente, quantidade_pneus, valor_venda, valor_recebido, vendedor, comissao, forma_pagamento, obs, sub_representantes").order("data", { ascending: false });
+    if (!daTabela.error) { vendasRes.error = null; vendasRes.data = daTabela.data; vendas = daTabela.data || []; }
+  }
+  if (vendasRes.error) {
     // coluna sub_representantes ainda não existe no banco (sql/vendas_sub_representantes.sql): carrega sem ela
     const semSub = await sb.from("vendas").select("id, data, numero_nf_venda, numero_pedido, cliente, quantidade_pneus, valor_venda, valor_recebido, vendedor, comissao, forma_pagamento, obs").order("data", { ascending: false });
     if (!semSub.error) vendas = semSub.data || [];
+    else toast("Erro ao carregar vendas (meu desempenho ficará incompleto).");
   }
   clientesRep = clientesRes.data || [];
   previsoes = previsoesRes.data || [];
