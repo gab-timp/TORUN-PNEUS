@@ -623,7 +623,7 @@ td.sv-num{font-family:'Space Mono',monospace;}
 }
 
 /* ---------- Dashboard: gavetas no topo, cartão da meta, vendas sem preço ---------- */
-.sv-gav-faixa{position:sticky;top:0;z-index:20;background:var(--paper);padding:10px 0 12px;margin:6px 0 4px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:stretch;flex-wrap:wrap;}
+.sv-gav-faixa{padding:10px 0 12px;margin:6px 0 4px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:stretch;flex-wrap:wrap;}
 .sv-gav-periodo{display:flex;flex-direction:column;gap:4px;justify-content:center;min-width:170px;}
 .sv-gav-periodo .lbl{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);}
 .sv-gav-periodo .note{font-size:11px;color:var(--ink-soft);}
