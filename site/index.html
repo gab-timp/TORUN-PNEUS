@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=213">
+<link rel="stylesheet" href="styles.css?v=214">
 <link rel="stylesheet" href="semvenda.css?v=57">
 <link rel="stylesheet" href="crm.css?v=51">
 <link rel="stylesheet" href="usuarios.css?v=24">
@@ -3098,23 +3098,10 @@
             </div>
           </div>
           <div class="form-row">
-            <div class="field">
-              <label>CEP (opcional)</label>
-              <input type="text" id="cliCep" placeholder="Ex: 89201-000">
-              <span class="autofill-spinner" id="spinnerCliCep"></span>
-            </div>
-            <div class="field">
-              <label>Estado (UF)</label>
-              <select id="cliEstado" required></select>
-            </div>
-            <div class="field grow">
-              <label>Cidade (opcional)</label>
-              <input type="text" id="cliCidade" placeholder="Ex: Timbó">
-            </div>
-            <div class="field grow">
-              <label>Endereço (opcional)</label>
-              <input type="text" id="cliEndereco" placeholder="Ex: Rua das Palmeiras, 123 - Centro">
-            </div>
+            <div class="field end-wrap" style="width:210px;"><label>Estado (UF)</label><input type="hidden" id="cliEstado"><input type="text" id="cliEstadoBusca" autocomplete="off" placeholder="Digite SC ou Santa…"><div class="end-lista" id="cliEstadoLista"></div></div>
+            <div class="field grow end-wrap"><label>Cidade (opcional)</label><input type="text" id="cliCidade" autocomplete="off" disabled placeholder="Escolha o estado primeiro"><div class="end-lista" id="cliCidadeLista"></div></div>
+            <div class="field grow end-wrap" id="cliEnderecoWrap"><label>Endereço (opcional)</label><input type="text" id="cliEndereco" autocomplete="off" placeholder="Comece a digitar a rua…"><div class="end-lista" id="cliEnderecoLista"></div></div>
+            <div class="field"><label>CEP (opcional)</label><input type="text" id="cliCep" placeholder="Preenche sozinho" maxlength="9" inputmode="numeric"><span class="autofill-spinner" id="spinnerCliCep"></span></div>
           </div>
           <div class="form-row">
             <div class="field">
@@ -5980,6 +5967,6 @@
 <script src="listas-opcoes.js?v=9"></script>
 <script src="usuarios.js?v=28"></script>
 <script src="permissoes.js?v=1"></script>
-<script src="app.js?v=354"></script>
+<script src="app.js?v=355"></script>
 </body>
 </html>
