@@ -452,10 +452,42 @@ function vendaToRow(v) {
     parcelas_detalhe: v.parcelasDetalhe && v.parcelasDetalhe.length ? v.parcelasDetalhe : null,
     // só manda a coluna quando há sub-representante (ou quando a venda tinha e agora não tem mais):
     // vendas comuns continuam salvando mesmo antes do SQL sql/vendas_sub_representantes.sql rodar
-    ...(v.subRepresentantes && v.subRepresentantes.length
-      ? { sub_representantes: v.subRepresentantes }
+    ...(subsParaColuna(v.subRepresentantes).length
+      ? { sub_representantes: subsParaColuna(v.subRepresentantes) }
       : (v.limparSubRepresentantes ? { sub_representantes: null } : {}))
   };
+}
+// Comissão do líder da equipe: com o SQL sql/equipes_comissao_lider_tabela.sql rodado fica na tabela vendas_comissao_lider
+// (o pré-posto não lê); sem ele, continua dentro de vendas.sub_representantes ("lider": true), como antes.
+let liderTabelaOk = false;
+let liderPorVenda = new Map();
+function subsParaColuna(subs) {
+  const lista = Array.isArray(subs) ? subs : [];
+  return liderTabelaOk ? lista.filter(s => !s.lider) : lista;
+}
+async function carregarLideresDasVendas() {
+  try {
+    const { data, error } = await sb.from("vendas_comissao_lider").select("venda_id, lider_nome, pct, valor");
+    if (error) throw error;
+    liderTabelaOk = true;
+    liderPorVenda = new Map((data || []).map(r => [r.venda_id, { nome: r.lider_nome, pct: Number(r.pct) || 0, valor: Number(r.valor) || 0, lider: true }]));
+  } catch (_) { liderTabelaOk = false; liderPorVenda = new Map(); }
+}
+// grava (ou apaga) a linha do líder da venda; chamada depois de salvar a venda
+async function gravarLiderDaVenda(vendaId, subs) {
+  if (!liderTabelaOk) return;
+  const lider = (Array.isArray(subs) ? subs : []).find(s => s.lider);
+  try {
+    if (lider) {
+      const { error } = await sb.from("vendas_comissao_lider").upsert({ venda_id: vendaId, lider_nome: lider.nome, pct: lider.pct, valor: lider.valor, updated_at: new Date().toISOString() }, { onConflict: "venda_id" });
+      if (error) throw error;
+      liderPorVenda.set(vendaId, { nome: lider.nome, pct: Number(lider.pct) || 0, valor: Number(lider.valor) || 0, lider: true });
+    } else if (liderPorVenda.has(vendaId)) {
+      const { error } = await sb.from("vendas_comissao_lider").delete().eq("venda_id", vendaId);
+      if (error) throw error;
+      liderPorVenda.delete(vendaId);
+    }
+  } catch (e) { toast("A venda foi salva, mas não consegui gravar a comissão do líder: " + (e.message || e)); }
 }
 function vendaFromRow(r) {
   return {
@@ -481,7 +513,9 @@ function vendaFromRow(r) {
 // vendedor / comissao_percentual / comissao (por isso vendas antigas seguem valendo sem mexer em nada).
 // A % de cada sub é sobre o valor TOTAL da venda e a venda conta inteira no faturamento de cada um.
 function subsDaVenda(v) {
-  return v && Array.isArray(v.subRepresentantes) ? v.subRepresentantes : [];
+  const base = v && Array.isArray(v.subRepresentantes) ? v.subRepresentantes : [];
+  const lider = v && liderPorVenda.get(v.id);
+  return lider && !base.some(s => s.lider) ? base.concat([lider]) : base;
 }
 // todos os representantes da venda (principal primeiro), cada um com a comissão que lhe cabe
 function participantesVenda(v) {
@@ -878,6 +912,7 @@ async function loadState() {
   motivosListasAplicar(listasLinhas); // motivos de declínio e de negação de crédito
 
   await carregarReservasPrevisto();
+  await carregarLideresDasVendas();
   await carregarEquipesVenda();
   atualizarAlertaEstoqueBaixo();
   atualizarAlertaNovaProposta();
@@ -12067,7 +12102,7 @@ function initForms() {
       const v = state.vendas.find(x => x.id === editingVendaId);
       const { conflict, error, row } = await updateWithConflictCheck(
         "vendas", editingVendaId, editingVendaUpdatedAt,
-        vendaToRow({ id: editingVendaId, ...dadosVenda, limparSubRepresentantes: !subRepresentantes.length && subsDaVenda(v).length > 0 })
+        vendaToRow({ id: editingVendaId, ...dadosVenda, limparSubRepresentantes: !subsParaColuna(subRepresentantes).length && !!v && Array.isArray(v.subRepresentantes) && v.subRepresentantes.length > 0 })
       );
       if (error) { toast("Erro ao salvar: " + error.message); return; }
       if (conflict) {
@@ -12076,6 +12111,7 @@ function initForms() {
         toast(CONFLITO_MSG);
         return;
       }
+      await gravarLiderDaVenda(editingVendaId, subRepresentantes);
       if (v) Object.assign(v, vendaFromRow(row));
       await registrarLog("vendas", editingVendaId, "edicao", motivo, `Venda NF ${nfVenda} · ${cliente}`);
       cancelEditVenda();
@@ -12098,6 +12134,7 @@ function initForms() {
     const novaVenda = { id: uid("ven"), ...dadosVenda };
     const { data: inserido, error } = await sb.from("vendas").insert({ ...vendaToRow(novaVenda), created_by: currentUser ? currentUser.id : null }).select();
     if (error) { toast("Erro ao registrar venda: " + error.message); return; }
+    await gravarLiderDaVenda(novaVenda.id, subRepresentantes);
     guardarNoEstado("vendas", "id", vendaFromRow(inserido[0]));
     // mesmo reset de "cancelar edição" (inclui status, vencimento sugerido e a linha da
     // data de pagamento, que o reset() sozinho deixava vazio/visível por engano)

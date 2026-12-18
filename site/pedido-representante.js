@@ -792,6 +792,14 @@ async function afterLogin() {
     if (!semSub.error) vendas = semSub.data || [];
     else toast("Erro ao carregar vendas (meu desempenho ficará incompleto).");
   }
+  // comissão do líder (sql/equipes_comissao_lider_tabela.sql): o banco só entrega a linha ao próprio líder; o pré-posto não recebe nada
+  try {
+    const { data: lids, error: errLid } = await sb.from("vendas_comissao_lider").select("venda_id, lider_nome, pct, valor");
+    if (!errLid && lids && lids.length) {
+      const porVenda = new Map(lids.map(r => [r.venda_id, { nome: r.lider_nome, pct: Number(r.pct) || 0, valor: Number(r.valor) || 0, lider: true }]));
+      vendas.forEach(v => { const l = porVenda.get(v.id); if (l && !(v.sub_representantes || []).some(s => s.lider)) v.sub_representantes = (Array.isArray(v.sub_representantes) ? v.sub_representantes : []).concat([l]); });
+    }
+  } catch (_) { /* tabela ainda não criada: vale o que veio dentro da venda */ }
   clientesRep = clientesRes.data || [];
   previsoes = previsoesRes.data || [];
   const listasLinhas = listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null;
