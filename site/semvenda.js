@@ -1543,10 +1543,26 @@ const SV_CAMPOS_RES = ["cliente", "unidade", "vendedor", "representante", "forma
 // de qual unidade é a venda (check em sv_reservas.unidade_negocio); só informação, não limita quem vê a reserva
 const SV_UNIDADES = { ATACADO: "Atacado", ENCOMENDA: "Encomenda" };
 let svResUnidadeAtual = ""; // filtro da lista: "" = todas
-// as mesmas formas de pagamento do Varejo (check em sv_reservas.forma_pagamento)
-// BOLETO TRADEMASTER saiu das opções (reservas antigas mantêm o valor). Fica gravado "BOLETO PRÓPRIO" (o banco só aceita estes valores), mostrado como "BOLETO".
-const SV_FORMAS_PAGAMENTO = ["PIX", "CARTÃO", "BOLETO PRÓPRIO"];
-const svRotuloForma = f => (f === "BOLETO PRÓPRIO" ? "BOLETO" : f);
+// Formas de pagamento do Sem Venda: o padrão abaixo é o que o código sempre teve e vale quando o banco ainda não tem a lista; com as
+// linhas de listas_opcoes (sql/listas_opcoes_sv_formas.sql), quem manda é a tabela, editada em Administração > Listas e opções.
+// SV_FORMAS_PAGAMENTO = só as ativas, na ordem da lista: é o que se oferece na reserva, na venda e na edição da reserva. Uma forma
+// desativada que uma reserva antiga já usa continua aparecendo nela (svOpcoesForma junta a selecionada).
+// BOLETO TRADEMASTER já saiu das opções (reservas antigas mantêm o valor); a tela de venda usa esse nome para pedir o valor recebido.
+// O BOLETO PRÓPRIO fica gravado assim e é mostrado como "BOLETO".
+const SV_FORMAS_PADRAO = [["PIX", true], ["CARTÃO", true], ["BOLETO PRÓPRIO", true], ["BOLETO TRADEMASTER", false]];
+let SV_FORMAS_OPCOES = SV_FORMAS_PADRAO.map(([valor, ativo], i) => ({ valor, ordem: (i + 1) * 10, ativo })); // a lista completa (com as desativadas): é o que a Administração edita
+let SV_FORMAS_PAGAMENTO = SV_FORMAS_OPCOES.filter(o => o.ativo).map(o => o.valor);
+// linhas = registros de listas_opcoes (de qualquer lista; pega só as formas). Sem nenhuma forma ativa o banco não é confiável
+// (ninguém poderia reservar): valem os padrões.
+function svFormasAplicar(linhas) {
+  const doBanco = (Array.isArray(linhas) ? linhas : []).filter(l => l.lista === "sv_forma_pagamento").sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  SV_FORMAS_OPCOES = doBanco.length && doBanco.some(l => l.ativo !== false)
+    ? doBanco.map(l => ({ valor: l.valor, ordem: l.ordem || 0, ativo: l.ativo !== false }))
+    : SV_FORMAS_PADRAO.map(([valor, ativo], i) => ({ valor, ordem: (i + 1) * 10, ativo }));
+  SV_FORMAS_PAGAMENTO = SV_FORMAS_OPCOES.filter(o => o.ativo).map(o => o.valor);
+}
+// só vira "BOLETO" se não houver outra forma com esse nome (senão as duas apareceriam iguais)
+const svRotuloForma = f => (f === "BOLETO PRÓPRIO" && !SV_FORMAS_OPCOES.some(o => o.valor === "BOLETO") ? "BOLETO" : f);
 // quem cuida do frete: o valor vai pro banco (check em sv_reservas), o texto aparece na tela
 const SV_TIPOS_TRANSPORTE = { NOSSO: "Frete nosso", CLIENTE: "Frete do cliente" };
 let svPickerAberto = null; // a linha de produto com a lista aberta

@@ -553,6 +553,76 @@ grupo('motivos de declínio e de negação de crédito (listas_opcoes)', () => {
   iguais(/ao negar um crédito/.test(previaMot('motivo_negacao_credito', 0)) && /ao declinar uma proposta/.test(previaMot('motivo_declinio', 0)), true, 'prévia motivo: diz onde o nome novo será oferecido');
 });
 
+grupo('formas de pagamento do Sem Venda (listas_opcoes)', () => {
+  const PADRAO = ['PIX', 'CARTÃO', 'BOLETO PRÓPRIO'];
+  const forma = (valor, ordem, ativo) => ({ lista: 'sv_forma_pagamento', valor, ordem, ativo: ativo !== false, cor: null, fixo: false, extra: {} });
+  const DE_FABRICA = [forma('PIX', 10), forma('CARTÃO', 20), forma('BOLETO PRÓPRIO', 30), forma('BOLETO TRADEMASTER', 40, false)];
+  const PADRAO_TODAS = [['PIX', true], ['CARTÃO', true], ['BOLETO PRÓPRIO', true], ['BOLETO TRADEMASTER', false]];
+  const CORTE = linha('semvenda.js', 'const SV_FORMAS_PADRAO') + '\n' + linha('semvenda.js', 'let SV_FORMAS_OPCOES') + '\n' + linha('semvenda.js', 'let SV_FORMAS_PAGAMENTO')
+    + '\n' + funcao('semvenda.js', 'svFormasAplicar') + '\n' + linha('semvenda.js', 'const svRotuloForma');
+  const { run } = contexto();
+  run(CORTE);
+  const aplicar = linhas => run('svFormasAplicar(' + JSON.stringify(linhas) + ')');
+  const ler = () => run('({ ativas: SV_FORMAS_PAGAMENTO, todas: SV_FORMAS_OPCOES.map(o => [o.valor, o.ativo]) })');
+
+  // sem a tabela no banco: as de sempre, e BOLETO TRADEMASTER na lista, desativado
+  iguais(ler(), { ativas: PADRAO, todas: PADRAO_TODAS }, 'formas: antes de carregar a lista valem as de sempre (TRADEMASTER desativado)');
+  aplicar(null);
+  iguais(ler(), { ativas: PADRAO, todas: PADRAO_TODAS }, 'formas: sem lista no banco valem as de sempre');
+  aplicar([]);
+  iguais(ler(), { ativas: PADRAO, todas: PADRAO_TODAS }, 'formas: lista vazia vale o padrão');
+  aplicar(DE_FABRICA);
+  iguais(ler(), { ativas: PADRAO, todas: PADRAO_TODAS }, 'formas: a lista de fábrica dá as mesmas formas');
+
+  // a ordem do banco manda; forma nova entra com o nome gravado
+  aplicar([forma('CARTÃO', 10), forma('DINHEIRO', 15), forma('PIX', 20), forma('BOLETO PRÓPRIO', 30), forma('BOLETO TRADEMASTER', 40, false)]);
+  iguais(run('SV_FORMAS_PAGAMENTO'), ['CARTÃO', 'DINHEIRO', 'PIX', 'BOLETO PRÓPRIO'], 'formas: a ordem da lista manda e a forma nova entra');
+  aplicar(DE_FABRICA.slice().reverse());
+  iguais(run('SV_FORMAS_PAGAMENTO'), PADRAO, 'formas: a ordem do campo "ordem" manda, não a ordem em que o banco devolve');
+
+  // desativada sai do que se oferece, mas fica na lista completa; reativar o TRADEMASTER o oferece de novo
+  aplicar(DE_FABRICA.map(l => l.valor === 'CARTÃO' ? Object.assign({}, l, { ativo: false }) : l));
+  iguais(ler(), { ativas: ['PIX', 'BOLETO PRÓPRIO'], todas: [['PIX', true], ['CARTÃO', false], ['BOLETO PRÓPRIO', true], ['BOLETO TRADEMASTER', false]] }, 'formas: desativada sai das opções, mas fica na lista completa');
+  aplicar(DE_FABRICA.map(l => l.valor === 'BOLETO TRADEMASTER' ? Object.assign({}, l, { ativo: true }) : l));
+  iguais(run('SV_FORMAS_PAGAMENTO'), ['PIX', 'CARTÃO', 'BOLETO PRÓPRIO', 'BOLETO TRADEMASTER'], 'formas: BOLETO TRADEMASTER reativado volta a ser oferecido');
+  // todas desativadas = banco não confiável (ninguém reservaria): vale o padrão
+  aplicar(DE_FABRICA.map(l => Object.assign({}, l, { ativo: false })));
+  iguais(ler(), { ativas: PADRAO, todas: PADRAO_TODAS }, 'formas: lista com todas desativadas é ignorada e vale o padrão');
+  // linhas de outras listas no meio não atrapalham
+  aplicar(DE_FABRICA.concat([{ lista: 'armazem', valor: 'ZF', ordem: 10, ativo: true, extra: {} }]));
+  iguais(run('SV_FORMAS_PAGAMENTO'), PADRAO, 'formas: linhas de outras listas são ignoradas');
+
+  // o rótulo: BOLETO PRÓPRIO aparece como BOLETO, a menos que exista outra forma chamada BOLETO
+  aplicar(DE_FABRICA);
+  iguais(run('[svRotuloForma("BOLETO PRÓPRIO"), svRotuloForma("PIX"), svRotuloForma("BOLETO TRADEMASTER")]'), ['BOLETO', 'PIX', 'BOLETO TRADEMASTER'], 'rótulo: BOLETO PRÓPRIO aparece como BOLETO; as outras como estão');
+  aplicar(DE_FABRICA.concat([forma('BOLETO', 50)]));
+  iguais(run('svRotuloForma("BOLETO PRÓPRIO")'), 'BOLETO PRÓPRIO', 'rótulo: com outra forma chamada BOLETO, as duas não ficam iguais na tela');
+  aplicar(DE_FABRICA.map(l => l.valor === 'BOLETO PRÓPRIO' ? Object.assign({}, l, { valor: 'BOLETO BANCARIO' }) : l));
+  iguais(run('svRotuloForma("BOLETO BANCARIO")'), 'BOLETO BANCARIO', 'rótulo: forma renomeada aparece com o nome novo');
+
+  // ajudas da tela de Administração
+  const { run: r2 } = contexto({ escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), escapeAttr: s => String(s).replace(/"/g, '&quot;') });
+  r2(CORTE + '\n' + linha('listas-opcoes.js', 'const LST_FORMA_NOME_TRAVADO') + '\nconst lstUi = { usoForma: { PIX: 3, "BOLETO PRÓPRIO": 1 } };\n'
+    + funcao('listas-opcoes.js', 'lstSelo') + '\n' + funcao('listas-opcoes.js', 'lstTextoUsoForma') + '\n' + funcao('listas-opcoes.js', 'lstLinhaFormaHtml') + '\n' + funcao('listas-opcoes.js', 'lstTextoPreviaForma'));
+  iguais(r2('lstTextoUsoForma("PIX")'), '3 reservas', 'Em uso (forma): conta as reservas, no plural');
+  iguais(r2('lstTextoUsoForma("BOLETO PRÓPRIO")'), '1 reserva', 'Em uso (forma): 1 reserva, no singular');
+  iguais(/Sem uso/.test(r2('lstTextoUsoForma("CARTÃO")')), true, 'Em uso (forma): sem reservas mostra "Sem uso"');
+  const linhaForma = (o, travado) => r2('lstLinhaFormaHtml(' + JSON.stringify(o) + ', ' + !!travado + ')');
+  const pix = linhaForma({ valor: 'PIX', ativo: true });
+  iguais(/data-lstren="PIX">/.test(pix) && !/Nome travado/.test(pix) && !/lst-nota/.test(pix) && /data-lstativo="PIX"[^>]* checked/.test(pix), true, 'linha da forma comum: renomear liberado, ativa marcada, sem observação');
+  const tm = linhaForma({ valor: 'BOLETO TRADEMASTER', ativo: false });
+  iguais(/Nome travado/.test(tm) && /Desativado/.test(tm) && /data-lstren="BOLETO TRADEMASTER" disabled/.test(tm) && !/data-lstativo="BOLETO TRADEMASTER"[^>]* disabled/.test(tm) && /valor recebido/.test(tm), true, 'linha do TRADEMASTER: nome travado (sem renomear), pode ligar e desligar, explica o valor recebido');
+  iguais(/Aparece como BOLETO nas telas do Sem Venda/.test(linhaForma({ valor: 'BOLETO PRÓPRIO', ativo: true })), true, 'linha do BOLETO PRÓPRIO: avisa que aparece como BOLETO');
+  r2('svFormasAplicar(' + JSON.stringify(DE_FABRICA.concat([forma('BOLETO', 50)])) + ')');
+  iguais(/lst-nota/.test(linhaForma({ valor: 'BOLETO PRÓPRIO', ativo: true })), false, 'linha do BOLETO PRÓPRIO: sem o aviso quando existe outra forma BOLETO');
+  const trav = linhaForma({ valor: 'PIX', ativo: true }, true);
+  iguais(/data-lstativo="PIX"[^>]* disabled/.test(trav) && /data-lstren="PIX" disabled/.test(trav), true, 'sem o SQL rodado: ligar e renomear ficam desabilitados');
+  const previa = (n) => r2('lstTextoPreviaForma("PIX", "PIX AVISTA", ' + n + ')');
+  iguais(/Nenhuma reserva do Sem Venda usa <b>PIX<\/b>/.test(previa(0)), true, 'prévia forma: sem uso, só o nome na lista muda');
+  iguais(/<b>1 reserva do Sem Venda<\/b> passa de <b>PIX<\/b> para <b>PIX AVISTA<\/b>/.test(previa(1)), true, 'prévia forma: 1 reserva, no singular');
+  iguais(/<b>3 reservas do Sem Venda<\/b> passam de/.test(previa(3)) && /divisão do pagamento/.test(previa(3)), true, 'prévia forma: várias reservas, no plural, e diz que a divisão do pagamento também muda');
+});
+
 grupo('formatos e datas', () => {
   const { run } = contexto({ todayISO: () => '2026-11-03' });
   run(funcao('app.js', 'formatMoney') + '\n' + funcao('app.js', 'formatDateBR') + '\n' + funcao('app.js', 'diasDesde') + '\n' + funcao('app.js', 'dataMaisDias') + '\n' + funcao('app.js', 'normalizarProcesso'));

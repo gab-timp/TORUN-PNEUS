@@ -1,23 +1,26 @@
-/* Administração > Listas e opções (só administrador). Seis listas, uma aba cada:
+/* Administração > Listas e opções (só administrador). Sete listas, uma aba cada:
      previsto_status         status do Estoque Previsto (uma lista só para Varejo, Sem Venda e portal do representante)
      catalogo_regiao         regiões do Catálogo de preços, cada uma dizendo em quais tabelas aparece (Consumo/Frota/Revenda e/ou Indústria)
      catalogo_condicao       condições de pagamento do Catálogo (A VISTA é fixa)
      armazem                 armazéns do Sem Venda (nome do jeito que for digitado)
+     sv_forma_pagamento      formas de pagamento da reserva e da venda do Sem Venda (BOLETO TRADEMASTER fica desativado e com o nome travado)
      motivo_declinio         motivos de declinar uma proposta, no portal do representante ("Outro" é fixo e fica no fim)
      motivo_negacao_credito  motivos de negar crédito, na análise do financeiro ("Outro" é fixo e fica no fim)
-   Banco: sql/listas_opcoes.sql, sql/listas_opcoes_catalogo.sql, sql/listas_opcoes_armazens.sql, sql/listas_opcoes_motivos.sql
-   (tabela listas_opcoes e as funções de uso, renomear e reordenar).
-   As listas em si (PREVISTO_OPCOES, CATALOGO_*_OPCOES, SV_ARMAZENS_OPCOES, MOTIVOS_DECLINIO_OPCOES, CREDITO_MOTIVOS_NEGA_OPCOES,
-   colunas dos quadros, grades de preço) são montadas pelo app.js e pelo semvenda.js (previstoStatusAplicar, catalogoListasAplicar,
-   svArmazensAplicar, motivosListasAplicar); aqui fica só a tela de edição. Carrega ANTES do app.js e usa funções dele em tempo de
-   execução. Nada é apagado: item em uso só é desativado. Renomear sempre passa por prévia; nos motivos o renomear muda só a lista
-   (as propostas e os pedidos antigos guardam o texto da época). */
+   Banco: sql/listas_opcoes.sql, sql/listas_opcoes_catalogo.sql, sql/listas_opcoes_armazens.sql, sql/listas_opcoes_motivos.sql,
+   sql/listas_opcoes_sv_formas.sql (tabela listas_opcoes e as funções de uso, renomear e reordenar).
+   As listas em si (PREVISTO_OPCOES, CATALOGO_*_OPCOES, SV_ARMAZENS_OPCOES, SV_FORMAS_OPCOES, MOTIVOS_DECLINIO_OPCOES,
+   CREDITO_MOTIVOS_NEGA_OPCOES, colunas dos quadros, grades de preço) são montadas pelo app.js e pelo semvenda.js
+   (previstoStatusAplicar, catalogoListasAplicar, svArmazensAplicar, svFormasAplicar, motivosListasAplicar); aqui fica só a tela de
+   edição. Carrega ANTES do app.js e usa funções dele em tempo de execução. Nada é apagado: item em uso só é desativado. Renomear
+   sempre passa por prévia; nos motivos o renomear muda só a lista (as propostas e os pedidos antigos guardam o texto da época). */
 
-const LST_TODAS = ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem", "motivo_declinio", "motivo_negacao_credito"];
-const LST_ROTULO = { previsto_status: "status", catalogo_regiao: "região", catalogo_condicao: "condição", armazem: "armazém", motivo_declinio: "motivo", motivo_negacao_credito: "motivo" };
-const LST_QUEM = { previsto_status: "um status", catalogo_regiao: "uma região", catalogo_condicao: "uma condição", armazem: "um armazém", motivo_declinio: "um motivo", motivo_negacao_credito: "um motivo" };
-const LST_TBODY = { previsto_status: "lstStatusTbody", catalogo_regiao: "lstRegiaoTbody", catalogo_condicao: "lstCondicaoTbody", armazem: "lstArmazemTbody", motivo_declinio: "lstMotivoDeclinioTbody", motivo_negacao_credito: "lstMotivoCreditoTbody" };
-const LST_ERRO = { previsto_status: "lstErro", catalogo_regiao: "lstErroRegiao", catalogo_condicao: "lstErroCondicao", armazem: "lstErroArmazem", motivo_declinio: "lstErroMotivoDeclinio", motivo_negacao_credito: "lstErroMotivoCredito" };
+const LST_TODAS = ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem", "sv_forma_pagamento", "motivo_declinio", "motivo_negacao_credito"];
+const LST_ROTULO = { previsto_status: "status", catalogo_regiao: "região", catalogo_condicao: "condição", armazem: "armazém", sv_forma_pagamento: "forma de pagamento", motivo_declinio: "motivo", motivo_negacao_credito: "motivo" };
+const LST_QUEM = { previsto_status: "um status", catalogo_regiao: "uma região", catalogo_condicao: "uma condição", armazem: "um armazém", sv_forma_pagamento: "uma forma de pagamento", motivo_declinio: "um motivo", motivo_negacao_credito: "um motivo" };
+const LST_TBODY = { previsto_status: "lstStatusTbody", catalogo_regiao: "lstRegiaoTbody", catalogo_condicao: "lstCondicaoTbody", armazem: "lstArmazemTbody", sv_forma_pagamento: "lstFormaTbody", motivo_declinio: "lstMotivoDeclinioTbody", motivo_negacao_credito: "lstMotivoCreditoTbody" };
+const LST_ERRO = { previsto_status: "lstErro", catalogo_regiao: "lstErroRegiao", catalogo_condicao: "lstErroCondicao", armazem: "lstErroArmazem", sv_forma_pagamento: "lstErroForma", motivo_declinio: "lstErroMotivoDeclinio", motivo_negacao_credito: "lstErroMotivoCredito" };
+// formas cujo nome o código usa (a venda pede o valor recebido do BOLETO TRADEMASTER): ligar e desligar pode, renomear não
+const LST_FORMA_NOME_TRAVADO = ["BOLETO TRADEMASTER"];
 // os nomes dos armazéns e os motivos ficam do jeito que a pessoa digitou (Nguedes, RF, ZF, Multilog, "Prazo de entrega"); as outras listas são sempre em maiúsculas
 const LST_MANTEM_MAIUSCULA = { armazem: true, motivo_declinio: true, motivo_negacao_credito: true };
 // as duas listas de motivos: cada uma tem a sua tabela da tela, o campo de novo item e o que conta na coluna "Em uso"
@@ -27,7 +30,7 @@ const LST_MOTIVOS = {
 };
 
 const lstUi = {
-  uso: {}, usoCat: {}, usoArm: {}, usoMot: {}, semBanco: false, catSemBanco: false, armSemBanco: false, motSemBanco: false, sortables: {},
+  uso: {}, usoCat: {}, usoArm: {}, usoMot: {}, usoForma: {}, semBanco: false, catSemBanco: false, armSemBanco: false, motSemBanco: false, formaSemBanco: false, sortables: {},
   renomeando: null, previa: null, ocupado: false
 };
 
@@ -77,6 +80,7 @@ function lstOpcoesDa(lista) {
   if (lista === "catalogo_regiao") return CATALOGO_REGIOES_OPCOES;
   if (lista === "catalogo_condicao") return CATALOGO_CONDICOES_OPCOES;
   if (lista === "armazem") return SV_ARMAZENS_OPCOES;
+  if (lista === "sv_forma_pagamento") return SV_FORMAS_OPCOES;
   if (lista === "motivo_declinio") return MOTIVOS_DECLINIO_OPCOES;
   if (lista === "motivo_negacao_credito") return CREDITO_MOTIVOS_NEGA_OPCOES;
   return PREVISTO_OPCOES;
@@ -85,12 +89,13 @@ function lstOpcoesDa(lista) {
 // Lê as listas e o uso de cada item, e monta as listas do sistema (colunas, cores, seletores, grades de preço).
 // Sem as tabelas no banco (SQL não rodado) a tela mostra as listas padrão do código, só para leitura.
 async function lstCarregar() {
-  const [lst, uso, usoCat, usoArm, usoMot] = await Promise.all([
+  const [lst, uso, usoCat, usoArm, usoMot, usoForma] = await Promise.all([
     sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", LST_TODAS).then(r => r, () => ({ data: null, error: true })),
     sb.rpc("previsto_status_em_uso").then(r => r, () => ({ data: null, error: true })),
     sb.rpc("catalogo_em_uso").then(r => r, () => ({ data: null, error: true })),
     sb.rpc("armazem_em_uso").then(r => r, () => ({ data: null, error: true })),
-    sb.rpc("motivo_em_uso").then(r => r, () => ({ data: null, error: true }))
+    sb.rpc("motivo_em_uso").then(r => r, () => ({ data: null, error: true })),
+    sb.rpc("sv_forma_em_uso").then(r => r, () => ({ data: null, error: true }))
   ]);
   const linhas = !lst.error && Array.isArray(lst.data) ? lst.data : [];
   const status = linhas.filter(l => l.lista === "previsto_status");
@@ -98,6 +103,9 @@ async function lstCarregar() {
   lstUi.catSemBanco = !(linhas.some(l => l.lista === "catalogo_condicao" && l.valor === "A VISTA") && linhas.some(l => l.lista === "catalogo_regiao"));
   lstUi.armSemBanco = !linhas.some(l => l.lista === "armazem");
   lstUi.motSemBanco = !(linhas.some(l => l.lista === "motivo_declinio" && l.fixo) && linhas.some(l => l.lista === "motivo_negacao_credito" && l.fixo));
+  lstUi.formaSemBanco = !linhas.some(l => l.lista === "sv_forma_pagamento");
+  lstUi.usoForma = {};
+  if (!usoForma.error && Array.isArray(usoForma.data)) usoForma.data.forEach(r => { lstUi.usoForma[r.valor] = Number(r.reservas) || 0; });
   lstUi.usoMot = {};
   if (!usoMot.error && Array.isArray(usoMot.data)) usoMot.data.forEach(r => { lstUi.usoMot[r.lista + ":" + r.valor] = Number(r.registros) || 0; });
   lstUi.usoArm = {};
@@ -110,6 +118,7 @@ async function lstCarregar() {
   previstoStatusAplicar(lstUi.semBanco ? null : status, emUso("varejo"), emUso("sem_venda"));
   catalogoListasAplicar(lstUi.catSemBanco ? null : linhas);
   svArmazensAplicar(lstUi.armSemBanco ? null : linhas);
+  svFormasAplicar(lstUi.formaSemBanco ? null : linhas);
   motivosListasAplicar(lstUi.motSemBanco ? null : linhas);
   previstoRemontarQuadros(); // cor, ordem ou nome podem ter mudado: os quadros refazem as colunas no próximo render
 }
@@ -143,6 +152,13 @@ function lstTextoUsoArm(valor) {
   if (u.reservas) partes.push(plural(u.reservas, "reserva", "reservas"));
   if (u.transferencias) partes.push(plural(u.transferencias, "transferência", "transferências"));
   return escapeHtml(partes.join(" · "));
+}
+
+// reservas do Sem Venda que guardam a forma (na forma única ou na divisão do pagamento de uma venda)
+function lstTextoUsoForma(valor) {
+  const n = lstUi.usoForma[valor] || 0;
+  if (!n) return '<span class="muted">Sem uso</span>';
+  return escapeHtml(`${n.toLocaleString("pt-BR")} ${n === 1 ? "reserva" : "reservas"}`);
 }
 
 // propostas declinadas ou pedidos que guardam o texto do motivo (a coluna "Em uso" dos motivos)
@@ -208,6 +224,22 @@ function lstLinhaArmazemHtml(o, travado) {
     + `<td><button type="button" class="btn small outline" data-lista="armazem" data-lstren="${escapeAttr(o.valor)}"${dis}>Renomear</button></td></tr>`;
 }
 
+// forma de pagamento do Sem Venda. Duas observações aparecem sob o nome: o BOLETO PRÓPRIO é mostrado como BOLETO nas telas do
+// Sem Venda, e o BOLETO TRADEMASTER tem o nome travado (a venda usa esse nome para pedir o valor recebido)
+function lstLinhaFormaHtml(o, travado) {
+  const dis = travado ? " disabled" : "";
+  const nomeTravado = LST_FORMA_NOME_TRAVADO.includes(o.valor);
+  const rotulo = svRotuloForma(o.valor);
+  const nota = nomeTravado ? "A venda pede o valor recebido (deságio da financeira) com esta forma."
+    : rotulo !== o.valor ? `Aparece como ${rotulo} nas telas do Sem Venda.` : "";
+  const selo = nomeTravado ? ` <span class="lst-selo" title="A venda usa este nome: não pode ser renomeado">Nome travado</span>` : "";
+  return `<tr data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"><span class="lst-alca" title="Arraste para mudar a ordem" aria-hidden="true">⋮⋮</span></td>`
+    + `<td><b>${escapeHtml(o.valor)}</b>${lstSelo(o, selo)}${nota ? `<div class="muted lst-nota">${escapeHtml(nota)}</div>` : ""}</td>`
+    + `<td>${lstTextoUsoForma(o.valor)}</td>`
+    + `<td><input type="checkbox" class="adm-sw" data-lista="sv_forma_pagamento" data-lstativo="${escapeAttr(o.valor)}" aria-label="Forma ${escapeAttr(o.valor)} ativa"${o.ativo ? " checked" : ""}${dis}></td>`
+    + `<td><button type="button" class="btn small outline" data-lista="sv_forma_pagamento" data-lstren="${escapeAttr(o.valor)}"${dis || (nomeTravado ? " disabled" : "")}${nomeTravado ? ' title="A venda usa este nome: não pode ser renomeado"' : ""}>Renomear</button></td></tr>`;
+}
+
 // motivo de declínio ou de negação de crédito; o "Outro" fixo fica numa tabela à parte, sempre depois dos outros
 function lstLinhaMotivoHtml(lista, o, travado) {
   const dis = travado ? " disabled" : "";
@@ -257,6 +289,13 @@ function lstRender() {
   ["lstNovoArmazem", "lstBtnAdicionarArmazem"].forEach(id => { lstEl(id).disabled = travado; });
   lstArrastavel("armazem", travado);
 
+  // formas de pagamento do Sem Venda
+  travado = lstUi.formaSemBanco;
+  lstMostrarErro("sv_forma_pagamento", travado ? "A lista de formas de pagamento ainda não está no banco: rode sql/listas_opcoes_sv_formas.sql no Supabase para poder editar. Enquanto isso o sistema usa as formas de sempre." : "");
+  lstEl("lstFormaTbody").innerHTML = SV_FORMAS_OPCOES.map(o => lstLinhaFormaHtml(o, travado)).join("");
+  ["lstNovaForma", "lstBtnAdicionarForma"].forEach(id => { lstEl(id).disabled = travado; });
+  lstArrastavel("sv_forma_pagamento", travado);
+
   // motivos de declínio e de negação de crédito
   travado = lstUi.motSemBanco;
   Object.keys(LST_MOTIVOS).forEach(lista => {
@@ -305,6 +344,11 @@ async function lstAoMudarAtivo(lista, valor, ativo) {
       await listasAoAbrir();
       return;
     }
+    if (lista === "sv_forma_pagamento" && !lstPodeDesativar(SV_FORMAS_OPCOES, valor)) {
+      toast("Deixe pelo menos uma forma de pagamento ativa para reservas e vendas novas.");
+      await listasAoAbrir();
+      return;
+    }
     if (lista === "catalogo_regiao" && !lstRegioesFicamValidas(CATALOGO_REGIOES_OPCOES.map(r => r.valor === valor ? Object.assign({}, r, { ativo: false }) : r))) {
       toast("Cada tabela de preço precisa de pelo menos uma região ativa.");
       await listasAoAbrir();
@@ -317,7 +361,8 @@ async function lstAoMudarAtivo(lista, valor, ativo) {
     previsto_status: ativo ? `${valor} volta a ser oferecido em processos novos.` : `${valor} não é mais oferecido em processos novos.`,
     catalogo_regiao: ativo ? `${valor} volta às grades de preço e aos seletores.` : `${valor} saiu das grades de preço e dos seletores. Os preços continuam guardados.`,
     catalogo_condicao: ativo ? `${valor} volta às grades de preço e aos seletores.` : `${valor} saiu das grades de preço e dos seletores. Os preços continuam guardados.`,
-    armazem: ativo ? `${valor} volta a ser oferecido em processo novo, reserva nova e transferência.` : `${valor} não é mais oferecido para receber estoque novo. O que já está nele continua aparecendo.`
+    armazem: ativo ? `${valor} volta a ser oferecido em processo novo, reserva nova e transferência.` : `${valor} não é mais oferecido para receber estoque novo. O que já está nele continua aparecendo.`,
+    sv_forma_pagamento: ativo ? `${valor} volta a ser oferecida na reserva e na venda do Sem Venda.` : `${valor} não é mais oferecida na reserva e na venda do Sem Venda. As reservas que já a usam continuam mostrando.`
   };
   if (LST_MOTIVOS[lista]) {
     const onde = LST_MOTIVOS[lista].onde;
@@ -352,6 +397,12 @@ async function lstAoAdicionarArmazem(e) {
   e.preventDefault();
   const nome = lstNomeNormalizado(lstEl("lstNovoArmazem").value, LST_MANTEM_MAIUSCULA.armazem);
   if (await lstInserir("armazem", nome, {}, null, `${nome} adicionado. Já pode ser escolhido em processo novo, reserva e transferência.`)) lstEl("lstNovoArmazem").value = "";
+}
+
+async function lstAoAdicionarForma(e) {
+  e.preventDefault();
+  const nome = lstNomeNormalizado(lstEl("lstNovaForma").value);
+  if (await lstInserir("sv_forma_pagamento", nome, {}, null, `${nome} adicionada. Já pode ser escolhida na reserva e na venda do Sem Venda.`)) lstEl("lstNovaForma").value = "";
 }
 
 async function lstAoAdicionarMotivo(lista, e) {
@@ -458,6 +509,12 @@ function lstTextoPreviaArm(de, para, processos, reservas, transferencias) {
   return `${junto} ${total === 1 ? "passa" : "passam"} de <b>${escapeHtml(de)}</b> para <b>${escapeHtml(para)}</b>. O Desfazer de uma transferência antiga continua devolvendo o estoque ao armazém certo.`;
 }
 
+// a prévia da forma de pagamento: quantas reservas do Sem Venda (na forma única ou na divisão do pagamento) passam a ter o nome novo
+function lstTextoPreviaForma(de, para, reservas) {
+  if (!reservas) return `Nenhuma reserva do Sem Venda usa <b>${escapeHtml(de)}</b> agora. Só o nome na lista muda para <b>${escapeHtml(para)}</b>.`;
+  return `<b>${reservas.toLocaleString("pt-BR")} ${reservas === 1 ? "reserva" : "reservas"} do Sem Venda</b> ${reservas === 1 ? "passa" : "passam"} de <b>${escapeHtml(de)}</b> para <b>${escapeHtml(para)}</b>, na forma de pagamento e na divisão do pagamento de cada venda.`;
+}
+
 // a prévia do motivo: só a lista muda; as propostas ou os pedidos que já guardam o texto continuam escritos como estão (histórico)
 function lstTextoPreviaMot(lista, de, para, registros) {
   const un = LST_MOTIVOS[lista].unidade;
@@ -471,6 +528,7 @@ function lstTextoPreviaMot(lista, de, para, registros) {
 async function lstChamarRenomear(lista, de, para, confirmar) {
   if (lista === "previsto_status") return sb.rpc("renomear_previsto_status", { p_de: de, p_para: para, p_confirmar: confirmar });
   if (lista === "armazem") return sb.rpc("renomear_armazem", { p_de: de, p_para: para, p_confirmar: confirmar });
+  if (lista === "sv_forma_pagamento") return sb.rpc("renomear_forma_pagamento_sv", { p_de: de, p_para: para, p_confirmar: confirmar });
   if (LST_MOTIVOS[lista]) return sb.rpc("renomear_motivo", { p_lista: lista, p_de: de, p_para: para, p_confirmar: confirmar });
   return sb.rpc("renomear_item_catalogo", { p_lista: lista, p_de: de, p_para: para, p_confirmar: confirmar });
 }
@@ -495,6 +553,9 @@ async function lstVerPrevia() {
       const proc = Number(data && data.processos) || 0, res = Number(data && data.reservas) || 0, tr = Number(data && data.transferencias) || 0;
       total = proc + res + tr;
       texto = lstTextoPreviaArm(de, para, proc, res, tr);
+    } else if (lista === "sv_forma_pagamento") {
+      total = Number(data && data.reservas) || 0;
+      texto = lstTextoPreviaForma(de, para, total);
     } else if (LST_MOTIVOS[lista]) {
       total = 0; // nenhum registro é atualizado: o botão fica só "Renomear"
       texto = lstTextoPreviaMot(lista, de, para, Number(data && data.registros) || 0);
@@ -508,7 +569,7 @@ async function lstVerPrevia() {
     caixa.style.display = "";
     const btn = lstEl("lstRenConfirmar");
     btn.disabled = false;
-    const unidade = lista === "previsto_status" ? ["processo", "processos"] : lista === "armazem" ? ["registro", "registros"] : ["preço", "preços"];
+    const unidade = lista === "previsto_status" ? ["processo", "processos"] : lista === "armazem" ? ["registro", "registros"] : lista === "sv_forma_pagamento" ? ["reserva", "reservas"] : ["preço", "preços"];
     btn.textContent = total ? `Renomear e atualizar ${total.toLocaleString("pt-BR")} ${total === 1 ? unidade[0] : unidade[1]}` : "Renomear";
   } finally { lstUi.ocupado = false; }
 }
@@ -549,6 +610,10 @@ async function lstConfirmarRenomear() {
       try { if (typeof svCarregarDados === "function") await svCarregarDados(true); } catch (_) { /* a tela mostra o nome velho até recarregar a página */ }
       const n = (Number(data && data.processos) || 0) + (Number(data && data.reservas) || 0) + (Number(data && data.transferencias) || 0);
       mensagem = n ? `Renomeado. ${n.toLocaleString("pt-BR")} ${n === 1 ? "registro atualizado" : "registros atualizados"}.` : "Renomeado.";
+    } else if (p.lista === "sv_forma_pagamento") {
+      try { if (typeof svCarregarDados === "function") await svCarregarDados(true); } catch (_) { /* a tela mostra o nome velho até recarregar a página */ }
+      const n = Number(data && data.reservas) || 0;
+      mensagem = n ? `Renomeado. ${n.toLocaleString("pt-BR")} ${n === 1 ? "reserva atualizada" : "reservas atualizadas"}.` : "Renomeado.";
     } else if (LST_MOTIVOS[p.lista]) {
       mensagem = "Renomeado. O que já foi gravado com o nome antigo continua escrito assim.";
     } else {
@@ -567,6 +632,7 @@ function initListasOpcoes() {
   lstEl("lstRegiaoForm").addEventListener("submit", lstAoAdicionarRegiao);
   lstEl("lstCondicaoForm").addEventListener("submit", lstAoAdicionarCondicao);
   lstEl("lstArmazemForm").addEventListener("submit", lstAoAdicionarArmazem);
+  lstEl("lstFormaForm").addEventListener("submit", lstAoAdicionarForma);
   Object.keys(LST_MOTIVOS).forEach(lista => lstEl(LST_MOTIVOS[lista].form).addEventListener("submit", (e) => lstAoAdicionarMotivo(lista, e)));
   lstEl("lstAbas").addEventListener("click", (e) => {
     const b = e.target.closest("[data-lsttab]");
