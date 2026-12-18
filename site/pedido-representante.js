@@ -115,10 +115,22 @@ const ETAPA_LABEL = {
   FINANCEIRO: "Financeiro (etapa antiga)", DECLINADA: "Declinada"
 };
 
-const MOTIVOS_DECLINIO = [
+// Motivos de declinar uma proposta: padrão do código, trocado pela lista de Administração > Listas e opções quando o banco a tem
+// (listas_opcoes_motivos.sql). Manter igual a motivosOpcoes/motivosListasAplicar do app.js (este portal não carrega o app.js).
+// "Outro" é fixo e fica sempre no fim. O motivo é gravado como texto na proposta; renomear na lista não muda as antigas.
+const MOTIVOS_DECLINIO_PADRAO = [
   "Preço acima do mercado", "Cliente desistiu", "Comprou de outro fornecedor", "Prazo de entrega",
   "Condição de pagamento", "Sem estoque da medida", "Outro"
 ];
+let MOTIVOS_DECLINIO = []; // só os ativos, na ordem da lista
+function motivosDeclinioAplicar(linhas) {
+  const doBanco = (Array.isArray(linhas) ? linhas : []).filter(l => l.lista === "motivo_declinio").sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  // sem o "Outro" fixo o banco não é confiável (SQL não rodado): vale o padrão
+  MOTIVOS_DECLINIO = doBanco.some(l => l.fixo && l.valor === "Outro")
+    ? doBanco.filter(l => l.fixo || l.ativo !== false).map(l => l.valor)
+    : MOTIVOS_DECLINIO_PADRAO.slice();
+}
+motivosDeclinioAplicar(null);
 
 // mesmas cores por etapa do quadro Kanban interno (--col-accent/--col-deep/--col-pale em styles.css),
 // só que aplicadas direto no card via inline style -- aqui não tem uma coluna .kanban-col por etapa
@@ -753,7 +765,7 @@ async function afterLogin() {
     sb.from("clientes_representantes").select("cliente, user_id").in("user_id", [currentUser.id].concat(equipeRep.map(m => m.user_id))),
     // listas editáveis (sql/listas_opcoes.sql e listas_opcoes_catalogo.sql): status do Estoque Previsto, regiões e condições do
     // Catálogo. Sem a tabela ainda, valem as listas padrão do código
-    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao"]).then(r => r, () => ({ data: null, error: true }))
+    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao", "motivo_declinio"]).then(r => r, () => ({ data: null, error: true }))
   ]);
   // sem a tabela ainda (SQL não rodado): cai no histórico de vendas/pedidos, como era antes
   vinculosClientesRep = vinculosRes.error ? null : (vinculosRes.data || []).filter(r => r.user_id === currentUser.id).map(r => r.cliente);
@@ -779,6 +791,7 @@ async function afterLogin() {
   const listasLinhas = listasRes && !listasRes.error && Array.isArray(listasRes.data) ? listasRes.data : null;
   previstoStatusAplicarRep(listasLinhas ? listasLinhas.filter(l => l.lista === "previsto_status") : null, new Set(previsoes.map(p => p.status)));
   catalogoListasAplicar(listasLinhas);
+  motivosDeclinioAplicar(listasLinhas);
   meusPreCadastros = preCadastrosRes.data || [];
   currentUserTema = (prefRes.data && prefRes.data.tema) || null;
   currentUserNotifMudancaEtapa = prefRes.data ? prefRes.data.notif_mudanca_etapa !== false : true;
@@ -5165,6 +5178,14 @@ function resumoItensRep(e) {
   }).join(" · ") || "—";
 }
 
+// Os motivos do filtro de propostas declinadas: a lista de agora e também os que ainda aparecem em propostas antigas (renomeados,
+// desativados ou de antes da lista editável), para o histórico continuar filtrável.
+function motivosDoFiltroDeclinadasRep() {
+  const extras = [...new Set(propostasDeclinadas.filter(entregaNoEscopoRep).map(e => e.declinada_motivo).filter(m => m && !MOTIVOS_DECLINIO.includes(m)))]
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return MOTIVOS_DECLINIO.concat(extras);
+}
+
 function renderRepPropostas() {
   const thead = document.getElementById("repPropostasThead");
   if (!thead) return;
@@ -5178,8 +5199,14 @@ function renderRepPropostas() {
   document.getElementById("repPropAbaDeclinadas").setAttribute("aria-pressed", !ehAguardando);
   const selMotivo = document.getElementById("repPropostasFiltroMotivo");
   selMotivo.style.display = ehAguardando ? "none" : "";
-  if (!selMotivo.options.length) {
-    selMotivo.innerHTML = `<option value="">Todos os motivos</option>` + MOTIVOS_DECLINIO.map(m => `<option>${escapeHtml(m)}</option>`).join("");
+  // refaz as opções só quando a lista de motivos mudou (uma proposta nova declinada, ou a lista editada), guardando o filtro escolhido
+  const motivosFiltro = motivosDoFiltroDeclinadasRep();
+  const assinaturaMotivos = motivosFiltro.join("\n");
+  if (!selMotivo.options.length || selMotivo.dataset.motivos !== assinaturaMotivos) {
+    const atual = selMotivo.value;
+    selMotivo.innerHTML = `<option value="">Todos os motivos</option>` + motivosFiltro.map(m => `<option>${escapeHtml(m)}</option>`).join("");
+    selMotivo.value = motivosFiltro.includes(atual) ? atual : "";
+    selMotivo.dataset.motivos = assinaturaMotivos;
   }
 
   const busca = (document.getElementById("repPropostasSearch").value || "").trim().toLowerCase();

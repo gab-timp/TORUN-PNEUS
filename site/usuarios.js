@@ -236,7 +236,7 @@ const ADM_SECOES = {
   usu: { titulo: "Usuários e acessos", sub: "Quem entra em cada sistema e com qual papel. Edite uma pessoa para mudar o que ela vê." },
   rep: { titulo: "Representantes e pneus", sub: "Escolha quais categorias de pneu cada representante enxerga no portal: catálogo, estoque e pedido." },
   cfg: { titulo: "Configurações do site", sub: "Ajustes gerais do sistema." },
-  listas: { titulo: "Listas e opções", sub: "Status do Estoque Previsto e regiões e condições do Catálogo. Item em uso não some: desative e ele deixa de ser oferecido para registros novos." },
+  listas: { titulo: "Listas e opções", sub: "Status do Estoque Previsto, regiões e condições do Catálogo, armazéns do Sem Venda e motivos de declínio e de negação de crédito. Item em uso não some: desative e ele deixa de ser oferecido para registros novos." },
   sv: { titulo: "Cadastros do Sem Venda", sub: "Listas usadas nas reservas e vendas: vendedores internos, representantes sem login e transportadoras." },
   online: { titulo: "Quem está online", sub: "Quem está com o sistema aberto agora, em qual sistema e tela. Dá pra mandar um aviso só para uma pessoa." },
   eq: { titulo: "Equipes de representantes", sub: "Monte a equipe de um representante principal com os sub-representantes dele. O principal passa a ver o que os subs fazem; o sub não vê nada do principal." },

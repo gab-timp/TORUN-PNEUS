@@ -767,7 +767,7 @@ async function loadState() {
     sb.from("user_roles").select("*").eq("user_id", currentUser.id).maybeSingle().then(r => r, () => ({ data: null, error: true })),
     // listas editáveis (sql/listas_opcoes.sql e listas_opcoes_catalogo.sql): status do Estoque Previsto, regiões e condições do
     // Catálogo. Consulta à parte; sem a tabela (ou sem as linhas) valem as listas padrão do código
-    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem"]).then(r => r, () => ({ data: null, error: true }))
+    sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem", "motivo_declinio", "motivo_negacao_credito"]).then(r => r, () => ({ data: null, error: true }))
   ]);
   const [produtosRes, precosRes, movRes, fretesRes, clientesRes, vendasRes, previsoesRes, entregasRes, romaneiosRes, rastreioEventosRes, representantesRes, roleRes, prefRes, preCadRes, notifRes] = results;
   if (configRes.error) console.error("Erro ao carregar configurações do site (usando padrões):", configRes.error);
@@ -869,6 +869,7 @@ async function loadState() {
   previstoStatusReaplicar();
   catalogoListasAplicar(listasLinhas);
   if (typeof svArmazensAplicar === "function") svArmazensAplicar(listasLinhas); // armazéns do Sem Venda (semvenda.js)
+  motivosListasAplicar(listasLinhas); // motivos de declínio e de negação de crédito
 
   await carregarReservasPrevisto();
   atualizarAlertaEstoqueBaixo();
@@ -5546,7 +5547,27 @@ function ajustarAlturaObsPedido() {
 // sql/credito_analise_pedido.sql). Aqui o financeiro aprova, aprova majorando o limite, ou nega com motivo.
 // A decisão é uma função do banco (decidir_credito_pedido).
 
-const CREDITO_MOTIVOS_NEGA = ["Limite insuficiente para o histórico do cliente", "Títulos em atraso", "Documentação incompleta", "Outro"];
+// Motivos de declínio de proposta (portal do representante) e de negação de crédito. O padrão abaixo é o que o código sempre teve e
+// vale quando o banco ainda não tem as listas; com as linhas de listas_opcoes (sql/listas_opcoes_motivos.sql), quem manda é a
+// tabela, editada em Administração > Listas e opções. "Outro" é fixo e fica sempre no fim. O motivo escolhido é gravado como texto
+// na proposta ou no pedido; renomear na lista não muda o que já está gravado (histórico).
+const MOTIVOS_DECLINIO_PADRAO = ["Preço acima do mercado", "Cliente desistiu", "Comprou de outro fornecedor", "Prazo de entrega", "Condição de pagamento", "Sem estoque da medida", "Outro"];
+const CREDITO_MOTIVOS_NEGA_PADRAO = ["Limite insuficiente para o histórico do cliente", "Títulos em atraso", "Documentação incompleta", "Outro"];
+let MOTIVOS_DECLINIO_OPCOES = [];    // a lista completa (com desativados): é o que a Administração edita
+let CREDITO_MOTIVOS_NEGA_OPCOES = [];
+let CREDITO_MOTIVOS_NEGA = [];       // só os ativos, na ordem da lista: o que o financeiro escolhe ao negar um crédito
+// linhas = registros de listas_opcoes (de qualquer lista). Sem o "Outro" fixo da lista, o banco não é confiável (SQL não rodado) e vale o padrão.
+function motivosOpcoes(linhas, lista, padrao) {
+  const doBanco = (Array.isArray(linhas) ? linhas : []).filter(l => l.lista === lista).sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+  if (!doBanco.some(l => l.fixo && l.valor === "Outro")) return padrao.map((v, i) => ({ valor: v, ordem: v === "Outro" ? 900 : (i + 1) * 10, ativo: true, fixo: v === "Outro" }));
+  return doBanco.map(l => ({ valor: l.valor, ordem: l.ordem || 0, ativo: l.fixo ? true : l.ativo !== false, fixo: !!l.fixo }));
+}
+function motivosListasAplicar(linhas) {
+  MOTIVOS_DECLINIO_OPCOES = motivosOpcoes(linhas, "motivo_declinio", MOTIVOS_DECLINIO_PADRAO);
+  CREDITO_MOTIVOS_NEGA_OPCOES = motivosOpcoes(linhas, "motivo_negacao_credito", CREDITO_MOTIVOS_NEGA_PADRAO);
+  CREDITO_MOTIVOS_NEGA = CREDITO_MOTIVOS_NEGA_OPCOES.filter(o => o.ativo).map(o => o.valor);
+}
+motivosListasAplicar(null);
 const CREDITO_EVENTO_ROTULO = { enviado: "Enviado para análise", aprovado: "Crédito aprovado", majorado: "Limite majorado e pedido aprovado", negado: "Crédito negado, pedido devolvido" };
 
 function renderCreditoPedidoModal(e) {

@@ -1,22 +1,33 @@
-/* Administração > Listas e opções (só administrador). Três listas, uma aba cada:
-     previsto_status    status do Estoque Previsto (uma lista só para Varejo, Sem Venda e portal do representante)
-     catalogo_regiao    regiões do Catálogo de preços, cada uma dizendo em quais tabelas aparece (Consumo/Frota/Revenda e/ou Indústria)
-     catalogo_condicao  condições de pagamento do Catálogo (A VISTA é fixa)
-   Banco: sql/listas_opcoes.sql, sql/listas_opcoes_catalogo.sql (tabela listas_opcoes e as funções de uso, renomear e reordenar).
-   As listas em si (PREVISTO_OPCOES, CATALOGO_*_OPCOES, colunas dos quadros, grades de preço) são montadas pelo app.js
-   (previstoStatusAplicar e catalogoListasAplicar); aqui fica só a tela de edição. Carrega ANTES do app.js e usa funções dele
-   em tempo de execução. Nada é apagado: item em uso só é desativado. Renomear sempre passa por prévia. */
+/* Administração > Listas e opções (só administrador). Seis listas, uma aba cada:
+     previsto_status         status do Estoque Previsto (uma lista só para Varejo, Sem Venda e portal do representante)
+     catalogo_regiao         regiões do Catálogo de preços, cada uma dizendo em quais tabelas aparece (Consumo/Frota/Revenda e/ou Indústria)
+     catalogo_condicao       condições de pagamento do Catálogo (A VISTA é fixa)
+     armazem                 armazéns do Sem Venda (nome do jeito que for digitado)
+     motivo_declinio         motivos de declinar uma proposta, no portal do representante ("Outro" é fixo e fica no fim)
+     motivo_negacao_credito  motivos de negar crédito, na análise do financeiro ("Outro" é fixo e fica no fim)
+   Banco: sql/listas_opcoes.sql, sql/listas_opcoes_catalogo.sql, sql/listas_opcoes_armazens.sql, sql/listas_opcoes_motivos.sql
+   (tabela listas_opcoes e as funções de uso, renomear e reordenar).
+   As listas em si (PREVISTO_OPCOES, CATALOGO_*_OPCOES, SV_ARMAZENS_OPCOES, MOTIVOS_DECLINIO_OPCOES, CREDITO_MOTIVOS_NEGA_OPCOES,
+   colunas dos quadros, grades de preço) são montadas pelo app.js e pelo semvenda.js (previstoStatusAplicar, catalogoListasAplicar,
+   svArmazensAplicar, motivosListasAplicar); aqui fica só a tela de edição. Carrega ANTES do app.js e usa funções dele em tempo de
+   execução. Nada é apagado: item em uso só é desativado. Renomear sempre passa por prévia; nos motivos o renomear muda só a lista
+   (as propostas e os pedidos antigos guardam o texto da época). */
 
-const LST_TODAS = ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem"];
-const LST_ROTULO = { previsto_status: "status", catalogo_regiao: "região", catalogo_condicao: "condição", armazem: "armazém" };
-const LST_QUEM = { previsto_status: "um status", catalogo_regiao: "uma região", catalogo_condicao: "uma condição", armazem: "um armazém" };
-const LST_TBODY = { previsto_status: "lstStatusTbody", catalogo_regiao: "lstRegiaoTbody", catalogo_condicao: "lstCondicaoTbody", armazem: "lstArmazemTbody" };
-const LST_ERRO = { previsto_status: "lstErro", catalogo_regiao: "lstErroRegiao", catalogo_condicao: "lstErroCondicao", armazem: "lstErroArmazem" };
-// os nomes dos armazéns ficam do jeito que a pessoa digitou (Nguedes, RF, ZF, Multilog); as outras listas são sempre em maiúsculas
-const LST_MANTEM_MAIUSCULA = { armazem: true };
+const LST_TODAS = ["previsto_status", "catalogo_regiao", "catalogo_condicao", "armazem", "motivo_declinio", "motivo_negacao_credito"];
+const LST_ROTULO = { previsto_status: "status", catalogo_regiao: "região", catalogo_condicao: "condição", armazem: "armazém", motivo_declinio: "motivo", motivo_negacao_credito: "motivo" };
+const LST_QUEM = { previsto_status: "um status", catalogo_regiao: "uma região", catalogo_condicao: "uma condição", armazem: "um armazém", motivo_declinio: "um motivo", motivo_negacao_credito: "um motivo" };
+const LST_TBODY = { previsto_status: "lstStatusTbody", catalogo_regiao: "lstRegiaoTbody", catalogo_condicao: "lstCondicaoTbody", armazem: "lstArmazemTbody", motivo_declinio: "lstMotivoDeclinioTbody", motivo_negacao_credito: "lstMotivoCreditoTbody" };
+const LST_ERRO = { previsto_status: "lstErro", catalogo_regiao: "lstErroRegiao", catalogo_condicao: "lstErroCondicao", armazem: "lstErroArmazem", motivo_declinio: "lstErroMotivoDeclinio", motivo_negacao_credito: "lstErroMotivoCredito" };
+// os nomes dos armazéns e os motivos ficam do jeito que a pessoa digitou (Nguedes, RF, ZF, Multilog, "Prazo de entrega"); as outras listas são sempre em maiúsculas
+const LST_MANTEM_MAIUSCULA = { armazem: true, motivo_declinio: true, motivo_negacao_credito: true };
+// as duas listas de motivos: cada uma tem a sua tabela da tela, o campo de novo item e o que conta na coluna "Em uso"
+const LST_MOTIVOS = {
+  motivo_declinio: { fixos: "lstMotivoDeclinioFixos", form: "lstMotivoDeclinioForm", campo: "lstNovoMotivoDeclinio", botao: "lstBtnAdicionarMotivoDeclinio", unidade: ["proposta declinada", "propostas declinadas"], onde: "ao declinar uma proposta" },
+  motivo_negacao_credito: { fixos: "lstMotivoCreditoFixos", form: "lstMotivoCreditoForm", campo: "lstNovoMotivoCredito", botao: "lstBtnAdicionarMotivoCredito", unidade: ["pedido", "pedidos"], onde: "ao negar um crédito" }
+};
 
 const lstUi = {
-  uso: {}, usoCat: {}, usoArm: {}, semBanco: false, catSemBanco: false, armSemBanco: false, sortables: {},
+  uso: {}, usoCat: {}, usoArm: {}, usoMot: {}, semBanco: false, catSemBanco: false, armSemBanco: false, motSemBanco: false, sortables: {},
   renomeando: null, previa: null, ocupado: false
 };
 
@@ -66,23 +77,29 @@ function lstOpcoesDa(lista) {
   if (lista === "catalogo_regiao") return CATALOGO_REGIOES_OPCOES;
   if (lista === "catalogo_condicao") return CATALOGO_CONDICOES_OPCOES;
   if (lista === "armazem") return SV_ARMAZENS_OPCOES;
+  if (lista === "motivo_declinio") return MOTIVOS_DECLINIO_OPCOES;
+  if (lista === "motivo_negacao_credito") return CREDITO_MOTIVOS_NEGA_OPCOES;
   return PREVISTO_OPCOES;
 }
 
 // Lê as listas e o uso de cada item, e monta as listas do sistema (colunas, cores, seletores, grades de preço).
 // Sem as tabelas no banco (SQL não rodado) a tela mostra as listas padrão do código, só para leitura.
 async function lstCarregar() {
-  const [lst, uso, usoCat, usoArm] = await Promise.all([
+  const [lst, uso, usoCat, usoArm, usoMot] = await Promise.all([
     sb.from("listas_opcoes").select("lista, valor, ordem, ativo, cor, fixo, extra").in("lista", LST_TODAS).then(r => r, () => ({ data: null, error: true })),
     sb.rpc("previsto_status_em_uso").then(r => r, () => ({ data: null, error: true })),
     sb.rpc("catalogo_em_uso").then(r => r, () => ({ data: null, error: true })),
-    sb.rpc("armazem_em_uso").then(r => r, () => ({ data: null, error: true }))
+    sb.rpc("armazem_em_uso").then(r => r, () => ({ data: null, error: true })),
+    sb.rpc("motivo_em_uso").then(r => r, () => ({ data: null, error: true }))
   ]);
   const linhas = !lst.error && Array.isArray(lst.data) ? lst.data : [];
   const status = linhas.filter(l => l.lista === "previsto_status");
   lstUi.semBanco = !status.some(l => l.valor === "FINALIZADO");
   lstUi.catSemBanco = !(linhas.some(l => l.lista === "catalogo_condicao" && l.valor === "A VISTA") && linhas.some(l => l.lista === "catalogo_regiao"));
   lstUi.armSemBanco = !linhas.some(l => l.lista === "armazem");
+  lstUi.motSemBanco = !(linhas.some(l => l.lista === "motivo_declinio" && l.fixo) && linhas.some(l => l.lista === "motivo_negacao_credito" && l.fixo));
+  lstUi.usoMot = {};
+  if (!usoMot.error && Array.isArray(usoMot.data)) usoMot.data.forEach(r => { lstUi.usoMot[r.lista + ":" + r.valor] = Number(r.registros) || 0; });
   lstUi.usoArm = {};
   if (!usoArm.error && Array.isArray(usoArm.data)) usoArm.data.forEach(r => { lstUi.usoArm[r.valor] = { processos: Number(r.processos) || 0, reservas: Number(r.reservas) || 0, transferencias: Number(r.transferencias) || 0 }; });
   lstUi.uso = {};
@@ -93,6 +110,7 @@ async function lstCarregar() {
   previstoStatusAplicar(lstUi.semBanco ? null : status, emUso("varejo"), emUso("sem_venda"));
   catalogoListasAplicar(lstUi.catSemBanco ? null : linhas);
   svArmazensAplicar(lstUi.armSemBanco ? null : linhas);
+  motivosListasAplicar(lstUi.motSemBanco ? null : linhas);
   previstoRemontarQuadros(); // cor, ordem ou nome podem ter mudado: os quadros refazem as colunas no próximo render
 }
 
@@ -125,6 +143,14 @@ function lstTextoUsoArm(valor) {
   if (u.reservas) partes.push(plural(u.reservas, "reserva", "reservas"));
   if (u.transferencias) partes.push(plural(u.transferencias, "transferência", "transferências"));
   return escapeHtml(partes.join(" · "));
+}
+
+// propostas declinadas ou pedidos que guardam o texto do motivo (a coluna "Em uso" dos motivos)
+function lstTextoUsoMot(lista, valor) {
+  const n = lstUi.usoMot[lista + ":" + valor] || 0;
+  if (!n) return '<span class="muted">Sem uso</span>';
+  const un = LST_MOTIVOS[lista].unidade;
+  return escapeHtml(`${n.toLocaleString("pt-BR")} ${n === 1 ? un[0] : un[1]}`);
 }
 
 function lstSelo(o, extra) {
@@ -182,6 +208,19 @@ function lstLinhaArmazemHtml(o, travado) {
     + `<td><button type="button" class="btn small outline" data-lista="armazem" data-lstren="${escapeAttr(o.valor)}"${dis}>Renomear</button></td></tr>`;
 }
 
+// motivo de declínio ou de negação de crédito; o "Outro" fixo fica numa tabela à parte, sempre depois dos outros
+function lstLinhaMotivoHtml(lista, o, travado) {
+  const dis = travado ? " disabled" : "";
+  if (o.fixo) {
+    return `<tr class="lst-fixo" data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"></td><td><b class="lst-nome-real">${escapeHtml(o.valor)}</b>${lstSelo(o)}</td><td>${lstTextoUsoMot(lista, o.valor)}</td><td class="muted">Sempre</td><td></td></tr>`;
+  }
+  return `<tr data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"><span class="lst-alca" title="Arraste para mudar a ordem" aria-hidden="true">⋮⋮</span></td>`
+    + `<td><b class="lst-nome-real">${escapeHtml(o.valor)}</b>${lstSelo(o)}</td>` // aparece como está gravado (as tabelas do sistema mostram tudo em maiúsculas)
+    + `<td>${lstTextoUsoMot(lista, o.valor)}</td>`
+    + `<td><input type="checkbox" class="adm-sw" data-lista="${lista}" data-lstativo="${escapeAttr(o.valor)}" aria-label="Motivo ${escapeAttr(o.valor)} ativo"${o.ativo ? " checked" : ""}${dis}></td>`
+    + `<td><button type="button" class="btn small outline" data-lista="${lista}" data-lstren="${escapeAttr(o.valor)}"${dis}>Renomear</button></td></tr>`;
+}
+
 function lstArrastavel(lista, travado) {
   if (lstUi.sortables[lista]) { lstUi.sortables[lista].destroy(); lstUi.sortables[lista] = null; }
   if (!travado && typeof Sortable !== "undefined") {
@@ -217,6 +256,18 @@ function lstRender() {
   lstEl("lstArmazemTbody").innerHTML = SV_ARMAZENS_OPCOES.map(o => lstLinhaArmazemHtml(o, travado)).join("");
   ["lstNovoArmazem", "lstBtnAdicionarArmazem"].forEach(id => { lstEl(id).disabled = travado; });
   lstArrastavel("armazem", travado);
+
+  // motivos de declínio e de negação de crédito
+  travado = lstUi.motSemBanco;
+  Object.keys(LST_MOTIVOS).forEach(lista => {
+    const m = LST_MOTIVOS[lista];
+    const opcoes = lstOpcoesDa(lista);
+    lstMostrarErro(lista, travado ? "As listas de motivos ainda não estão no banco: rode sql/listas_opcoes_motivos.sql no Supabase para poder editar. Enquanto isso o sistema usa os motivos de sempre." : "");
+    lstEl(LST_TBODY[lista]).innerHTML = opcoes.filter(o => !o.fixo).map(o => lstLinhaMotivoHtml(lista, o, travado)).join("");
+    lstEl(m.fixos).innerHTML = opcoes.filter(o => o.fixo).map(o => lstLinhaMotivoHtml(lista, o, travado)).join("");
+    [m.campo, m.botao].forEach(id => { lstEl(id).disabled = travado; });
+    lstArrastavel(lista, travado);
+  });
 }
 
 // chamado quando a seção abre (usuarios.js, admAplicarSecao) e depois de cada mudança
@@ -268,6 +319,10 @@ async function lstAoMudarAtivo(lista, valor, ativo) {
     catalogo_condicao: ativo ? `${valor} volta às grades de preço e aos seletores.` : `${valor} saiu das grades de preço e dos seletores. Os preços continuam guardados.`,
     armazem: ativo ? `${valor} volta a ser oferecido em processo novo, reserva nova e transferência.` : `${valor} não é mais oferecido para receber estoque novo. O que já está nele continua aparecendo.`
   };
+  if (LST_MOTIVOS[lista]) {
+    const onde = LST_MOTIVOS[lista].onde;
+    aviso[lista] = ativo ? `O motivo "${valor}" volta a ser oferecido ${onde}.` : `O motivo "${valor}" não é mais oferecido ${onde}. O que já foi gravado com ele continua escrito assim.`;
+  }
   await lstDepoisDeMudar(aviso[lista]);
 }
 
@@ -297,6 +352,13 @@ async function lstAoAdicionarArmazem(e) {
   e.preventDefault();
   const nome = lstNomeNormalizado(lstEl("lstNovoArmazem").value, LST_MANTEM_MAIUSCULA.armazem);
   if (await lstInserir("armazem", nome, {}, null, `${nome} adicionado. Já pode ser escolhido em processo novo, reserva e transferência.`)) lstEl("lstNovoArmazem").value = "";
+}
+
+async function lstAoAdicionarMotivo(lista, e) {
+  e.preventDefault();
+  const m = LST_MOTIVOS[lista];
+  const nome = lstNomeNormalizado(lstEl(m.campo).value, LST_MANTEM_MAIUSCULA[lista]);
+  if (await lstInserir(lista, nome, {}, null, `Motivo "${nome}" adicionado. Já pode ser escolhido ${m.onde}, antes do Outro.`)) lstEl(m.campo).value = "";
 }
 
 async function lstInserir(lista, nome, extra, cor, mensagem) {
@@ -396,9 +458,20 @@ function lstTextoPreviaArm(de, para, processos, reservas, transferencias) {
   return `${junto} ${total === 1 ? "passa" : "passam"} de <b>${escapeHtml(de)}</b> para <b>${escapeHtml(para)}</b>. O Desfazer de uma transferência antiga continua devolvendo o estoque ao armazém certo.`;
 }
 
+// a prévia do motivo: só a lista muda; as propostas ou os pedidos que já guardam o texto continuam escritos como estão (histórico)
+function lstTextoPreviaMot(lista, de, para, registros) {
+  const un = LST_MOTIVOS[lista].unidade;
+  const escrito = lista === "motivo_declinio" ? "escrita" : "escrito"; // proposta (feminino) x pedido (masculino)
+  const hist = registros
+    ? ` ${registros.toLocaleString("pt-BR")} ${registros === 1 ? un[0] : un[1]} ${registros === 1 ? "continua" : "continuam"} ${registros === 1 ? escrito : escrito + "s"} com <b>${escapeHtml(de)}</b>: fica como histórico do que foi escolhido na época.`
+    : "";
+  return `O nome na lista passa de <b>${escapeHtml(de)}</b> para <b>${escapeHtml(para)}</b>, e é o que será oferecido ${LST_MOTIVOS[lista].onde} daqui pra frente.${hist}`;
+}
+
 async function lstChamarRenomear(lista, de, para, confirmar) {
   if (lista === "previsto_status") return sb.rpc("renomear_previsto_status", { p_de: de, p_para: para, p_confirmar: confirmar });
   if (lista === "armazem") return sb.rpc("renomear_armazem", { p_de: de, p_para: para, p_confirmar: confirmar });
+  if (LST_MOTIVOS[lista]) return sb.rpc("renomear_motivo", { p_lista: lista, p_de: de, p_para: para, p_confirmar: confirmar });
   return sb.rpc("renomear_item_catalogo", { p_lista: lista, p_de: de, p_para: para, p_confirmar: confirmar });
 }
 
@@ -422,6 +495,9 @@ async function lstVerPrevia() {
       const proc = Number(data && data.processos) || 0, res = Number(data && data.reservas) || 0, tr = Number(data && data.transferencias) || 0;
       total = proc + res + tr;
       texto = lstTextoPreviaArm(de, para, proc, res, tr);
+    } else if (LST_MOTIVOS[lista]) {
+      total = 0; // nenhum registro é atualizado: o botão fica só "Renomear"
+      texto = lstTextoPreviaMot(lista, de, para, Number(data && data.registros) || 0);
     } else {
       total = Number(data && data.precos) || 0;
       texto = lstTextoPreviaCat(de, para, total, Number(data && data.pedidos) || 0);
@@ -473,6 +549,8 @@ async function lstConfirmarRenomear() {
       try { if (typeof svCarregarDados === "function") await svCarregarDados(true); } catch (_) { /* a tela mostra o nome velho até recarregar a página */ }
       const n = (Number(data && data.processos) || 0) + (Number(data && data.reservas) || 0) + (Number(data && data.transferencias) || 0);
       mensagem = n ? `Renomeado. ${n.toLocaleString("pt-BR")} ${n === 1 ? "registro atualizado" : "registros atualizados"}.` : "Renomeado.";
+    } else if (LST_MOTIVOS[p.lista]) {
+      mensagem = "Renomeado. O que já foi gravado com o nome antigo continua escrito assim.";
     } else {
       await lstRecarregarPrecos();
       const n = Number(data && data.precos) || 0;
@@ -489,6 +567,7 @@ function initListasOpcoes() {
   lstEl("lstRegiaoForm").addEventListener("submit", lstAoAdicionarRegiao);
   lstEl("lstCondicaoForm").addEventListener("submit", lstAoAdicionarCondicao);
   lstEl("lstArmazemForm").addEventListener("submit", lstAoAdicionarArmazem);
+  Object.keys(LST_MOTIVOS).forEach(lista => lstEl(LST_MOTIVOS[lista].form).addEventListener("submit", (e) => lstAoAdicionarMotivo(lista, e)));
   lstEl("lstAbas").addEventListener("click", (e) => {
     const b = e.target.closest("[data-lsttab]");
     if (!b) return;

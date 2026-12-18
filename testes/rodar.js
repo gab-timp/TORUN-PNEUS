@@ -472,6 +472,87 @@ grupo('armazéns do Sem Venda (listas_opcoes)', () => {
   iguais(/Desfazer/.test(previa(1, 1, 1)), true, 'prévia armazém: explica que o Desfazer continua certo');
 });
 
+grupo('motivos de declínio e de negação de crédito (listas_opcoes)', () => {
+  const DEC = ['Preço acima do mercado', 'Cliente desistiu', 'Comprou de outro fornecedor', 'Prazo de entrega', 'Condição de pagamento', 'Sem estoque da medida', 'Outro'];
+  const CRED = ['Limite insuficiente para o histórico do cliente', 'Títulos em atraso', 'Documentação incompleta', 'Outro'];
+  const mot = (lista, valor, ordem, extra) => Object.assign({ lista, valor, ordem, ativo: true, cor: null, fixo: false, extra: {} }, extra || {});
+  const lis = (lista, valores) => valores.map((v, i) => mot(lista, v, v === 'Outro' ? 900 : (i + 1) * 10, v === 'Outro' ? { fixo: true } : {}));
+  const DE_FABRICA = lis('motivo_declinio', DEC).concat(lis('motivo_negacao_credito', CRED));
+
+  const montar = () => {
+    const { run } = contexto();
+    run(linha('app.js', 'const MOTIVOS_DECLINIO_PADRAO') + '\n' + linha('app.js', 'const CREDITO_MOTIVOS_NEGA_PADRAO') + '\n' + linha('app.js', 'let MOTIVOS_DECLINIO_OPCOES')
+      + '\n' + linha('app.js', 'let CREDITO_MOTIVOS_NEGA_OPCOES') + '\n' + linha('app.js', 'let CREDITO_MOTIVOS_NEGA = ') + '\n' + funcao('app.js', 'motivosOpcoes') + '\n' + funcao('app.js', 'motivosListasAplicar'));
+    return run;
+  };
+  const aplicar = (run, linhas) => run('motivosListasAplicar(' + JSON.stringify(linhas) + ')');
+  const run = montar();
+
+  // sem a tabela no banco: os motivos de sempre, na ordem de sempre, com Outro no fim
+  aplicar(run, null);
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos de crédito: sem lista no banco valem os de sempre');
+  iguais(run('MOTIVOS_DECLINIO_OPCOES.map(o => o.valor)'), DEC, 'motivos de declínio: sem lista no banco valem os de sempre');
+  iguais(run('MOTIVOS_DECLINIO_OPCOES.filter(o => o.fixo).map(o => o.valor)'), ['Outro'], 'motivos de declínio: no padrão só o Outro é fixo');
+  aplicar(run, []);
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos de crédito: lista vazia vale o padrão');
+  // a lista de fábrica dá exatamente os mesmos motivos, com a mesma maiúscula
+  aplicar(run, DE_FABRICA);
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos de crédito: a lista de fábrica dá os mesmos motivos');
+  iguais(run('MOTIVOS_DECLINIO_OPCOES.map(o => [o.valor, o.ativo, o.fixo])'), DEC.map(v => [v, true, v === 'Outro']), 'motivos de declínio: a lista de fábrica dá os mesmos motivos, com Outro fixo');
+  // sem o Outro fixo o banco não é confiável (SQL pela metade): vale o padrão
+  aplicar(run, DE_FABRICA.filter(l => l.valor !== 'Outro'));
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos: sem o Outro fixo na lista, o banco não é confiável e vale o padrão');
+
+  // a ordem do banco manda; motivo novo entra antes do Outro; o nome fica do jeito que foi gravado
+  aplicar(run, [mot('motivo_negacao_credito', 'Documentação incompleta', 10), mot('motivo_negacao_credito', 'cliente com Protesto', 15), mot('motivo_negacao_credito', 'Títulos em atraso', 20),
+    mot('motivo_negacao_credito', 'Limite insuficiente para o histórico do cliente', 30), mot('motivo_negacao_credito', 'Outro', 900, { fixo: true })]
+    .concat(lis('motivo_declinio', DEC)));
+  iguais(run('CREDITO_MOTIVOS_NEGA'), ['Documentação incompleta', 'cliente com Protesto', 'Títulos em atraso', 'Limite insuficiente para o histórico do cliente', 'Outro'], 'motivos de crédito: a ordem da lista manda e o motivo novo entra com o nome digitado');
+  aplicar(run, DE_FABRICA.slice().reverse());
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos: a ordem do campo "ordem" manda, não a ordem em que o banco devolve');
+
+  // desativado: sai do que se oferece, mas continua na lista completa da Administração; o Outro nunca sai
+  aplicar(run, DE_FABRICA.map(l => l.valor === 'Títulos em atraso' || l.valor === 'Outro' ? Object.assign({}, l, { ativo: false }) : l));
+  iguais(run('CREDITO_MOTIVOS_NEGA'), ['Limite insuficiente para o histórico do cliente', 'Documentação incompleta', 'Outro'], 'motivos de crédito: o desativado sai das opções e o Outro fixo continua ativo mesmo se vier inativo');
+  iguais(run('CREDITO_MOTIVOS_NEGA_OPCOES.map(o => [o.valor, o.ativo])'), [['Limite insuficiente para o histórico do cliente', true], ['Títulos em atraso', false], ['Documentação incompleta', true], ['Outro', true]], 'motivos de crédito: o desativado continua na lista completa');
+  // as duas listas são independentes
+  aplicar(run, DE_FABRICA.map(l => l.lista === 'motivo_declinio' && l.valor === 'Cliente desistiu' ? Object.assign({}, l, { ativo: false }) : l));
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos: desativar um motivo de declínio não mexe na lista de crédito');
+  iguais(run('MOTIVOS_DECLINIO_OPCOES.filter(o => o.ativo).length'), 6, 'motivos: o de declínio desativado sai só da lista de declínio');
+  // linhas de outras listas no meio não atrapalham
+  aplicar(run, DE_FABRICA.concat([{ lista: 'armazem', valor: 'ZF', ordem: 10, ativo: true, fixo: false, extra: {} }, { lista: 'catalogo_condicao', valor: 'A VISTA', ordem: 0, ativo: true, fixo: true, extra: {} }]));
+  iguais(run('CREDITO_MOTIVOS_NEGA'), CRED, 'motivos: linhas de outras listas são ignoradas');
+
+  // portal do representante: monta a lista de declínio e as opções do filtro de declinadas (inclui nomes antigos ainda em uso)
+  const { run: rp } = contexto({ propostasDeclinadas: [], entregaNoEscopoRep: () => true });
+  rp(trecho('pedido-representante.js', 'const MOTIVOS_DECLINIO_PADRAO = [', '];') + '\n' + linha('pedido-representante.js', 'let MOTIVOS_DECLINIO = ')
+    + '\n' + funcao('pedido-representante.js', 'motivosDeclinioAplicar') + '\n' + funcao('pedido-representante.js', 'motivosDoFiltroDeclinadasRep') + '\nmotivosDeclinioAplicar(null);');
+  iguais(rp('MOTIVOS_DECLINIO'), DEC, 'portal: sem lista no banco o representante vê os motivos de sempre');
+  rp('motivosDeclinioAplicar(' + JSON.stringify(DE_FABRICA.filter(l => l.lista === 'motivo_declinio').map(l => l.valor === 'Prazo de entrega' ? Object.assign({}, l, { ativo: false }) : l)) + ')');
+  iguais(rp('MOTIVOS_DECLINIO'), DEC.filter(v => v !== 'Prazo de entrega'), 'portal: motivo desativado deixa de ser oferecido ao declinar');
+  rp('motivosDeclinioAplicar(' + JSON.stringify(DE_FABRICA.filter(l => l.lista === 'motivo_negacao_credito')) + ')');
+  iguais(rp('MOTIVOS_DECLINIO'), DEC, 'portal: se só vierem motivos de crédito (sem a lista de declínio) valem os de declínio de sempre');
+  rp('motivosDeclinioAplicar(' + JSON.stringify(DE_FABRICA.filter(l => l.lista === 'motivo_declinio').map(l => l.valor === 'Cliente desistiu' ? Object.assign({}, l, { valor: 'Cliente desistiu da compra' }) : l)) + ')');
+  rp('propostasDeclinadas = [{ declinada_motivo: "Cliente desistiu" }, { declinada_motivo: "Prazo de entrega" }, { declinada_motivo: "Cliente desistiu" }, { declinada_motivo: "" }, { declinada_motivo: null }, { declinada_motivo: "Cliente desistiu da compra" }, { declinada_motivo: "Antigo A" }]');
+  iguais(rp('motivosDoFiltroDeclinadasRep()'), DEC.map(v => v === 'Cliente desistiu' ? 'Cliente desistiu da compra' : v).concat(['Antigo A', 'Cliente desistiu']), 'portal: o filtro de declinadas lista a lista de agora e, depois, os nomes antigos que ainda aparecem nas propostas (sem repetir, sem vazios)');
+  rp('propostasDeclinadas = []');
+  iguais(rp('motivosDoFiltroDeclinadasRep()'), rp('MOTIVOS_DECLINIO'), 'portal: sem propostas declinadas o filtro é só a lista');
+
+  // ajudas da tela de Administração
+  const { run: r2 } = contexto({ escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), lstUi: { usoMot: { 'motivo_declinio:Prazo de entrega': 2, 'motivo_negacao_credito:Títulos em atraso': 1 } } });
+  r2(trecho('listas-opcoes.js', 'const LST_MOTIVOS = {', '\n};') + '\n' + funcao('listas-opcoes.js', 'lstTextoUsoMot') + '\n' + funcao('listas-opcoes.js', 'lstTextoPreviaMot'));
+  iguais(r2('lstTextoUsoMot("motivo_declinio", "Prazo de entrega")'), '2 propostas declinadas', 'Em uso (declínio): conta as propostas declinadas, no plural');
+  iguais(r2('lstTextoUsoMot("motivo_negacao_credito", "Títulos em atraso")'), '1 pedido', 'Em uso (crédito): conta os pedidos, no singular');
+  iguais(/Sem uso/.test(r2('lstTextoUsoMot("motivo_declinio", "Cliente desistiu")')), true, 'Em uso: sem registros mostra "Sem uso"');
+  const previaMot = (l, n) => r2('lstTextoPreviaMot("' + l + '", "Prazo de entrega", "Prazo longo", ' + n + ')');
+  iguais(/passa de <b>Prazo de entrega<\/b> para <b>Prazo longo<\/b>/.test(previaMot('motivo_declinio', 0)) && !/continua/.test(previaMot('motivo_declinio', 0)), true, 'prévia motivo: sem registros, só o nome na lista muda');
+  iguais(/2 propostas declinadas continuam escritas com <b>Prazo de entrega<\/b>: fica como histórico/.test(previaMot('motivo_declinio', 2)), true, 'prévia motivo (declínio): as propostas antigas continuam com o nome da época (feminino plural)');
+  iguais(/1 proposta declinada continua escrita com/.test(previaMot('motivo_declinio', 1)), true, 'prévia motivo (declínio): 1 proposta, no feminino singular');
+  iguais(/1 pedido continua escrito com/.test(previaMot('motivo_negacao_credito', 1)), true, 'prévia motivo (crédito): 1 pedido, no masculino singular');
+  iguais(/3 pedidos continuam escritos com/.test(previaMot('motivo_negacao_credito', 3)), true, 'prévia motivo (crédito): 3 pedidos, no masculino plural');
+  iguais(/ao negar um crédito/.test(previaMot('motivo_negacao_credito', 0)) && /ao declinar uma proposta/.test(previaMot('motivo_declinio', 0)), true, 'prévia motivo: diz onde o nome novo será oferecido');
+});
+
 grupo('formatos e datas', () => {
   const { run } = contexto({ todayISO: () => '2026-11-03' });
   run(funcao('app.js', 'formatMoney') + '\n' + funcao('app.js', 'formatDateBR') + '\n' + funcao('app.js', 'diasDesde') + '\n' + funcao('app.js', 'dataMaisDias') + '\n' + funcao('app.js', 'normalizarProcesso'));
