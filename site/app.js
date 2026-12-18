@@ -6322,7 +6322,6 @@ function mensagemClienteDuplicado(dup) {
 
 function populateEstadoSelect() {
   const opts = UF_LIST.map(uf => `<option value="${uf}">${uf}</option>`).join("");
-  document.getElementById("clienteEditEstado").innerHTML = opts;
 }
 
 function populateTipoClienteSelects() {
@@ -9126,6 +9125,7 @@ function abrirEdicaoCliente() {
   document.getElementById("clienteEditTipoCliente").value = c.tipoCliente || "";
   document.getElementById("clienteEditFormaPagamento").value = c.formaPagamento || "";
   document.getElementById("clienteEditInscricaoEstadual").value = c.inscricaoEstadual || "";
+  sincronizarLocal("clienteEdit");
   document.getElementById("clienteModalInfo").style.display = "none";
   document.getElementById("formEditarCliente").style.display = "block";
 }
@@ -10875,7 +10875,7 @@ async function autoPreencherPorCnpj(prefixo) {
     toast("Não foi possível consultar o CNPJ agora.");
   } finally {
     if (spinner) spinner.classList.remove("show");
-    if (prefixo === "cli") sincronizarLocalCli();
+    sincronizarLocal(prefixo);
   }
 }
 
@@ -10898,7 +10898,7 @@ async function autoPreencherPorCep(prefixo) {
     toast("Não foi possível consultar o CEP agora.");
   } finally {
     if (spinner) spinner.classList.remove("show");
-    if (prefixo === "cli") sincronizarLocalCli();
+    sincronizarLocal(prefixo);
   }
 }
 
@@ -10975,95 +10975,106 @@ function comboLocal(cfg) {
   lista.addEventListener("mousedown", (e) => { const op = e.target.closest(".end-op"); if (op) { e.preventDefault(); escolher(+op.dataset.i); } });
 }
 
-let cliCepSeq = 0, cliCepAuto = "", cliSugestoes = [], cliSugSel = -1, cliSugTimer = null;
-function cliRuaDigitada() {
+// estado por formulário ("cli" = Novo cliente, "clienteEdit" = Editar cliente)
+const localEstadoForm = {};
+function estadoLocal(p) {
+  return localEstadoForm[p] || (localEstadoForm[p] = { cepSeq: 0, cepAuto: "", sug: [], sugSel: -1, sugTimer: null });
+}
+const elLocal = (p, sufixo) => document.getElementById(p + sufixo);
+
+function ruaDigitadaLocal(p) {
   // tira número/complemento/bairro: "Rua X, 123 - Centro" -> "Rua X"
-  return document.getElementById("cliEndereco").value.split(/[,\-–]|\s\d/)[0].trim();
+  return elLocal(p, "Endereco").value.split(/[,\-–]|\s\d/)[0].trim();
 }
-function fecharSugestoesEnderecoCli() {
-  document.getElementById("cliEnderecoLista").classList.remove("on");
-  cliSugSel = -1;
+function fecharSugestoesEnderecoLocal(p) {
+  elLocal(p, "EnderecoLista").classList.remove("on");
+  estadoLocal(p).sugSel = -1;
 }
-function renderSugestoesEnderecoCli(msgVazio) {
-  const lista = document.getElementById("cliEnderecoLista");
-  const cidade = document.getElementById("cliCidade").value.trim(), uf = document.getElementById("cliEstado").value;
-  lista.innerHTML = cliSugestoes.length
-    ? cliSugestoes.map((s, i) => `<div class="end-op${i === cliSugSel ? " sel" : ""}" data-i="${i}"><span><b>${escapeHtml(s.logradouro)}</b> <small>${escapeHtml(s.bairro || "")}</small></span><span class="end-cep">${escapeHtml(s.cep)}</span></div>`).join("")
-      + `<div class="end-rod">${cliSugestoes.length} resultado(s) · ${escapeHtml(cidade)}/${escapeHtml(uf)}</div>`
+function renderSugestoesEnderecoLocal(p, msgVazio) {
+  const s = estadoLocal(p);
+  const lista = elLocal(p, "EnderecoLista");
+  const cidade = elLocal(p, "Cidade").value.trim(), uf = elLocal(p, "Estado").value;
+  lista.innerHTML = s.sug.length
+    ? s.sug.map((x, i) => `<div class="end-op${i === s.sugSel ? " sel" : ""}" data-i="${i}"><span><b>${escapeHtml(x.logradouro)}</b> <small>${escapeHtml(x.bairro || "")}</small></span><span class="end-cep">${escapeHtml(x.cep)}</span></div>`).join("")
+      + `<div class="end-rod">${s.sug.length} resultado(s) · ${escapeHtml(cidade)}/${escapeHtml(uf)}</div>`
     : `<div class="end-vazio">${msgVazio || "Nada encontrado — digite o endereço à mão."}</div>`;
   lista.classList.add("on");
 }
-async function buscarSugestoesEnderecoCli() {
-  const uf = document.getElementById("cliEstado").value;
-  const cidade = document.getElementById("cliCidade").value.trim();
-  const rua = cliRuaDigitada();
-  if (rua.length < 3) { fecharSugestoesEnderecoCli(); return; }
-  if (!uf || cidade.length < 3) { cliSugestoes = []; renderSugestoesEnderecoCli("Preencha o Estado e a Cidade antes para buscar as ruas."); return; }
-  const seq = ++cliCepSeq;
+async function buscarSugestoesEnderecoLocal(p) {
+  const s = estadoLocal(p);
+  const uf = elLocal(p, "Estado").value;
+  const cidade = elLocal(p, "Cidade").value.trim();
+  const rua = ruaDigitadaLocal(p);
+  if (rua.length < 3) { fecharSugestoesEnderecoLocal(p); return; }
+  if (!uf || cidade.length < 3) { s.sug = []; renderSugestoesEnderecoLocal(p, "Preencha o Estado e a Cidade antes para buscar as ruas."); return; }
+  const seq = ++s.cepSeq;
   try {
     const resp = await fetch(`https://viacep.com.br/ws/${uf}/${encodeURIComponent(cidade)}/${encodeURIComponent(rua)}/json/`);
-    if (seq !== cliCepSeq) return;
-    if (!resp.ok) { cliSugestoes = []; renderSugestoesEnderecoCli(); return; }
+    if (seq !== s.cepSeq) return;
+    if (!resp.ok) { s.sug = []; renderSugestoesEnderecoLocal(p); return; }
     const lista = await resp.json();
-    if (seq !== cliCepSeq) return;
-    cliSugestoes = (Array.isArray(lista) ? lista : []).filter(x => x.cep && x.logradouro).slice(0, 8);
-    cliSugSel = -1;
-    renderSugestoesEnderecoCli();
+    if (seq !== s.cepSeq) return;
+    s.sug = (Array.isArray(lista) ? lista : []).filter(x => x.cep && x.logradouro).slice(0, 8);
+    s.sugSel = -1;
+    renderSugestoesEnderecoLocal(p);
   } catch (_) {
-    if (seq === cliCepSeq) { cliSugestoes = []; renderSugestoesEnderecoCli("Não foi possível consultar agora — digite o endereço à mão."); }
+    if (seq === s.cepSeq) { s.sug = []; renderSugestoesEnderecoLocal(p, "Não foi possível consultar agora — digite o endereço à mão."); }
   }
 }
-function escolherSugestaoEnderecoCli(i) {
-  const s = cliSugestoes[i];
-  if (!s) return;
-  cliCepSeq++; // descarta busca em andamento
-  document.getElementById("cliEndereco").value = s.logradouro + (s.bairro ? " - " + s.bairro : "");
-  const campoCep = document.getElementById("cliCep");
-  campoCep.value = s.cep; cliCepAuto = s.cep;
+function escolherSugestaoEnderecoLocal(p, i) {
+  const s = estadoLocal(p);
+  const x = s.sug[i];
+  if (!x) return;
+  s.cepSeq++; // descarta busca em andamento
+  elLocal(p, "Endereco").value = x.logradouro + (x.bairro ? " - " + x.bairro : "");
+  const campoCep = elLocal(p, "Cep");
+  campoCep.value = x.cep; s.cepAuto = x.cep;
   campoCep.classList.add("cep-auto");
-  fecharSugestoesEnderecoCli();
+  fecharSugestoesEnderecoLocal(p);
 }
-function limparCepAutoCli() {
-  const campoCep = document.getElementById("cliCep");
-  if (cliCepAuto && campoCep.value === cliCepAuto) { campoCep.value = ""; cliCepAuto = ""; campoCep.classList.remove("cep-auto"); }
+function limparCepAutoLocal(p) {
+  const s = estadoLocal(p), campoCep = elLocal(p, "Cep");
+  if (s.cepAuto && campoCep.value === s.cepAuto) { campoCep.value = ""; s.cepAuto = ""; campoCep.classList.remove("cep-auto"); }
 }
-function atualizarBloqueiosCli() {
-  const uf = document.getElementById("cliEstado").value;
-  const cid = document.getElementById("cliCidade"), end = document.getElementById("cliEndereco");
+function atualizarBloqueiosLocal(p) {
+  const uf = elLocal(p, "Estado").value;
+  const cid = elLocal(p, "Cidade"), end = elLocal(p, "Endereco");
   cid.disabled = !uf;
   cid.placeholder = uf ? "Digite a cidade…" : "Escolha o estado primeiro";
   const cidOk = !!uf && cid.value.trim().length >= 3;
-  end.disabled = !cidOk;
+  // endereço que já está preenchido (cliente antigo) nunca fica trancado
+  end.disabled = !cidOk && !end.value.trim();
   end.placeholder = cidOk ? "Comece a digitar a rua…" : "Escolha a cidade primeiro";
 }
-// depois que o CNPJ ou o CEP preencheram estado/cidade/endereço sozinhos: o campo visível do estado acompanha
-function sincronizarLocalCli() {
-  const uf = document.getElementById("cliEstado").value;
-  document.getElementById("cliEstadoBusca").value = uf && UF_NOMES[uf] ? `${uf} · ${UF_NOMES[uf]}` : "";
-  atualizarBloqueiosCli();
+// depois que o CNPJ, o CEP ou a abertura da edição preencheram estado/cidade/endereço: o campo visível do estado acompanha
+function sincronizarLocal(p) {
+  const uf = elLocal(p, "Estado").value;
+  elLocal(p, "EstadoBusca").value = uf && UF_NOMES[uf] ? `${uf} · ${UF_NOMES[uf]}` : "";
+  atualizarBloqueiosLocal(p);
 }
-function escolherEstadoCli(uf) {
-  document.getElementById("cliEstado").value = uf;
-  document.getElementById("cliCidade").value = "";
-  document.getElementById("cliEndereco").value = "";
-  limparCepAutoCli();
-  sincronizarLocalCli();
-  document.getElementById("cliCidade").focus();
+function escolherEstadoLocal(p, uf) {
+  elLocal(p, "Estado").value = uf;
+  elLocal(p, "Cidade").value = "";
+  elLocal(p, "Endereco").value = "";
+  limparCepAutoLocal(p);
+  sincronizarLocal(p);
+  elLocal(p, "Cidade").focus();
 }
-function initSeletoresLocalCli() {
-  const busca = document.getElementById("cliEstadoBusca"), cid = document.getElementById("cliCidade");
+function initSeletoresLocal(p, formId) {
+  const s = estadoLocal(p);
+  const busca = elLocal(p, "EstadoBusca"), cid = elLocal(p, "Cidade");
   comboLocal({
-    input: "cliEstadoBusca", lista: "cliEstadoLista", minimo: 0, max: 27,
+    input: p + "EstadoBusca", lista: p + "EstadoLista", minimo: 0, max: 27,
     termo: v => v.replace(/ · .*/, "").trim(),
     itens: async t => ({ lista: UF_LIST.filter(u => semAcentoLocal(u).startsWith(t) || semAcentoLocal(UF_NOMES[u]).includes(t)) }),
     render: u => `<span><b>${u}</b> <small>${escapeHtml(UF_NOMES[u])}</small></span>`,
-    escolher: escolherEstadoCli
+    escolher: uf => escolherEstadoLocal(p, uf)
   });
   comboLocal({
-    input: "cliCidade", lista: "cliCidadeLista", minimo: 1, max: 8,
+    input: p + "Cidade", lista: p + "CidadeLista", minimo: 1, max: 8,
     termo: v => v.trim(),
     itens: async t => {
-      const uf = document.getElementById("cliEstado").value;
+      const uf = elLocal(p, "Estado").value;
       if (!uf) return { lista: [], vazio: "Escolha o estado primeiro." };
       const todas = await carregarMunicipios(uf);
       if (!todas) return { lista: [], vazio: "Lista de cidades indisponível agora — digite à mão." };
@@ -11071,54 +11082,54 @@ function initSeletoresLocalCli() {
         .sort((x, y) => semAcentoLocal(y).startsWith(t) - semAcentoLocal(x).startsWith(t));
       return { lista: achadas };
     },
-    render: c => `<span><b>${escapeHtml(c)}</b></span><span class="end-cep">${document.getElementById("cliEstado").value}</span>`,
-    escolher: c => { cid.value = c; limparCepAutoCli(); atualizarBloqueiosCli(); document.getElementById("cliEndereco").focus(); }
+    render: c => `<span><b>${escapeHtml(c)}</b></span><span class="end-cep">${elLocal(p, "Estado").value}</span>`,
+    escolher: c => { cid.value = c; limparCepAutoLocal(p); atualizarBloqueiosLocal(p); elLocal(p, "Endereco").focus(); }
   });
   // digitar no estado invalida o escolhido; ao sair, aceita sigla exata ou nome único digitado
-  busca.addEventListener("input", () => { document.getElementById("cliEstado").value = ""; atualizarBloqueiosCli(); });
+  busca.addEventListener("input", () => { elLocal(p, "Estado").value = ""; atualizarBloqueiosLocal(p); });
   busca.addEventListener("blur", () => {
-    if (document.getElementById("cliEstado").value) return;
+    if (elLocal(p, "Estado").value) return;
     const t = semAcentoLocal(busca.value.replace(/ · .*/, "").trim());
     if (!t) return;
     const achados = UF_LIST.filter(u => semAcentoLocal(u) === t || semAcentoLocal(UF_NOMES[u]) === t);
-    if (achados.length === 1) { document.getElementById("cliEstado").value = achados[0]; sincronizarLocalCli(); }
+    if (achados.length === 1) { elLocal(p, "Estado").value = achados[0]; sincronizarLocal(p); }
   });
-  cid.addEventListener("input", () => { limparCepAutoCli(); atualizarBloqueiosCli(); });
+  cid.addEventListener("input", () => { limparCepAutoLocal(p); atualizarBloqueiosLocal(p); });
 
-  const campoEnd = document.getElementById("cliEndereco"), campoCep = document.getElementById("cliCep");
+  const campoEnd = elLocal(p, "Endereco"), campoCep = elLocal(p, "Cep");
   campoEnd.addEventListener("input", () => {
-    limparCepAutoCli(); // o CEP que veio do seletor sai junto quando o endereço muda; o digitado à mão fica
-    clearTimeout(cliSugTimer);
-    cliSugTimer = setTimeout(buscarSugestoesEnderecoCli, 350);
+    limparCepAutoLocal(p); // o CEP que veio do seletor sai junto quando o endereço muda; o digitado à mão fica
+    clearTimeout(s.sugTimer);
+    s.sugTimer = setTimeout(() => buscarSugestoesEnderecoLocal(p), 350);
   });
   campoEnd.addEventListener("keydown", (e) => {
-    const aberta = document.getElementById("cliEnderecoLista").classList.contains("on") && cliSugestoes.length;
+    const aberta = elLocal(p, "EnderecoLista").classList.contains("on") && s.sug.length;
     if (!aberta) return;
-    if (e.key === "ArrowDown") { cliSugSel = Math.min(cliSugSel + 1, cliSugestoes.length - 1); e.preventDefault(); }
-    else if (e.key === "ArrowUp") { cliSugSel = Math.max(cliSugSel - 1, 0); e.preventDefault(); }
-    else if (e.key === "Enter" && cliSugSel >= 0) { e.preventDefault(); escolherSugestaoEnderecoCli(cliSugSel); return; }
-    else if (e.key === "Escape") { fecharSugestoesEnderecoCli(); return; }
+    if (e.key === "ArrowDown") { s.sugSel = Math.min(s.sugSel + 1, s.sug.length - 1); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { s.sugSel = Math.max(s.sugSel - 1, 0); e.preventDefault(); }
+    else if (e.key === "Enter" && s.sugSel >= 0) { e.preventDefault(); escolherSugestaoEnderecoLocal(p, s.sugSel); return; }
+    else if (e.key === "Escape") { fecharSugestoesEnderecoLocal(p); return; }
     else return;
-    renderSugestoesEnderecoCli();
+    renderSugestoesEnderecoLocal(p);
   });
-  document.getElementById("cliEnderecoLista").addEventListener("mousedown", (e) => {
+  elLocal(p, "EnderecoLista").addEventListener("mousedown", (e) => {
     const op = e.target.closest(".end-op");
-    if (op) { e.preventDefault(); escolherSugestaoEnderecoCli(+op.dataset.i); }
+    if (op) { e.preventDefault(); escolherSugestaoEnderecoLocal(p, +op.dataset.i); }
   });
   document.addEventListener("click", (e) => {
-    if (!e.target.closest("#cliEnderecoWrap")) fecharSugestoesEnderecoCli();
-    document.querySelectorAll("#formCliente .end-lista.on").forEach(l => { if (!l.parentElement.contains(e.target)) l.classList.remove("on"); });
+    if (!e.target.closest("#" + p + "EnderecoWrap")) fecharSugestoesEnderecoLocal(p);
+    document.querySelectorAll("#" + formId + " .end-lista.on").forEach(l => { if (!l.parentElement.contains(e.target)) l.classList.remove("on"); });
   });
   campoCep.addEventListener("input", (e) => {
     const d = e.target.value.replace(/\D/g, "").slice(0, 8);
     e.target.value = d.length > 5 ? d.slice(0, 5) + "-" + d.slice(5) : d;
-    if (e.target.value !== cliCepAuto) e.target.classList.remove("cep-auto");
+    if (e.target.value !== s.cepAuto) e.target.classList.remove("cep-auto");
   });
-  document.getElementById("formCliente").addEventListener("reset", () => {
-    cliCepAuto = ""; campoCep.classList.remove("cep-auto"); fecharSugestoesEnderecoCli();
-    setTimeout(() => { document.getElementById("cliEstado").value = ""; sincronizarLocalCli(); }, 0);
+  document.getElementById(formId).addEventListener("reset", () => {
+    s.cepAuto = ""; campoCep.classList.remove("cep-auto"); fecharSugestoesEnderecoLocal(p);
+    setTimeout(() => { elLocal(p, "Estado").value = ""; sincronizarLocal(p); }, 0);
   });
-  atualizarBloqueiosCli();
+  atualizarBloqueiosLocal(p);
 }
 
 /* ---------------- Novo cliente: documentos do cliente ----------------
@@ -14023,7 +14034,8 @@ async function init() {
   initSino();
   initBuscaGeral();
   initAutofillCnpjCep();
-  initSeletoresLocalCli();
+  initSeletoresLocal("cli", "formCliente");
+  initSeletoresLocal("clienteEdit", "formEditarCliente");
   initCliDocs();
   initAdministracao();
   const btnCentralAjuda = document.getElementById("btnCentralAjuda");
