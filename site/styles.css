@@ -3087,7 +3087,7 @@ tr.tre-det table{font-size:12px;}
 
 /* Novo cliente e Editar cliente: seletores Estado > Cidade > Endereço iguais aos do pré-cadastro do representante */
 .end-wrap{position:relative; min-width:0;}
-#cliEstadoBusca, #clienteEditEstadoBusca, #cliCidade, #clienteEditCidade, #cliEndereco, #clienteEditEndereco, #cliCep, #clienteEditCep{
+#cliEstadoBusca, #clienteEditEstadoBusca, #cliCidade, #clienteEditCidade, #cliEndereco, #clienteEditEndereco, #cliCep, #clienteEditCep, #cliNumeroEndereco, #clienteEditNumeroEndereco{
   display:block; width:100%; box-sizing:border-box; height:38px; padding:0 12px;
   border:1px solid var(--line); border-radius:9px; font-family:inherit; font-size:13.5px; line-height:1.2;
   color:var(--ink); background-color:var(--surface); outline:none; text-overflow:ellipsis;
@@ -3098,10 +3098,10 @@ tr.tre-det table{font-size:12px;}
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238a8a8a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E");
   background-repeat:no-repeat; background-position:right 13px center; background-size:12px 8px;
 }
-#cliEstadoBusca, #clienteEditEstadoBusca::placeholder, #cliCidade, #clienteEditCidade::placeholder, #cliEndereco, #clienteEditEndereco::placeholder, #cliCep, #clienteEditCep::placeholder{color:var(--ink-soft); opacity:1;}
-#cliEstadoBusca, #clienteEditEstadoBusca:hover, #cliCidade, #clienteEditCidade:hover, #cliEndereco, #clienteEditEndereco:hover, #cliCep, #clienteEditCep:hover{border-color:var(--ink-soft);}
-#cliEstadoBusca, #clienteEditEstadoBusca:focus, #cliCidade, #clienteEditCidade:focus, #cliEndereco, #clienteEditEndereco:focus, #cliCep, #clienteEditCep:focus{border-color:var(--orange); background-color:var(--surface); box-shadow:0 0 0 3px var(--orange-pale); cursor:text;}
-#cliEstadoBusca, #clienteEditEstadoBusca:disabled, #cliCidade, #clienteEditCidade:disabled, #cliEndereco, #clienteEditEndereco:disabled{background-color:var(--paper-2); color:var(--ink-soft); cursor:not-allowed; opacity:.8;}
+#cliEstadoBusca::placeholder, #clienteEditEstadoBusca::placeholder, #cliCidade::placeholder, #clienteEditCidade::placeholder, #cliEndereco::placeholder, #clienteEditEndereco::placeholder, #cliCep::placeholder, #clienteEditCep::placeholder, #cliNumeroEndereco::placeholder, #clienteEditNumeroEndereco::placeholder{color:var(--ink-soft); opacity:1;}
+#cliEstadoBusca:hover, #clienteEditEstadoBusca:hover, #cliCidade:hover, #clienteEditCidade:hover, #cliEndereco:hover, #clienteEditEndereco:hover, #cliCep:hover, #clienteEditCep:hover, #cliNumeroEndereco:hover, #clienteEditNumeroEndereco:hover{border-color:var(--ink-soft);}
+#cliEstadoBusca:focus, #clienteEditEstadoBusca:focus, #cliCidade:focus, #clienteEditCidade:focus, #cliEndereco:focus, #clienteEditEndereco:focus, #cliCep:focus, #clienteEditCep:focus, #cliNumeroEndereco:focus, #clienteEditNumeroEndereco:focus{border-color:var(--orange); background-color:var(--surface); box-shadow:0 0 0 3px var(--orange-pale); cursor:text;}
+#cliEstadoBusca:disabled, #clienteEditEstadoBusca:disabled, #cliCidade:disabled, #clienteEditCidade:disabled, #cliEndereco:disabled, #clienteEditEndereco:disabled{background-color:var(--paper-2); color:var(--ink-soft); cursor:not-allowed; opacity:.8;}
 #cliCep.cep-auto, #clienteEditCep.cep-auto{background-color:var(--tint-orange);}
 .end-lista{
   position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:30;

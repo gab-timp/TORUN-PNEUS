@@ -408,7 +408,10 @@ function clienteToRow(c) {
     // só quando preenchida: não exige a coluna nova (sql/cliente_inscricao_estadual.sql) para salvar cliente sem inscrição
     ...(c.inscricaoEstadual ? { inscricao_estadual: c.inscricaoEstadual } : {}),
     // idem: só quando preenchida (sql/cliente_forma_pagamento.sql)
-    ...(c.formaPagamento ? { forma_pagamento: c.formaPagamento } : {})
+    ...(c.formaPagamento ? { forma_pagamento: c.formaPagamento } : {}),
+    // idem: só quando preenchidos (sql/cliente_endereco_numero_tipo.sql)
+    ...(c.tipoLogradouro ? { tipo_logradouro: c.tipoLogradouro } : {}),
+    ...(c.numeroEndereco ? { numero_endereco: c.numeroEndereco } : {})
   };
 }
 // Cliente que paga em PIX ou DINHEIRO não passa pela análise de crédito: some da tela Limite de Crédito,
@@ -428,7 +431,9 @@ function clienteFromRow(r) {
     validadeAnaliseCredito: r.validade_analise_credito || "",
     tipoPessoa: r.tipo_pessoa || "",
     inscricaoEstadual: r.inscricao_estadual || "",
-    formaPagamento: r.forma_pagamento || ""
+    formaPagamento: r.forma_pagamento || "",
+    tipoLogradouro: r.tipo_logradouro || "",
+    numeroEndereco: r.numero_endereco || ""
   };
 }
 
@@ -6328,6 +6333,8 @@ function populateTipoClienteSelects() {
   const opts = `<option value="">Selecione…</option>` + TIPO_CLIENTE_OPCOES.map(t => `<option value="${t}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
   document.getElementById("cliTipoCliente").innerHTML = opts;
   document.getElementById("clienteEditTipoCliente").innerHTML = opts;
+  document.getElementById("cliTipoLogradouro").innerHTML = opcoesTipoLogradouroHtml();
+  document.getElementById("clienteEditTipoLogradouro").innerHTML = opcoesTipoLogradouroHtml();
 }
 
 function renderClienteSelect() {
@@ -7770,7 +7777,7 @@ function renderDetalhePreCadastro() {
       ${campo("Inscrição estadual", p.inscricao_estadual)}
       ${campo("Tipo de cliente", TIPO_CLIENTE_LABEL[p.tipo_cliente])}
       ${campo("Cidade / UF", [p.cidade, p.estado].filter(Boolean).join(" / "))}
-      ${campo("Endereço", p.endereco)}
+      ${campo("Endereço", enderecoCompletoCliente({ tipoLogradouro: p.tipo_logradouro, endereco: p.endereco, numeroEndereco: p.numero_endereco }))}
       ${campo("CEP", p.cep)}
       ${campo("Contato", p.contato)}
       ${campo("Telefone", p.telefone)}
@@ -7841,6 +7848,7 @@ async function aprovarPreCadastroExecutar(p, id) {
     nome: p.nome, estado: p.estado || "", cidade: p.cidade || "",
     documento: p.documento || "", razaoSocial: p.razao_social || "", inscricaoEstadual: p.inscricao_estadual || "",
     telefone: p.telefone || "", email: p.email || "", endereco: p.endereco || "", cep: p.cep || "", contato: p.contato || "",
+    tipoLogradouro: p.tipo_logradouro || "", numeroEndereco: p.numero_endereco || "",
     tipoCliente: p.tipo_cliente || null,
     formaPagamento: p.forma_pagamento || "",
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento
@@ -8708,7 +8716,7 @@ function openClienteModal(nome) {
   seloTipoPessoa.style.display = c.tipoPessoa ? "" : "none";
   document.getElementById("clienteModalInfo").innerHTML = [
     ["Documento", c.documento], ["Inscrição estadual", c.inscricaoEstadual], ["Tipo de pessoa", TIPO_PESSOA_LABEL[c.tipoPessoa]], ["Razão social", c.razaoSocial], ["Telefone", c.telefone], ["E-mail", c.email],
-    ["Endereço", c.endereco], ["Cidade/UF", [c.cidade, c.estado].filter(Boolean).join(" / ")],
+    ["Endereço", enderecoCompletoCliente(c)], ["Cidade/UF", [c.cidade, c.estado].filter(Boolean).join(" / ")],
     ["Contato responsável", c.contato], ["Tipo de cliente", TIPO_CLIENTE_LABEL[c.tipoCliente] || c.tipoCliente],
     ["Forma de pagamento", c.formaPagamento],
     ["Limite de crédito", c.limiteCredito != null ? formatMoney(c.limiteCredito) : null],
@@ -9125,6 +9133,8 @@ function abrirEdicaoCliente() {
   document.getElementById("clienteEditTipoCliente").value = c.tipoCliente || "";
   document.getElementById("clienteEditFormaPagamento").value = c.formaPagamento || "";
   document.getElementById("clienteEditInscricaoEstadual").value = c.inscricaoEstadual || "";
+  document.getElementById("clienteEditTipoLogradouro").value = c.tipoLogradouro || "";
+  document.getElementById("clienteEditNumeroEndereco").value = c.numeroEndereco || "";
   sincronizarLocal("clienteEdit");
   document.getElementById("clienteModalInfo").style.display = "none";
   document.getElementById("formEditarCliente").style.display = "block";
@@ -9172,6 +9182,11 @@ async function salvarEdicaoCliente() {
   // idem: só quando mudou (coluna do sql/cliente_inscricao_estadual.sql)
   const ieEditada = document.getElementById("clienteEditInscricaoEstadual").value.trim();
   if (ieEditada !== (c.inscricaoEstadual || "")) dados.inscricao_estadual = ieEditada || null;
+  // idem para tipo e número do endereço (coluna do sql/cliente_endereco_numero_tipo.sql)
+  const tipoLogEditado = document.getElementById("clienteEditTipoLogradouro").value;
+  if (tipoLogEditado !== (c.tipoLogradouro || "")) dados.tipo_logradouro = tipoLogEditado || null;
+  const numEditado = document.getElementById("clienteEditNumeroEndereco").value.trim();
+  if (numEditado !== (c.numeroEndereco || "")) dados.numero_endereco = numEditado || null;
 
   const { error } = await sb.from("clientes").update(dados).eq("nome", nomeOriginal);
   if (error) { toast("Erro ao salvar cliente: " + error.message); return; }
@@ -9204,6 +9219,8 @@ async function salvarEdicaoCliente() {
   c.tipoPessoa = dados.tipo_pessoa || "";
   c.formaPagamento = formaPagEditada;
   c.inscricaoEstadual = ieEditada;
+  c.tipoLogradouro = tipoLogEditado;
+  c.numeroEndereco = numEditado;
 
   await registrarLog("clientes", novoNome, "edicao", "Ação automática",
     `Cadastro do cliente atualizado${renomeou ? ` (renomeado de "${nomeOriginal}")` : ""}`);
@@ -10856,8 +10873,12 @@ async function autoPreencherPorCnpj(prefixo) {
       return;
     }
     const d = await resp.json();
-    const logradouroCompleto = [d.descricao_tipo_de_logradouro, d.logradouro].filter(Boolean).join(" ");
-    const enderecoCompleto = [[logradouroCompleto, d.numero].filter(Boolean).join(", "), d.bairro].filter(Boolean).join(" - ");
+    // tipo ("RUA") e número ficam em campos próprios; se o tipo da Receita não estiver na lista, ele volta para o texto do endereço
+    const tipoRecebido = tipoLogradouroDe(d.descricao_tipo_de_logradouro);
+    const logradouroSemTipo = tipoRecebido || !d.descricao_tipo_de_logradouro ? d.logradouro : [d.descricao_tipo_de_logradouro, d.logradouro].filter(Boolean).join(" ");
+    const enderecoCompleto = [logradouroSemTipo, d.bairro].filter(Boolean).join(" - ");
+    preencherEDestacar(prefixo + "TipoLogradouro", tipoRecebido);
+    preencherEDestacar(prefixo + "NumeroEndereco", d.numero || "");
     preencherEDestacar(prefixo + "RazaoSocial", d.razao_social);
     preencherEDestacar(prefixo + "Estado", d.uf);
     preencherEDestacar(prefixo + "Cidade", d.municipio);
@@ -10893,7 +10914,9 @@ async function autoPreencherPorCep(prefixo) {
     if (d.erro) { toast("CEP não encontrado."); limparCamposAutopreenchidos(prefixo, ["Estado", "Cidade", "Endereco"]); return; }
     preencherEDestacar(prefixo + "Estado", d.uf);
     preencherEDestacar(prefixo + "Cidade", d.localidade);
-    preencherEDestacar(prefixo + "Endereco", [d.logradouro, d.bairro].filter(Boolean).join(" - "));
+    const sep = separarTipoLogradouro(d.logradouro);
+    preencherEDestacar(prefixo + "TipoLogradouro", sep.tipo);
+    preencherEDestacar(prefixo + "Endereco", [sep.resto, d.bairro].filter(Boolean).join(" - "));
   } catch (e) {
     toast("Não foi possível consultar o CEP agora.");
   } finally {
@@ -10914,6 +10937,29 @@ const UF_NOMES = {
   RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins"
 };
 const semAcentoLocal = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+// Tipo do endereço (tipo de logradouro). O endereço do cliente é guardado em 3 partes: tipo, nome da via (+ bairro) e número.
+const TIPOS_LOGRADOURO = ["Rua", "Avenida", "Rodovia", "Estrada", "Travessa", "Alameda", "Praça", "Largo", "Beco", "Viela", "Via", "Servidão", "Linha"];
+const TIPO_LOGRADOURO_ABREV = { r: "Rua", av: "Avenida", avn: "Avenida", rod: "Rodovia", est: "Estrada", estr: "Estrada", tv: "Travessa", trav: "Travessa", al: "Alameda", pc: "Praça", pca: "Praça", pça: "Praça", lgo: "Largo", srv: "Servidão" };
+function tipoLogradouroDe(palavra) {
+  const t = semAcentoLocal(String(palavra || "").replace(/\./g, "").trim());
+  if (!t) return "";
+  return TIPOS_LOGRADOURO.find(x => semAcentoLocal(x) === t) || TIPO_LOGRADOURO_ABREV[t] || "";
+}
+// "Rua Sete de Setembro" -> { tipo: "Rua", resto: "Sete de Setembro" }; sem tipo reconhecido, o texto fica inteiro em "resto"
+function separarTipoLogradouro(texto) {
+  const t = String(texto || "").trim();
+  const m = t.match(/^(\S+)\s+(.+)$/);
+  const tipo = m ? tipoLogradouroDe(m[1]) : "";
+  return tipo ? { tipo, resto: m[2] } : { tipo: "", resto: t };
+}
+// "Rua Sete de Setembro, 123" a partir das três partes (para ficha, pedidos e e-mails)
+function enderecoCompletoCliente(c) {
+  const via = [c.tipoLogradouro, c.endereco].filter(Boolean).join(" ");
+  return [via, c.numeroEndereco].filter(Boolean).join(", ");
+}
+function opcoesTipoLogradouroHtml() {
+  return `<option value="">Tipo…</option>` + TIPOS_LOGRADOURO.map(t => `<option value="${t}">${t}</option>`).join("");
+}
 const municipiosPorUf = {}; // uf -> Promise<string[] | null>
 function nomeMunicipioBonito(n) {
   return String(n || "").toLowerCase()
@@ -11026,7 +11072,9 @@ function escolherSugestaoEnderecoLocal(p, i) {
   const x = s.sug[i];
   if (!x) return;
   s.cepSeq++; // descarta busca em andamento
-  elLocal(p, "Endereco").value = x.logradouro + (x.bairro ? " - " + x.bairro : "");
+  const sep = separarTipoLogradouro(x.logradouro);
+  if (sep.tipo) elLocal(p, "TipoLogradouro").value = sep.tipo;
+  elLocal(p, "Endereco").value = sep.resto + (x.bairro ? " - " + x.bairro : "");
   const campoCep = elLocal(p, "Cep");
   campoCep.value = x.cep; s.cepAuto = x.cep;
   campoCep.classList.add("cep-auto");
@@ -11056,6 +11104,8 @@ function escolherEstadoLocal(p, uf) {
   elLocal(p, "Estado").value = uf;
   elLocal(p, "Cidade").value = "";
   elLocal(p, "Endereco").value = "";
+  elLocal(p, "TipoLogradouro").value = "";
+  elLocal(p, "NumeroEndereco").value = "";
   limparCepAutoLocal(p);
   sincronizarLocal(p);
   elLocal(p, "Cidade").focus();
@@ -12092,6 +12142,8 @@ function initForms() {
       telefone: document.getElementById("cliTelefone").value.trim(),
       email: document.getElementById("cliEmail").value.trim(),
       endereco: document.getElementById("cliEndereco").value.trim(),
+      tipoLogradouro: document.getElementById("cliTipoLogradouro").value,
+      numeroEndereco: document.getElementById("cliNumeroEndereco").value.trim(),
       cep: document.getElementById("cliCep").value.trim(),
       contato: document.getElementById("cliContato").value.trim(),
       inscricaoEstadual: document.getElementById("cliInscricaoEstadual").value.trim(),

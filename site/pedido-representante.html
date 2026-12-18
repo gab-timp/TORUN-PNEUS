@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="styles.css?v=140">
 <link rel="stylesheet" href="usuarios.css?v=6">
 <link rel="stylesheet" href="maiusculo-visual.css?v=2">
-<link rel="stylesheet" href="pedido-representante.css?v=36">
+<link rel="stylesheet" href="pedido-representante.css?v=37">
 <link rel="stylesheet" href="avisos-sistema.css?v=3">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -577,10 +577,12 @@
           <div class="field grow"><label>E-mail</label><input type="email" id="preCadEmail"></div>
         </div>
         <div class="form-row">
-          <div class="field end-wrap" style="width:210px;"><label>Estado (UF)</label><input type="hidden" id="preCadEstado"><input type="text" id="preCadEstadoBusca" autocomplete="off" placeholder="Digite SC ou Santa…"><div class="end-lista" id="preCadEstadoLista"></div></div>
+          <div class="field end-wrap" style="width:185px; flex:0 0 185px;"><label>Estado (UF)</label><input type="hidden" id="preCadEstado"><input type="text" id="preCadEstadoBusca" autocomplete="off" placeholder="Digite SC ou Santa…"><div class="end-lista" id="preCadEstadoLista"></div></div>
           <div class="field grow end-wrap"><label>Cidade</label><input type="text" id="preCadCidade" autocomplete="off" disabled placeholder="Escolha o estado primeiro"><div class="end-lista" id="preCadCidadeLista"></div></div>
+          <div class="field" style="flex:0 0 125px; width:125px;"><label>Tipo</label><select id="preCadTipoLogradouro"></select></div>
           <div class="field grow end-wrap" id="preCadEnderecoWrap"><label>Endereço</label><input type="text" id="preCadEndereco" autocomplete="off" placeholder="Comece a digitar a rua…"><div class="end-lista" id="preCadEnderecoLista"></div></div>
-          <div class="field"><label>CEP</label><input type="text" id="preCadCep" placeholder="Preenche sozinho" maxlength="9" inputmode="numeric"></div>
+          <div class="field" style="flex:0 0 84px; width:84px;"><label>Nº</label><input type="text" id="preCadNumeroEndereco" autocomplete="off" placeholder="Ex: 123" maxlength="12"></div>
+          <div class="field" style="flex:0 0 135px; width:135px;"><label>CEP</label><input type="text" id="preCadCep" placeholder="Preenche sozinho" maxlength="9" inputmode="numeric"></div>
         </div>
         <div class="form-row">
           <div class="field"><label>Tipo de cliente</label><select id="preCadTipoCliente" required></select></div>
@@ -994,6 +996,6 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="seletor-padrao.js?v=2"></script>
-<script src="pedido-representante.js?v=97"></script>
+<script src="pedido-representante.js?v=99"></script>
 </body>
 </html>
