@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=218">
+<link rel="stylesheet" href="styles.css?v=219">
 <link rel="stylesheet" href="semvenda.css?v=57">
 <link rel="stylesheet" href="crm.css?v=51">
 <link rel="stylesheet" href="usuarios.css?v=24">
@@ -3822,20 +3822,10 @@
         </div>
         <div class="cfg-grupo">Pedidos e crédito</div>
         <div class="form-row">
-          <div class="field">
+          <div class="field cfg-campo-estreito">
             <label for="configPropostaValidadeDias">Validade da proposta (dias)</label>
             <input type="number" id="configPropostaValidadeDias" min="1" step="1">
             <span class="cfg-ajuda">Quantos dias uma proposta do representante vale.</span>
-          </div>
-          <div class="field grow">
-            <label>Formas de pagamento sem análise de crédito</label>
-            <div class="tipo-pessoa" id="configFormasSemAnalise">
-              <label class="tp-check"><input type="checkbox" value="PIX"> PIX</label>
-              <label class="tp-check"><input type="checkbox" value="DINHEIRO"> Dinheiro</label>
-              <label class="tp-check"><input type="checkbox" value="CARTÃO"> Cartão</label>
-              <label class="tp-check"><input type="checkbox" value="BOLETO"> Boleto</label>
-            </div>
-            <span class="cfg-ajuda">Cliente com uma destas formas some do Limite de Crédito, dos indicadores e do relatório de vencimento do crédito.</span>
           </div>
         </div>
         <div class="cfg-grupo">Cadastros</div>
@@ -4559,6 +4549,28 @@
     <div class="form-actions">
       <button type="button" class="btn outline" id="limCredEditCancelar">Cancelar</button>
       <button type="button" class="btn primary" id="limCredEditSalvar">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="limCredAnaliseOverlay">
+  <div class="modal lim-cred-analise" role="dialog" aria-labelledby="limCredAnaliseTitulo">
+    <h3 id="limCredAnaliseTitulo">Análise de crédito</h3>
+    <div class="muted" id="limCredAnaliseQuem"></div>
+    <div id="limCredAnaliseDocs" class="lim-cred-docs"></div>
+    <div class="note" id="limCredAnaliseObsRep" style="display:none;"></div>
+    <div class="form-row">
+      <div class="field"><label for="limCredAnaliseLimite">Limite de crédito (R$)</label><input type="number" id="limCredAnaliseLimite" min="0" step="0.01" placeholder="Ex: 20000"></div>
+      <div class="field"><label for="limCredAnaliseValidade">Validade da análise</label><input type="date" id="limCredAnaliseValidade"></div>
+    </div>
+    <div class="field">
+      <label for="limCredAnaliseMotivo">Observação (obrigatória para negar, o representante vê)</label>
+      <input type="text" id="limCredAnaliseMotivo">
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn danger" id="limCredAnaliseNegar" style="margin-right:auto;">Negar</button>
+      <button type="button" class="btn outline" id="limCredAnaliseFechar">Fechar</button>
+      <button type="button" class="btn primary" id="limCredAnaliseLiberar">Liberar limite</button>
     </div>
   </div>
 </div>
@@ -5967,6 +5979,6 @@
 <script src="listas-opcoes.js?v=9"></script>
 <script src="usuarios.js?v=29"></script>
 <script src="permissoes.js?v=1"></script>
-<script src="app.js?v=363"></script>
+<script src="app.js?v=364"></script>
 </body>
 </html>

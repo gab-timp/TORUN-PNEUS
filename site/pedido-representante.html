@@ -16,10 +16,10 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=140">
+<link rel="stylesheet" href="styles.css?v=141">
 <link rel="stylesheet" href="usuarios.css?v=6">
 <link rel="stylesheet" href="maiusculo-visual.css?v=2">
-<link rel="stylesheet" href="pedido-representante.css?v=37">
+<link rel="stylesheet" href="pedido-representante.css?v=38">
 <link rel="stylesheet" href="avisos-sistema.css?v=3">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -839,6 +839,25 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="repAnaliseOverlay">
+    <div class="modal credito-analise-modal" role="dialog" aria-labelledby="repAnaliseTitulo">
+      <h3 id="repAnaliseTitulo">Enviar para análise de crédito</h3>
+      <p><b id="repAnaliseCliente"></b>. Todos os documentos são obrigatórios. Cada campo aceita mais de um arquivo (PDF, imagem, Word ou Excel, até 10 MB cada).</p>
+      <div class="rep-view-toggle" id="repAnaliseTipo" role="group" aria-label="Tipo de pessoa">
+        <button type="button" class="btn" data-tipo="PJ" aria-pressed="true">Pessoa jurídica</button>
+        <button type="button" class="btn" data-tipo="PF" aria-pressed="false">Pessoa física</button>
+      </div>
+      <div id="repAnaliseDocs" class="credito-docs"></div>
+      <input type="file" id="repAnaliseInput" multiple style="display:none;" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx">
+      <div class="field"><label for="repAnaliseObs">Observação (opcional)</label><textarea id="repAnaliseObs" rows="2"></textarea></div>
+      <div class="credito-analise-rodape">
+        <span class="note" id="repAnaliseFalta"></span>
+        <button type="button" class="btn outline" id="btnAnaliseCancelar">Cancelar</button>
+        <button type="button" class="btn primary" id="btnAnaliseEnviar">Enviar para análise</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="repCatalogoPdfOverlay">
     <div class="modal" role="dialog" aria-labelledby="repCatalogoPdfTitulo">
       <h3 id="repCatalogoPdfTitulo">Gerar catálogo em PDF</h3>
@@ -1013,6 +1032,6 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="seletor-padrao.js?v=2"></script>
-<script src="pedido-representante.js?v=103"></script>
+<script src="pedido-representante.js?v=104"></script>
 </body>
 </html>

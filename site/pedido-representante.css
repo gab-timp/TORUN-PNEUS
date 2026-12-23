@@ -494,3 +494,23 @@
 .rep-sublink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--orange-deep);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .rep-sublink:hover{color:var(--orange)}
 .rep-escopo-equipe{min-width:210px}
+
+/* análise de crédito do cliente: botão dentro do painel, envio dos documentos e selo na proposta */
+.rep-credito-acoes{margin-top:10px;}
+.rep-prop-credito{margin-top:6px; display:flex; flex-direction:column; align-items:flex-start; gap:3px; font-size:11.5px; max-width:340px;}
+.modal.credito-analise-modal{width:100%; max-width:600px; max-height:calc(100vh - 40px); overflow-y:auto;}
+.credito-analise-modal .rep-view-toggle{margin-bottom:12px;}
+.credito-docs{display:flex; flex-direction:column; gap:8px; margin-bottom:14px;}
+.credito-doc{display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px dashed var(--line); border-radius:10px;}
+.credito-doc.ok{border-style:solid; border-color:var(--status-good-border);}
+.credito-doc .btn{flex:0 0 auto;}
+.credito-doc-txt{flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:4px; font-size:13px; line-height:1.35;}
+.credito-doc-txt small{color:var(--ink-soft); font-size:11.5px;}
+.credito-doc-arq{display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:3px 4px 3px 8px; border-radius:6px; background:var(--paper-2); font-size:11.5px; overflow-wrap:anywhere;}
+.credito-doc-arq button{border:0; background:none; color:var(--ink-soft); font-size:15px; line-height:1; cursor:pointer; padding:0 4px;}
+.credito-analise-rodape{display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:16px;}
+.credito-analise-rodape .note{margin-right:auto;}
+.credito-analise-rodape .btn:disabled{opacity:.45; cursor:not-allowed;}
+.rep-itens-table .btn:disabled{opacity:.45; cursor:not-allowed;}
+/* no celular a tabela de itens (que vaza por causa da busca de produto) alarga a página e cortava esta janela */
+@media (max-width:800px){ body:has(#repAnaliseOverlay.show) .rep-doc-itens-box .rep-itens-table-wrap{overflow:hidden;} }

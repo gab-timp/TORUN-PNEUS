@@ -2623,7 +2623,10 @@ function ehBoletoRep(forma) { return /^BOLETO/i.test(String(forma || "").trim())
 // Dos clientes de outros representantes o banco devolve só o veredito (sem_limite / vencida / acima do
 // valor informado), sem os números: limite, em_aberto, pedidos_nao_faturados, disponivel e validade vêm null.
 async function buscarCreditoBoletoRep(nome, excluirEntregaId, valor) {
-  const { data, error } = await sb.rpc("credito_boleto_cliente", { p_cliente: nome, p_excluir_entrega: excluirEntregaId || null, p_valor: Number(valor) || 0 });
+  const [{ data, error }] = await Promise.all([
+    sb.rpc("credito_boleto_cliente", { p_cliente: nome, p_excluir_entrega: excluirEntregaId || null, p_valor: Number(valor) || 0 }),
+    carregarSolicitacoesCreditoRep([nome])
+  ]);
   if (error) return { erro: error.message || "erro" };
   const d = Array.isArray(data) ? data[0] : data;
   // cliente sem linha em "clientes" = sem limite cadastrado
@@ -2659,11 +2662,11 @@ function avaliarCreditoBoletoRep(d, total) {
   }
   if (d.sem_limite) {
     return { motivo: "sem_limite", selo: "Sem limite", titulo: "Este cliente não tem limite de crédito liberado.",
-      texto: "Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro.", bloqueia: true };
+      texto: creditoSolicDisponivel ? "Boleto não pode ser usado sem limite. Envie o cliente para análise de crédito ou escolha outra condição de pagamento." : "Boleto não pode ser usado. Escolha outra condição de pagamento ou peça a liberação de crédito ao financeiro.", bloqueia: true };
   }
   if (d.vencida) {
     return { motivo: "vencida", selo: "Análise vencida", titulo: d.validade ? `A análise de crédito venceu em ${formatDateBR(d.validade)}.` : "A análise de crédito deste cliente está vencida.",
-      texto: "Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou envie os documentos do cliente de novo (o aviso fica em Meu desempenho).", bloqueia: true };
+      texto: creditoSolicDisponivel ? "Boleto não pode ser usado até o financeiro renovar a análise. Envie o cliente para análise de crédito ou escolha outra condição de pagamento." : "Boleto não pode ser usado até o financeiro renovar a análise. Escolha outra condição de pagamento ou envie os documentos do cliente de novo (o aviso fica em Meu desempenho).", bloqueia: true };
   }
   if (total > d.disponivel + 0.004) {
     return avisoAnaliseCreditoRep();
@@ -2782,6 +2785,178 @@ function atualizarPainelCreditoRep() {
       : "Proposta não consome limite. O boleto é conferido de novo quando você confirma a venda.";
   }
   btn.disabled = ehPedido && !!(av && av.bloqueia);
+  if (av && (av.motivo === "sem_limite" || av.motivo === "vencida") && creditoSolicDisponivel) pintarAnaliseClienteRep(av, ehPedido);
+}
+
+/* ---------------- análise de crédito do cliente (sql/credito_solicitacoes.sql) ---------------- */
+// Cliente sem limite (ou com análise vencida) no boleto: o representante envia os documentos, o financeiro libera o limite
+// ou nega em Limite de Crédito. Enquanto isso só dá para lançar proposta. Sem o SQL rodado nada disso aparece.
+const CREDITO_DOCS_BUCKET = "credito-docs";
+const CREDITO_DOCS_EXIGIDOS = {
+  PJ: ["Ficha cadastral preenchida", "Cartão de CNPJ ou comprovante de inscrição", "Contrato social e última alteração contratual", "Documentos de identificação dos sócios e/ou representantes legais", "Balanço / DRE", "Faturamento dos últimos 12 meses"],
+  PF: ["Ficha cadastral preenchida", "Documento com foto (RG, CNH ou outro oficial válido)", "Comprovante de endereço (de preferência dos últimos 90 dias)", "Comprovante de renda ou declaração de Imposto de Renda"]
+};
+let creditoSolicRep = {};            // cliente -> situação da solicitação mais recente
+let creditoSolicDisponivel = false;
+let creditoEnvio = null;             // { cliente, tipo, arquivos: { PJ: [[File]], PF: [[File]] }, alvo }
+
+async function carregarSolicitacoesCreditoRep(nomes) {
+  const lista = [...new Set((nomes || []).filter(Boolean))];
+  if (!lista.length) return;
+  try {
+    const { data, error } = await sb.rpc("credito_solicitacao_situacao", { p_clientes: lista });
+    if (error) return;
+    creditoSolicDisponivel = true;
+    lista.forEach(n => delete creditoSolicRep[n]);
+    (data || []).forEach(r => { creditoSolicRep[r.cliente] = r; });
+  } catch (_) { /* sem o SQL: segue como antes */ }
+}
+
+function dataSolicRep(iso) { return iso ? new Date(iso).toLocaleDateString("pt-BR") : ""; }
+
+// troca o aviso de "sem limite" / "análise vencida" do painel de crédito pelo estado da solicitação
+function pintarAnaliseClienteRep(av, ehPedido) {
+  const s = creditoSolicRep[clienteAtual.nome];
+  const box = document.getElementById("repCredito");
+  const selo = document.getElementById("repCreditoSelo");
+  const msg = document.getElementById("repCreditoMsg");
+  const acao = (id, rotulo) => `<div class="rep-credito-acoes"><button type="button" class="btn small primary" id="${id}">${rotulo}</button></div>`;
+  if (s && s.status === "em_analise") {
+    box.className = "rep-credito aviso";
+    selo.className = "status-pill pill-atencao"; selo.textContent = "Em análise";
+    msg.innerHTML = `<b>Cliente em análise de crédito desde ${dataSolicRep(s.created_at)}.</b>` + (ehPedido
+      ? "Ainda não dá para lançar o pedido no boleto. Lance como proposta: ela vira pedido quando o limite for cadastrado." + acao("btnCreditoIrPropostaRep", "Ir para Nova Proposta")
+      : "Proposta não consome limite. Ela fica aguardando e vira pedido quando o limite for cadastrado.");
+    return;
+  }
+  const negada = !!s && s.status === "negada";
+  if (negada) { selo.textContent = "Crédito negado"; }
+  msg.innerHTML = (negada
+    ? `<b>O financeiro negou o crédito deste cliente.</b>${s.motivo ? "Motivo: " + escapeHtml(s.motivo) + ". " : ""}Escolha outra condição de pagamento ou envie os documentos de novo.`
+    : `<b>${av.titulo}</b>${ehPedido ? "Para vender no boleto, envie o cliente para análise de crédito." : "Você ainda pode gerar a proposta. Para ela virar pedido no boleto, envie o cliente para análise de crédito."}`)
+    + acao("btnCreditoEnviarRep", negada ? "Enviar documentos de novo" : "Enviar para análise de crédito");
+}
+
+// "Ir para Nova Proposta" sem perder o cliente e os itens já digitados (pelo menu o formulário volta limpo)
+function irParaPropostaMantendoFormRep() {
+  repModoForm = "proposta";
+  aplicarTextosModoRep();
+  document.querySelectorAll("#repSidebar [data-reptab]").forEach(t => t.classList.toggle("active", t.dataset.reptab === "proposta"));
+  atualizarPainelCreditoRep();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function abrirEnvioCreditoRep() {
+  if (!clienteAtual) return;
+  const digitos = String(clienteAtual.documento || "").replace(/\D/g, "");
+  const vazio = tipo => CREDITO_DOCS_EXIGIDOS[tipo].map(() => []);
+  if (!creditoEnvio || creditoEnvio.cliente !== clienteAtual.nome) {
+    creditoEnvio = { cliente: clienteAtual.nome, tipo: digitos.length === 11 ? "PF" : "PJ", arquivos: { PJ: vazio("PJ"), PF: vazio("PF") }, alvo: 0 };
+    document.getElementById("repAnaliseObs").value = "";
+  }
+  document.getElementById("repAnaliseCliente").textContent = clienteAtual.nome;
+  renderEnvioCreditoRep();
+  document.getElementById("repAnaliseOverlay").classList.add("show");
+}
+
+function renderEnvioCreditoRep() {
+  const { tipo, arquivos } = creditoEnvio;
+  document.querySelectorAll("#repAnaliseTipo [data-tipo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tipo === tipo));
+  document.getElementById("repAnaliseDocs").innerHTML = CREDITO_DOCS_EXIGIDOS[tipo].map((rotulo, i) => {
+    const lista = arquivos[tipo][i];
+    return `<div class="credito-doc${lista.length ? " ok" : ""}">
+      <div class="credito-doc-txt"><b>${rotulo}</b>${lista.length
+        ? lista.map((f, j) => `<span class="credito-doc-arq">${escapeHtml(f.name)}<button type="button" data-doc-tirar="${i}:${j}" aria-label="Remover arquivo" title="Remover">×</button></span>`).join("")
+        : "<small>Nenhum arquivo</small>"}</div>
+      <button type="button" class="btn small outline" data-doc-anexar="${i}">+ Anexar</button>
+    </div>`;
+  }).join("");
+  const faltam = arquivos[tipo].filter(l => !l.length).length;
+  document.getElementById("repAnaliseFalta").textContent = faltam ? `Falta${faltam > 1 ? "m" : ""} ${faltam} documento${faltam > 1 ? "s" : ""}` : "Tudo anexado";
+  document.getElementById("btnAnaliseEnviar").disabled = faltam > 0;
+}
+
+async function enviarAnaliseCreditoRep() {
+  const { cliente, tipo, arquivos } = creditoEnvio;
+  const btn = document.getElementById("btnAnaliseEnviar");
+  const rotuloBtn = btn.textContent;
+  btn.disabled = true; btn.textContent = "Enviando...";
+  const enviados = [];
+  const desfazer = () => enviados.length ? sb.storage.from(CREDITO_DOCS_BUCKET).remove(enviados.map(d => d.path)) : null;
+  try {
+    for (let i = 0; i < arquivos[tipo].length; i++) {
+      for (const f of arquivos[tipo][i]) {
+        const path = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizarNomeArquivo(f.name)}`;
+        const { error } = await sb.storage.from(CREDITO_DOCS_BUCKET).upload(path, f, { contentType: f.type || undefined });
+        if (error) throw new Error(f.name + ": " + error.message);
+        enviados.push({ item: i, rotulo: CREDITO_DOCS_EXIGIDOS[tipo][i], nome: f.name, path, tamanho: f.size });
+      }
+    }
+    const { error } = await sb.rpc("credito_solicitar_analise", { p_cliente: cliente, p_tipo: tipo, p_documentos: enviados, p_obs: document.getElementById("repAnaliseObs").value.trim() || null });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    await desfazer();
+    btn.disabled = false; btn.textContent = rotuloBtn;
+    toast("Não foi possível enviar para análise. " + e.message, 8000);
+    return;
+  }
+  btn.textContent = rotuloBtn;
+  creditoEnvio = null;
+  document.getElementById("repAnaliseOverlay").classList.remove("show");
+  await carregarSolicitacoesCreditoRep([cliente]);
+  atualizarPainelCreditoRep();
+  toast("Enviado para análise de crédito. Acompanhe pela proposta.", 6000);
+}
+
+function initAnaliseCreditoClienteRep() {
+  document.getElementById("repCredito").addEventListener("click", e => {
+    if (e.target.closest("#btnCreditoEnviarRep")) abrirEnvioCreditoRep();
+    if (e.target.closest("#btnCreditoIrPropostaRep")) irParaPropostaMantendoFormRep();
+  });
+  const input = document.getElementById("repAnaliseInput");
+  document.getElementById("repAnaliseTipo").addEventListener("click", e => {
+    const b = e.target.closest("[data-tipo]");
+    if (b) { creditoEnvio.tipo = b.dataset.tipo; renderEnvioCreditoRep(); }
+  });
+  document.getElementById("repAnaliseDocs").addEventListener("click", e => {
+    const anexar = e.target.closest("[data-doc-anexar]");
+    if (anexar) { creditoEnvio.alvo = Number(anexar.dataset.docAnexar); input.value = ""; input.click(); return; }
+    const tirar = e.target.closest("[data-doc-tirar]");
+    if (tirar) {
+      const [i, j] = tirar.dataset.docTirar.split(":").map(Number);
+      creditoEnvio.arquivos[creditoEnvio.tipo][i].splice(j, 1);
+      renderEnvioCreditoRep();
+    }
+  });
+  input.addEventListener("change", () => {
+    const recusados = [];
+    [...input.files].forEach(f => {
+      if (f.size > 10 * 1024 * 1024) recusados.push(f.name + " (acima de 10MB)");
+      else if (!/\.(pdf|jpe?g|png|docx?|xlsx?)$/i.test(f.name)) recusados.push(f.name + " (tipo não aceito)");
+      else creditoEnvio.arquivos[creditoEnvio.tipo][creditoEnvio.alvo].push(f);
+    });
+    if (recusados.length) toast("Não anexado: " + recusados.join(", "), 7000);
+    renderEnvioCreditoRep();
+  });
+  document.getElementById("btnAnaliseCancelar").addEventListener("click", () => document.getElementById("repAnaliseOverlay").classList.remove("show"));
+  document.getElementById("btnAnaliseEnviar").addEventListener("click", enviarAnaliseCreditoRep);
+}
+
+// nomes dos clientes das propostas no boleto, para a situação aparecer em Minhas Propostas
+function atualizarSolicitacoesPropostasRep() {
+  const nomes = entregas.filter(e => e.etapa === "PRE_VENDA" && ehBoletoRep(e.forma_pagamento)).map(e => e.cliente);
+  if (nomes.length) carregarSolicitacoesCreditoRep(nomes).then(renderRepPropostas);
+}
+
+// selo da análise na linha da proposta; trava = o Confirmar fica desligado
+function analiseDaPropostaRep(e) {
+  const s = ehBoletoRep(e.forma_pagamento) ? creditoSolicRep[e.cliente] : null;
+  if (!s) return { html: "", trava: "" };
+  const linha = (cls, rotulo, texto) => `<div class="rep-prop-credito"><span class="status-pill ${cls}">${rotulo}</span><div class="muted">${texto}</div></div>`;
+  if (s.status === "em_analise") return { html: linha("pill-atencao", "Em análise de crédito", "Vira pedido quando o limite for cadastrado."), trava: "Cliente em análise de crédito" };
+  if (s.status === "negada") return { html: linha("pill-esgotado", "Crédito negado", (s.motivo ? "Motivo: " + escapeHtml(s.motivo) + ". " : "") + "Troque a forma de pagamento em Editar ou decline."), trava: "Crédito negado: troque a forma de pagamento" };
+  if (String(s.decidido_em || "").slice(0, 10) >= String(e.data || "")) return { html: linha("pill-normal", "Crédito aprovado", "Já pode confirmar."), trava: "" };
+  return { html: "", trava: "" };
 }
 
 /* ---------------- análise de crédito do pedido: selo, aviso, histórico, Meu desempenho ---------------- */
@@ -3279,6 +3454,7 @@ function initForm() {
     });
   });
   initAnexosPedidoRep();
+  initAnaliseCreditoClienteRep();
   document.getElementById("repFormaPagamento").addEventListener("change", () => {
     creditoBoletoRep = null; // escolheu boleto de novo: confere o crédito na hora, sem usar número velho
     atualizarPainelCreditoRep();
@@ -3519,7 +3695,7 @@ function initRepTabs() {
       if (alvo === "faturamento") renderRepFaturamento();
       if (alvo === "catalogo") renderRepCatalogo();
       if (alvo === "dashboard") renderRepDashboard();
-      if (alvo === "propostas") renderRepPropostas();
+      if (alvo === "propostas") { renderRepPropostas(); atualizarSolicitacoesPropostasRep(); }
       if (alvo === "clientes") renderRepClientes();
       if (alvo === "estoqueprevisto") renderRepEstoquePrevisto();
       if (alvo === "relatorios") { renderRepRelEstoqueFiltros(); renderRepRelPrevistoFiltros(); }
@@ -3618,6 +3794,7 @@ function aplicarEscopoEquipeRep(valor) {
   escopoEquipeRep = valor;
   document.querySelectorAll(".rep-escopo-equipe").forEach(o => { o.value = escopoEquipeRep; });
   renderRepDashboard(); renderRepFaturamento(); renderRepEntregas(); renderRepPropostas(); renderRepClientesLista();
+  atualizarSolicitacoesPropostasRep();
 }
 function initEscopoEquipeRep() {
   const sels = Array.from(document.querySelectorAll(".rep-escopo-equipe"));
@@ -5351,7 +5528,8 @@ function renderRepPropostas() {
 
   document.getElementById("repPropostasTbody").innerHTML = rows.map(e => {
     const total = totalItensRep(e);
-    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Pré-posto: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}</td>`;
+    const analise = ehAguardando ? analiseDaPropostaRep(e) : { html: "", trava: "" };
+    const base = `<td class="mono">${escapeHtml(e.numero_pedido || "—")}</td><td>${escapeHtml(e.cliente || "—")}${entregaDaEquipeRep(e) ? `<div class="muted" style="font-size:11.5px;">Pré-posto: ${nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e))}</div>` : ""}${analise.html}</td>`;
     const itens = `<td>${resumoItensRep(e)}</td><td class="num mono">${total ? formatMoney(total) : "—"}</td>`;
     if (!ehAguardando) {
       return `<tr>${base}<td>${e.declinada_em ? formatDateBR(e.declinada_em.slice(0, 10)) : "—"}</td>${itens}
@@ -5367,7 +5545,7 @@ function renderRepPropostas() {
       ? `<div class="row-actions">
            <button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button>
            <button type="button" class="btn small outline" data-propedit="${escapeHtml(e.id)}">Editar</button>
-           <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : ""}>Confirmar</button>
+           <button type="button" class="btn small primary" data-propconf="${escapeHtml(e.id)}" ${faltas.length ? 'disabled title="Sem estoque para confirmar"' : analise.trava ? `disabled title="${analise.trava}"` : ""}>Confirmar</button>
            <button type="button" class="btn small danger" data-propdec="${escapeHtml(e.id)}">Declinar</button>
          </div>`
       : `<button type="button" class="btn small outline" data-propver="${escapeHtml(e.id)}">Ver</button><div class="muted" style="font-size:11.5px;">${entregaDaEquipeRep(e) ? "Lançada por " + nomeSubLinkRep(nomeDoSubRep(e), idDoSubRep(e)) + " (pré-posto)" : "Lançada pelo escritório"}</div>`;

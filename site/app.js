@@ -414,13 +414,6 @@ function clienteToRow(c) {
     ...(c.numeroEndereco ? { numero_endereco: c.numeroEndereco } : {})
   };
 }
-// Cliente que paga em PIX ou DINHEIRO não passa pela análise de crédito: some da tela Limite de Crédito,
-// dos KPIs e do relatório de vencimento do crédito. PIX e DINHEIRO são o padrão; as formas valem o que estiver em
-// Administração > Configurações do site (configuracoes_site.formas_sem_analise_credito).
-let FORMAS_SEM_ANALISE_CREDITO = ["PIX", "DINHEIRO"];
-function clienteDispensadoAnaliseCredito(c) {
-  return !!c && FORMAS_SEM_ANALISE_CREDITO.includes(c.formaPagamento);
-}
 function clienteFromRow(r) {
   return {
     nome: r.nome, estado: r.estado || "", cidade: r.cidade || "",
@@ -912,6 +905,7 @@ async function loadState() {
   motivosListasAplicar(listasLinhas); // motivos de declínio e de negação de crédito
 
   await carregarReservasPrevisto();
+  await carregarSolicitacoesCredito();
   await carregarLideresDasVendas();
   await carregarEquipesVenda();
   atualizarAlertaEstoqueBaixo();
@@ -1405,7 +1399,7 @@ function setView(view) {
   if (view === "faturamento") { renderClienteSelect(); renderFaturamentoDatalists(); renderFaturamento(); renderVendas(); }
   if (view === "clientes") renderClientes();
   if (view === "precadastro") renderPreCadastrosClientes();
-  if (view === "limitecredito") renderLimiteCredito();
+  if (view === "limitecredito") { renderLimiteCredito(); carregarSolicitacoesCredito().then(renderLimiteCredito); }
   if (view === "contasreceber") renderContasReceber();
   if (view === "comissoes") renderComissoes();
   if (view === "historicocredito") renderHistoricoCredito();
@@ -9309,6 +9303,13 @@ async function registrarAnaliseCredito(cliente, limite, validade, observacao) {
   const c = getCliente(cliente);
   if (c) { c.limiteCredito = limite != null ? limite : null; c.validadeAnaliseCredito = validade || ""; }
 
+  // limite válido gravado: a solicitação aberta foi aprovada no banco (trigger); os documentos vão para os Arquivos do cliente
+  const solic = (state.creditoSolicitacoes || []).find(s => s.cliente === cliente);
+  if (solic && limite > 0 && (!validade || validade >= todayISO())) {
+    state.creditoSolicitacoes = state.creditoSolicitacoes.filter(s => s !== solic);
+    guardarDocsCreditoNoCliente(solic);
+  }
+
   await registrarLog("clientes", cliente, "edicao", "Alteração de crédito",
     `Limite: ${limite != null ? formatMoney(limite) : "—"} · Validade: ${validade ? formatDateBR(validade) : "—"}${observacao ? ` · "${observacao}"` : ""}`);
 
@@ -9316,6 +9317,100 @@ async function registrarAnaliseCredito(cliente, limite, validade, observacao) {
 }
 
 let limCredEmEdicao = null;
+
+/* solicitações de análise de crédito enviadas pelos representantes (sql/credito_solicitacoes.sql) */
+const CREDITO_DOCS_BUCKET = "credito-docs";
+let limCredSolicAberta = null;
+
+// tolerante: sem o SQL a tabela não existe e a tela segue sem destaques
+async function carregarSolicitacoesCredito() {
+  try {
+    const { data, error } = await sb.from("credito_solicitacoes").select("*").eq("status", "em_analise").order("created_at");
+    state.creditoSolicitacoes = error ? [] : (data || []);
+  } catch (_) { state.creditoSolicitacoes = []; }
+}
+
+// copia os documentos da análise para os Arquivos do cliente, depois da decisão
+async function guardarDocsCreditoNoCliente(solic) {
+  const falhas = [];
+  for (const d of (Array.isArray(solic.documentos) ? solic.documentos : [])) {
+    const nomeArq = `${d.rotulo ? d.rotulo.replace(/[\\/]/g, "-") + " - " : ""}${d.nome || "arquivo"}`;
+    try {
+      const { data: blob, error: erroBaixar } = await sb.storage.from(CREDITO_DOCS_BUCKET).download(d.path);
+      if (erroBaixar || !blob) throw new Error(erroBaixar ? erroBaixar.message : "arquivo não encontrado");
+      const pasta = sanitizarNomeArquivo(solic.cliente).slice(0, 60) || "cliente";
+      const destino = `${pasta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizarNomeArquivo(d.nome || "arquivo")}`;
+      const { error: erroUpload } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).upload(destino, blob, { contentType: blob.type || undefined });
+      if (erroUpload) throw new Error(erroUpload.message);
+      const { error: erroLinha } = await sb.from("cliente_arquivos").insert({
+        cliente: solic.cliente, nome: nomeArq, path: destino, tamanho: d.tamanho || blob.size, tipo: blob.type || null,
+        criado_por: solic.solicitante || (currentUser ? currentUser.email : null)
+      });
+      if (erroLinha) { await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).remove([destino]); throw new Error(erroLinha.message); }
+    } catch (e) {
+      console.warn("Não copiou o documento da análise de crédito:", nomeArq, e.message);
+      falhas.push(nomeArq);
+    }
+  }
+  if (falhas.length) toast(`Não consegui copiar para os Arquivos do cliente: ${falhas.join(", ")}. Os documentos continuam guardados na análise.`, 9000);
+}
+
+function abrirAnaliseCredito(nome) {
+  const s = (state.creditoSolicitacoes || []).find(x => x.cliente === nome);
+  if (!s) { toast("Esta solicitação já foi decidida. Atualize a tela."); return; }
+  limCredSolicAberta = s;
+  document.getElementById("limCredAnaliseQuem").textContent =
+    `${s.cliente} · ${s.tipo_pessoa === "PF" ? "Pessoa física" : "Pessoa jurídica"} · enviado por ${s.solicitante || "representante"} em ${new Date(s.created_at).toLocaleDateString("pt-BR")}`;
+  document.getElementById("limCredAnaliseDocs").innerHTML = (s.documentos || []).map(d => `
+    <div class="lim-cred-doc">
+      <div><b>${escapeHtml(d.rotulo || "Documento")}</b><span>${escapeHtml(d.nome || "arquivo")}</span></div>
+      <button type="button" class="btn small outline" data-doc-abrir="${escapeAttr(d.path)}">Abrir</button>
+    </div>`).join("");
+  const obs = document.getElementById("limCredAnaliseObsRep");
+  obs.style.display = s.observacao ? "" : "none";
+  obs.textContent = s.observacao ? "Observação do representante: " + s.observacao : "";
+  const c = getCliente(nome);
+  document.getElementById("limCredAnaliseLimite").value = "";
+  const ano = new Date(); ano.setFullYear(ano.getFullYear() + 1);
+  document.getElementById("limCredAnaliseValidade").value = c && c.validadeAnaliseCredito >= todayISO() ? c.validadeAnaliseCredito : ano.toISOString().slice(0, 10);
+  document.getElementById("limCredAnaliseMotivo").value = "";
+  document.getElementById("limCredAnaliseOverlay").classList.add("show");
+}
+
+async function liberarAnaliseCredito() {
+  const s = limCredSolicAberta;
+  if (!s) return;
+  const limite = parseFloat(document.getElementById("limCredAnaliseLimite").value);
+  const validade = document.getElementById("limCredAnaliseValidade").value || null;
+  if (!(limite > 0)) { toast("Informe o limite de crédito."); return; }
+  if (validade && validade < todayISO()) { toast("A validade da análise não pode ser uma data que já passou."); return; }
+  const btn = document.getElementById("limCredAnaliseLiberar");
+  btn.disabled = true;
+  const ok = await registrarAnaliseCredito(s.cliente, limite, validade, document.getElementById("limCredAnaliseMotivo").value.trim() || null);
+  btn.disabled = false;
+  if (!ok) return;
+  document.getElementById("limCredAnaliseOverlay").classList.remove("show");
+  toast("Limite liberado. O representante já pode confirmar a venda.");
+  renderLimiteCredito();
+}
+
+async function negarAnaliseCredito() {
+  const s = limCredSolicAberta;
+  if (!s) return;
+  const motivo = document.getElementById("limCredAnaliseMotivo").value.trim();
+  if (!motivo) { toast("Explique o motivo para o representante antes de negar."); document.getElementById("limCredAnaliseMotivo").focus(); return; }
+  const btn = document.getElementById("limCredAnaliseNegar");
+  btn.disabled = true;
+  const { error } = await sb.rpc("credito_negar_solicitacao", { p_id: s.id, p_motivo: motivo });
+  btn.disabled = false;
+  if (error) { toast(error.message, 8000); return; }
+  state.creditoSolicitacoes = state.creditoSolicitacoes.filter(x => x.id !== s.id);
+  guardarDocsCreditoNoCliente(s);
+  await registrarLog("clientes", s.cliente, "edicao", "Alteração de crédito", `Análise de crédito negada · "${motivo}"`);
+  document.getElementById("limCredAnaliseOverlay").classList.remove("show");
+  toast("Crédito negado. O representante vê o motivo na proposta.");
+  renderLimiteCredito();
+}
 
 function abrirEditarLimiteCredito(nome) {
   const c = getCliente(nome);
@@ -9343,6 +9438,8 @@ function initLimiteCreditoForm() {
   document.getElementById("limCredTbody").addEventListener("click", e => {
     const ed = e.target.closest("[data-lim-edit]");
     if (ed) { abrirEditarLimiteCredito(ed.dataset.limEdit); return; }
+    const analisar = e.target.closest("[data-lim-analisar]");
+    if (analisar) { abrirAnaliseCredito(analisar.dataset.limAnalisar); return; }
     const del = e.target.closest("[data-lim-del]");
     if (del && !del.disabled) { abrirExcluirLimiteCredito(del.dataset.limDel); return; }
     const b = e.target.closest("[data-lim-cliente]");
@@ -9353,6 +9450,16 @@ function initLimiteCreditoForm() {
 
   // editar / excluir limite: os dois passam por registrarAnaliseCredito (deixa rastro no histórico)
   const fechar = id => document.getElementById(id).classList.remove("show");
+  document.getElementById("limCredAnaliseFechar").addEventListener("click", () => fechar("limCredAnaliseOverlay"));
+  document.getElementById("limCredAnaliseLiberar").addEventListener("click", liberarAnaliseCredito);
+  document.getElementById("limCredAnaliseNegar").addEventListener("click", negarAnaliseCredito);
+  document.getElementById("limCredAnaliseDocs").addEventListener("click", async e => {
+    const b = e.target.closest("[data-doc-abrir]");
+    if (!b) return;
+    const { data, error } = await sb.storage.from(CREDITO_DOCS_BUCKET).createSignedUrl(b.dataset.docAbrir, 120);
+    if (error) { toast("Erro ao abrir o arquivo: " + error.message); return; }
+    window.open(data.signedUrl, "_blank");
+  });
   document.getElementById("limCredEditCancelar").addEventListener("click", () => fechar("limCredEditOverlay"));
   document.getElementById("limCredDelCancelar").addEventListener("click", () => fechar("limCredDelOverlay"));
   document.getElementById("limCredEditSalvar").addEventListener("click", async () => {
@@ -9402,7 +9509,8 @@ function renderLimiteCredito() {
   const search = (document.getElementById("limCredSearch").value || "").trim().toLowerCase();
   const filtroStatus = document.getElementById("limCredFiltroStatus").value;
 
-  const clientesAnalise = state.clientes.filter(c => !clienteDispensadoAnaliseCredito(c));
+  const clientesAnalise = state.clientes;
+  const solicitacoes = new Map((state.creditoSolicitacoes || []).map(s => [s.cliente, s]));
   let rows = clientesAnalise.map(c => {
     const stats = getClienteStats(c.nome);
     const limite = c.limiteCredito != null ? c.limiteCredito : null;
@@ -9411,29 +9519,34 @@ function renderLimiteCredito() {
       saldoEmAberto: stats.saldoEmAberto,
       disponivel: limite != null ? limite - stats.saldoEmAberto - stats.pedidosNaoFaturados : null,
       validade: c.validadeAnaliseCredito || null,
-      status: statusCreditoCliente(limite, c.validadeAnaliseCredito || null)
+      status: statusCreditoCliente(limite, c.validadeAnaliseCredito || null),
+      solic: solicitacoes.get(c.nome) || null
     };
   });
 
   if (search) rows = rows.filter(r => [r.nome, r.cidade, r.estado].join(" ").toLowerCase().includes(search));
   if (filtroStatus) rows = rows.filter(r => r.status === filtroStatus);
-  rows.sort((a, b) => a.nome.localeCompare(b.nome));
+  // quem foi enviado para análise fica no topo, do pedido mais antigo para o mais novo
+  rows.sort((a, b) => (!!b.solic - !!a.solic) || (a.solic && b.solic ? String(a.solic.created_at).localeCompare(String(b.solic.created_at)) : 0) || a.nome.localeCompare(b.nome));
 
   document.getElementById("limCredCount").textContent = `${rows.length} de ${clientesAnalise.length} clientes`;
   document.getElementById("limCredEmpty").style.display = rows.length ? "none" : "block";
 
   document.getElementById("limCredTbody").innerHTML = rows.map(r => `
-    <tr>
-      <td><button type="button" class="lim-cred-nome" data-lim-cliente="${escapeAttr(r.nome)}" title="Abrir o perfil do cliente">${escapeHtml(r.nome)}</button>${r.limite == null ? '<span class="badge-mini novo" title="Cliente novo, ainda sem limite de crédito definido">novo</span>' : ""}</td>
+    <tr${r.solic ? ' class="lim-cred-solic"' : ""}>
+      <td><button type="button" class="lim-cred-nome" data-lim-cliente="${escapeAttr(r.nome)}" title="Abrir o perfil do cliente">${escapeHtml(r.nome)}</button>${r.solic
+        ? `<span class="badge-mini barata">Análise solicitada</span><div class="muted lim-cred-solic-quem">${escapeHtml(r.solic.solicitante || "Representante")} · ${new Date(r.solic.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</div>`
+        : r.limite == null ? '<span class="badge-mini novo" title="Cliente novo, ainda sem limite de crédito definido">novo</span>' : ""}</td>
       <td>${escapeHtml([r.cidade, r.estado].filter(Boolean).join("/") || "—")}</td>
       <td class="num mono">${r.limite != null ? formatMoney(r.limite) : "—"}</td>
       <td class="num mono">${formatMoney(r.saldoEmAberto)}</td>
       <td class="num mono"${r.disponivel != null && r.disponivel < 0 ? ` style="color:var(--danger); font-weight:700;"` : ""}>${r.disponivel != null ? formatMoney(r.disponivel) : "—"}</td>
       <td>${r.validade ? formatDateBR(r.validade) : "—"}</td>
       <td><span class="status-pill ${STATUS_CREDITO_PILL[r.status]}">${STATUS_CREDITO_LABEL[r.status]}</span></td>
-      <td class="write-ui" style="white-space:nowrap; text-align:right;">
-        <button type="button" class="btn small outline" data-lim-edit="${escapeAttr(r.nome)}">Editar</button>
-        <button type="button" class="btn small danger" data-lim-del="${escapeAttr(r.nome)}"${r.limite == null && !r.validade ? ' disabled title="Este cliente já está sem limite"' : ""}>Excluir</button>
+      <td class="write-ui" style="white-space:nowrap; text-align:right;">${r.solic
+        ? `<button type="button" class="btn small primary" data-lim-analisar="${escapeAttr(r.nome)}">Analisar</button>`
+        : `<button type="button" class="btn small outline" data-lim-edit="${escapeAttr(r.nome)}">Editar</button>
+        <button type="button" class="btn small danger" data-lim-del="${escapeAttr(r.nome)}"${r.limite == null && !r.validade ? ' disabled title="Este cliente já está sem limite"' : ""}>Excluir</button>`}
       </td>
     </tr>
   `).join("");
@@ -12469,7 +12582,7 @@ const REPORT_DEFS = {
     // filtro3 = só quem tem saldo em aberto (caixa de seleção, vem como true/false)
     build(de, ate, filtro, codigos, agrupar, filtro2, filtro3) {
       const sit = CREDITO_SITUACAO_REL[filtro] || CREDITO_SITUACAO_REL[""];
-      let lista = state.clientes.filter(c => !clienteDispensadoAnaliseCredito(c)).map(c => {
+      let lista = state.clientes.map(c => {
         const limite = c.limiteCredito != null ? c.limiteCredito : null;
         const validade = c.validadeAnaliseCredito || null;
         const stats = getClienteStats(c.nome);
@@ -14386,7 +14499,6 @@ function aplicarConfiguracoesSite(cfg) {
   if (Number.isInteger(cfg.sv_estoque_baixo_limite)) SV_ESTOQUE_BAIXO_LIMITE = cfg.sv_estoque_baixo_limite;
   if (Number.isInteger(cfg.sv_estoque_atencao_margem) && cfg.sv_estoque_atencao_margem >= 0) SV_ESTOQUE_ATENCAO_MARGEM = cfg.sv_estoque_atencao_margem;
   if (Number.isInteger(cfg.cliente_novo_horas)) clienteNovoAplicar(cfg.cliente_novo_horas);
-  if (Array.isArray(cfg.formas_sem_analise_credito)) FORMAS_SEM_ANALISE_CREDITO = cfg.formas_sem_analise_credito.filter(f => typeof f === "string");
 }
 
 // A lista de usuários, "Novo usuário" e "Acesso de uma pessoa" moram no usuarios.js (usrAoAbrirAdministracao).
@@ -14397,7 +14509,6 @@ function renderAdministracao() {
     document.getElementById("configPropostaValidadeDias").value = configuracoesSite.proposta_validade_dias;
     document.getElementById("configSvAtencaoMargem").value = SV_ESTOQUE_ATENCAO_MARGEM;
     document.getElementById("configClienteNovoHoras").value = CLIENTE_NOVO_HORAS;
-    document.querySelectorAll("#configFormasSemAnalise input[type=checkbox]").forEach(c => { c.checked = FORMAS_SEM_ANALISE_CREDITO.includes(c.value); });
   }
   usrAoAbrirAdministracao();
 }
@@ -14408,7 +14519,6 @@ async function salvarConfiguracoesSite() {
   const svLimite = parseInt(document.getElementById("configSvEstoqueBaixoLimite").value, 10);
   const svMargem = parseInt(document.getElementById("configSvAtencaoMargem").value, 10);
   const novoHoras = parseInt(document.getElementById("configClienteNovoHoras").value, 10);
-  const formas = [...document.querySelectorAll("#configFormasSemAnalise input[type=checkbox]")].filter(c => c.checked).map(c => c.value);
   if (!(limite >= 0) || !(validade >= 1) || !(svLimite >= 0) || !(svMargem >= 0)) { toast("Valores inválidos."); return; }
   if (!(novoHoras >= 1 && novoHoras <= 720)) { toast("\"Cliente novo\" aceita de 1 a 720 horas."); return; }
   const campos = { estoque_baixo_limite: limite, proposta_validade_dias: validade };
@@ -14418,13 +14528,11 @@ async function salvarConfiguracoesSite() {
   if (temColunaSv) campos.sv_estoque_baixo_limite = svLimite;
   else if (svLimite !== SV_ESTOQUE_BAIXO_LIMITE) { toast("O banco ainda não guarda o limite do Sem Venda (rode sql/configuracoes_site_sv_limite.sql no Supabase)."); return; }
   const temColunasRegras = configuracoesSite && Number.isInteger(configuracoesSite.sv_estoque_atencao_margem)
-    && Number.isInteger(configuracoesSite.cliente_novo_horas) && Array.isArray(configuracoesSite.formas_sem_analise_credito);
-  const mudouRegras = svMargem !== SV_ESTOQUE_ATENCAO_MARGEM || novoHoras !== CLIENTE_NOVO_HORAS
-    || formas.length !== FORMAS_SEM_ANALISE_CREDITO.length || formas.some(f => !FORMAS_SEM_ANALISE_CREDITO.includes(f));
+    && Number.isInteger(configuracoesSite.cliente_novo_horas);
+  const mudouRegras = svMargem !== SV_ESTOQUE_ATENCAO_MARGEM || novoHoras !== CLIENTE_NOVO_HORAS;
   if (temColunasRegras) {
     campos.sv_estoque_atencao_margem = svMargem;
     campos.cliente_novo_horas = novoHoras;
-    campos.formas_sem_analise_credito = formas;
   } else if (mudouRegras) { toast("O banco ainda não guarda estes ajustes (rode sql/configuracoes_site_regras.sql no Supabase)."); return; }
   const { error } = await sb.from("configuracoes_site").update(campos).eq("id", true);
   if (error) { toast("Erro ao salvar configurações: " + error.message); return; }
