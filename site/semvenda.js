@@ -1061,6 +1061,7 @@ function svAbrirPrevistoDetalhe(id) {
   document.getElementById("svPrevDetalheTitulo").textContent = p.numeroProcesso;
   const badge = document.getElementById("svPrevDetalheStatus");
   badge.className = "prev-status-badge " + svStatusBadgeClass(p.status);
+  statusBadgeCores(badge, cor);
   badge.textContent = p.status;
   svAtualizarDtcDaJanela(p);
 

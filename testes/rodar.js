@@ -174,8 +174,8 @@ grupo('status do Estoque Previsto (listas_opcoes)', () => {
   const montar = () => {
     const { run } = contexto();
     run('let SV_PREVISTO_STATUS = [];\n'
+      + ler('cor-status.js') + '\n'
       + trecho('app.js', 'const PREVISTO_PALETA = {', '};') + '\n'
-      + linha('app.js', 'const PREVISTO_CORES_ESCOLHA') + '\n'
       + trecho('app.js', 'const PREVISTO_STATUS_PADRAO = [', '];') + '\n'
       + trecho('app.js', 'let PREVISTO_STATUS = [];', 'let PREVISTO_LINHAS = null;') + '\n'
       + funcao('app.js', 'previstoStatusAplicar') + '\n' + linha('app.js', 'function previstoStatusParaNovo') + '\n' + funcao('app.js', 'statusBadgeClass'));
@@ -217,6 +217,18 @@ grupo('status do Estoque Previsto (listas_opcoes)', () => {
   iguais(run('PREVISTO_COR["EM DESEMBARAÇO"]'), { accent: '#DC2626', deep: '#991B1B', pale: '#FEE2E2' }, 'status: o status novo usa a cor escolhida');
   iguais(run('statusBadgeClass("EM DESEMBARAÇO")'), 'st-aguardando', 'status: vermelho usa o selo "aguardando"');
   iguais(run('previstoStatusParaNovo()'), ['AGUARDANDO EMBARQUE', 'EM DESEMBARAÇO', 'AGUARDANDO PRONTIDÃO', 'FINALIZADO'], 'status: processo novo pode receber qualquer status ativo do Varejo');
+
+  // cor livre: o banco guarda o código escolhido no seletor, e o fundo e o texto do título saem dele
+  run = montar();
+  run('previstoStatusAplicar(' + JSON.stringify(linhas([
+    ['COR LIVRE', 10, '#3a7bd5'], ['COR ESTRAGADA', 20, '#12'], ['FINALIZADO', 900, 'verde', { fixo: true }]
+  ])) + ')');
+  iguais(run('PREVISTO_OPCOES[0].cor'), '#3A7BD5', 'cor livre: o código é aceito e padronizado em maiúsculas');
+  iguais(run('PREVISTO_COR["COR LIVRE"].accent'), '#3A7BD5', 'cor livre: a borda do título é a cor escolhida');
+  iguais(run('statusBadgeClass("COR LIVRE")'), 'st-cor', 'cor livre: o selo usa os tons calculados');
+  iguais(run('PREVISTO_OPCOES[1].cor'), 'cinza', 'cor livre: código que não vale cai no cinza');
+  iguais(run('["#FFD400","#FFFFFF","#000000","#3A7BD5","#00FF00","#FF0000","#808080"].filter(h => { const c = corStatusDerivar(h); return corStatusContraste(corStatusRgb(c.deep), corStatusRgb(c.pale)) < 4.5; })'), [],
+    'cor livre: o texto do título fica legível sobre o fundo (amarelo, branco, preto e cores fortes)');
 
   // desativado: some do formulário de processo novo, mas a coluna fica enquanto houver processo nele
   const desativado = DE_FABRICA.map(l => l.valor === 'PRESENCIADO' ? Object.assign({}, l, { ativo: false }) : l);

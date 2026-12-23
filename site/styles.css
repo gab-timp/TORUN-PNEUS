@@ -1778,6 +1778,7 @@ tbody tr:hover td.col-acoes{background:var(--paper-2);}
 .prev-status-badge.st-presenca{background:var(--pink-pale); color:var(--pink-deep); border:1px solid var(--pink);}
 .prev-status-badge.st-atracado{background:var(--indigo-pale); color:var(--indigo-deep); border:1px solid var(--indigo);}
 .prev-status-badge.st-chegou{background:var(--status-good-pale); color:var(--status-good); border:1px solid var(--status-good-border);}
+.prev-status-badge.st-cor{background:var(--st-pale); color:var(--st-deep); border:1px solid var(--st-accent);} /* cor escolhida no seletor */
 
 /* Estoque Previsto em kanban (mesmas classes .kanban-* do Entregas; a cor de cada coluna vem do
    --col-accent/--col-deep/--col-pale definidos na própria coluna, por status). */

@@ -31,7 +31,8 @@ const LST_MOTIVOS = {
 
 const lstUi = {
   uso: {}, usoCat: {}, usoArm: {}, usoMot: {}, usoForma: {}, semBanco: false, catSemBanco: false, armSemBanco: false, motSemBanco: false, formaSemBanco: false, sortables: {},
-  renomeando: null, previa: null, ocupado: false
+  renomeando: null, previa: null, ocupado: false,
+  novaCor: "cinza" // cor do "Novo status": nome da paleta ou código escolhido no seletor
 };
 
 const lstEl = id => document.getElementById(id);
@@ -174,18 +175,55 @@ function lstSelo(o, extra) {
     + (extra || "") + (!o.ativo ? ` <span class="lst-selo lst-selo-off">Desativado</span>` : "");
 }
 
+// o título da coluna como o quadro do Estoque Previsto vai mostrar
+function lstPillCor(cor, texto) {
+  const c = corStatusDe(cor, PREVISTO_PALETA);
+  return `<span class="lst-pill" style="--col-accent:${c.accent};--col-deep:${c.deep};--col-pale:${c.pale}">${escapeHtml(texto)}</span>`;
+}
+
+// botão que abre o seletor de cor; comCodigo mostra o código ao lado da bolinha (no "Novo status")
+function lstGatilhoCorHtml(cor, comCodigo) {
+  const hex = corStatusDe(cor, PREVISTO_PALETA).accent;
+  return `<span class="lst-bolinha lst-bolinha-grande" style="background:${hex}"></span>${comCodigo ? `<span class="lst-cor-codigo">${hex}</span>` : ""}<span class="lst-seta" aria-hidden="true">▼</span>`;
+}
+
+function lstNomeNovoStatus() { return lstNomeNormalizado(lstEl("lstNovoNome").value) || "NOVO STATUS"; }
+
+function lstPintarNovaCor() {
+  lstEl("lstNovaCor").innerHTML = lstGatilhoCorHtml(lstUi.novaCor, true);
+  lstEl("lstNovaPrevia").innerHTML = lstPillCor(lstUi.novaCor, lstNomeNovoStatus());
+}
+
+// valor = o status da linha; sem valor = o campo de cor do "Novo status"
+function lstAbrirCor(botao, valor) {
+  const atual = valor ? (PREVISTO_OPCOES.find(o => o.valor === valor) || {}).cor : lstUi.novaCor;
+  const hexAtual = corStatusDe(atual, PREVISTO_PALETA).accent;
+  seletorCorAbrir({
+    botao,
+    cor: hexAtual,
+    // sem mexer na cor, a prévia mostra os tons que ela já tem
+    previa: hex => lstPillCor(hex === hexAtual ? atual : hex, valor || lstNomeNovoStatus()),
+    aoUsar: hex => {
+      if (valor) { lstAoMudarCor(valor, hex); return; }
+      lstUi.novaCor = hex;
+      lstPintarNovaCor();
+    }
+  });
+}
+
 function lstLinhaStatusHtml(o, travado) {
-  const pal = PREVISTO_PALETA[o.cor] || PREVISTO_PALETA.cinza;
+  const pal = corStatusDe(o.cor, PREVISTO_PALETA);
   const bolinha = `<span class="lst-bolinha" style="background:${pal.accent}"></span>`;
   const nome = `<b>${escapeHtml(o.valor)}</b>` + lstSelo(o, o.soSemVenda ? ` <span class="lst-selo">Só Sem Venda</span>` : "");
+  const titulo = `<td>${lstPillCor(o.cor, o.valor)}</td>`;
   if (o.fixo) {
-    return `<tr class="lst-fixo" data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"></td><td>${nome}</td><td><div class="lst-cor-caixa">${bolinha}${escapeHtml(pal.rotulo)}</div></td><td>${lstTextoUso(o.valor)}</td><td class="muted">Sempre</td><td></td></tr>`;
+    return `<tr class="lst-fixo" data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"></td><td>${nome}</td><td><div class="lst-cor-caixa">${bolinha}${escapeHtml(pal.rotulo || pal.accent)}</div></td>${titulo}<td>${lstTextoUso(o.valor)}</td><td class="muted">Sempre</td><td></td></tr>`;
   }
-  const opcoesCor = PREVISTO_CORES_ESCOLHA.map(k => `<option value="${k}"${k === o.cor ? " selected" : ""}>${escapeHtml(PREVISTO_PALETA[k].rotulo)}</option>`).join("");
   const dis = travado ? " disabled" : "";
   return `<tr data-valor="${escapeAttr(o.valor)}"><td class="lst-col-alca"><span class="lst-alca" title="Arraste para mudar a ordem" aria-hidden="true">⋮⋮</span></td>`
     + `<td>${nome}</td>`
-    + `<td><div class="lst-cor-caixa">${bolinha}<select class="lst-cor" data-lstcor="${escapeAttr(o.valor)}" aria-label="Cor de ${escapeAttr(o.valor)}"${dis}>${opcoesCor}</select></div></td>`
+    + `<td><button type="button" class="cor-gatilho" data-lstcor="${escapeAttr(o.valor)}" aria-label="Escolher a cor de ${escapeAttr(o.valor)}" title="Escolher a cor" aria-haspopup="dialog" aria-expanded="false"${dis}>${lstGatilhoCorHtml(o.cor, false)}</button></td>`
+    + titulo
     + `<td>${lstTextoUso(o.valor)}</td>`
     + `<td><input type="checkbox" class="adm-sw" data-lista="previsto_status" data-lstativo="${escapeAttr(o.valor)}" aria-label="Oferecer ${escapeAttr(o.valor)} em processos novos"${o.ativo ? " checked" : ""}${dis}></td>`
     + `<td><button type="button" class="btn small outline" data-lista="previsto_status" data-lstren="${escapeAttr(o.valor)}"${dis}>Renomear</button></td></tr>`;
@@ -262,11 +300,12 @@ function lstArrastavel(lista, travado) {
 
 function lstRender() {
   // status
+  seletorCorFechar(); // as linhas são refeitas: o botão que abriu o seletor deixa de existir
   let travado = lstUi.semBanco;
   lstMostrarErro("previsto_status", travado ? "A lista ainda não está no banco: rode sql/listas_opcoes.sql no Supabase para poder editar. Enquanto isso o sistema usa a lista padrão." : "");
   lstEl("lstStatusTbody").innerHTML = PREVISTO_OPCOES.filter(o => !o.fixo).map(o => lstLinhaStatusHtml(o, travado)).join("");
   lstEl("lstStatusFixos").innerHTML = PREVISTO_OPCOES.filter(o => o.fixo).map(o => lstLinhaStatusHtml(o, travado)).join("");
-  lstEl("lstNovaCor").innerHTML = PREVISTO_CORES_ESCOLHA.map(k => `<option value="${k}">${escapeHtml(PREVISTO_PALETA[k].rotulo)}</option>`).join("");
+  lstPintarNovaCor();
   ["lstNovoNome", "lstNovaCor", "lstBtnAdicionar"].forEach(id => { lstEl(id).disabled = travado; });
   lstArrastavel("previsto_status", travado);
 
@@ -430,7 +469,11 @@ async function lstInserir(lista, nome, extra, cor, mensagem) {
 async function lstAoAdicionarStatus(e) {
   e.preventDefault();
   const nome = lstNomeNormalizado(lstEl("lstNovoNome").value);
-  if (await lstInserir("previsto_status", nome, {}, lstEl("lstNovaCor").value, `${nome} adicionado. Entra como a última coluna antes de FINALIZADO.`)) lstEl("lstNovoNome").value = "";
+  if (await lstInserir("previsto_status", nome, {}, lstUi.novaCor, `${nome} adicionado. Entra como a última coluna antes de FINALIZADO.`)) {
+    lstEl("lstNovoNome").value = "";
+    lstUi.novaCor = "cinza";
+    lstPintarNovaCor();
+  }
 }
 
 async function lstAoAdicionarRegiao(e) {
@@ -643,12 +686,14 @@ function initListasOpcoes() {
   wrap.addEventListener("change", (e) => {
     const sw = e.target.closest("[data-lstativo]");
     if (sw) { lstAoMudarAtivo(sw.dataset.lista, sw.dataset.lstativo, sw.checked); return; }
-    const cor = e.target.closest("[data-lstcor]");
-    if (cor) { lstAoMudarCor(cor.dataset.lstcor, cor.value); return; }
     const tab = e.target.closest("[data-lsttabela]");
     if (tab) lstAoMudarTabela(tab.dataset.lstvalor, tab.dataset.lsttabela, tab.checked);
   });
+  lstEl("lstNovoNome").addEventListener("input", () => { lstEl("lstNovaPrevia").innerHTML = lstPillCor(lstUi.novaCor, lstNomeNovoStatus()); });
+  lstEl("lstNovaCor").addEventListener("click", (e) => lstAbrirCor(e.currentTarget, ""));
   wrap.addEventListener("click", (e) => {
+    const cor = e.target.closest("[data-lstcor]");
+    if (cor) { lstAbrirCor(cor, cor.dataset.lstcor); return; }
     const ren = e.target.closest("[data-lstren]");
     if (ren && !ren.disabled) lstAbrirRenomear(ren.dataset.lista, ren.dataset.lstren);
   });

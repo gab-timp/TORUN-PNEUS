@@ -4383,7 +4383,7 @@ function previstoStatusAplicarRep(linhas, emUso) {
   const base = valida ? linhas : PREVISTO_STATUS_PADRAO_REP.map((o, i) => ({ valor: o.valor, ordem: i, ativo: true, cor: o.cor, fixo: !!o.fixo, extra: {} }));
   const lista = base.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0)).filter(l => !(l.extra && l.extra.soSemVenda));
   PREVISTO_COR_REP = {};
-  lista.forEach(l => { PREVISTO_COR_REP[l.valor] = PREVISTO_PALETA_REP[l.cor] || PREVISTO_PALETA_REP.cinza; });
+  lista.forEach(l => { PREVISTO_COR_REP[l.valor] = corStatusDe(l.cor, PREVISTO_PALETA_REP); }); // corStatusDe: cor-status.js
   PREVISTO_STATUS_REP = lista.filter(l => l.fixo || l.ativo !== false || !!(emUso && emUso.has(l.valor))).map(l => l.valor);
 }
 previstoStatusAplicarRep(null);

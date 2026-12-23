@@ -87,8 +87,7 @@ const PREVISTO_PALETA = {
   verde: { rotulo: "Verde", accent: "#22C55E", deep: "#15803D", pale: "#E1F8E8", badge: "st-chegou" },
   teal: { rotulo: "Verde-água", accent: "#0D9488", deep: "#115E59", pale: "#D5F5F0", badge: "st-chegou" }
 };
-// cores que o administrador pode escolher para um status "a caminho" (verde e verde-água são dos status de chegada)
-const PREVISTO_CORES_ESCOLHA = ["cinza", "laranja", "azul", "rosa", "roxo", "ambar", "vermelho", "ciano"];
+// Além dos nomes acima, a cor de um status pode ser um código "#RRGGBB" escolhido no seletor (cor-status.js calcula os tons).
 const PREVISTO_STATUS_PADRAO = [
   { valor: "AGUARDANDO PRONTIDÃO", cor: "cinza" }, { valor: "AGUARDANDO EMBARQUE", cor: "laranja" }, { valor: "PROCESSO EM AGUA", cor: "azul" },
   { valor: "AGUARDANDO PRESENÇA", cor: "rosa" }, { valor: "PRESENCIADO", cor: "roxo" }, { valor: "NACIONALIZADO, AG RETIRADA DO PORTO", cor: "ambar" },
@@ -108,12 +107,12 @@ function previstoStatusAplicar(linhas, emUsoVarejo, emUsoSv) {
   const base = valida ? linhas : PREVISTO_STATUS_PADRAO.map((o, i) => ({ valor: o.valor, ordem: i, ativo: true, cor: o.cor, fixo: !!o.fixo, extra: o.soSemVenda ? { soSemVenda: true } : {} }));
   PREVISTO_LINHAS = valida ? linhas : null;
   PREVISTO_OPCOES = base.slice().sort((a, b) => (a.ordem || 0) - (b.ordem || 0)).map(l => ({
-    valor: l.valor, ordem: l.ordem || 0, ativo: l.fixo ? true : l.ativo !== false, cor: PREVISTO_PALETA[l.cor] ? l.cor : "cinza", fixo: !!l.fixo, soSemVenda: !!(l.extra && l.extra.soSemVenda)
+    valor: l.valor, ordem: l.ordem || 0, ativo: l.fixo ? true : l.ativo !== false, cor: PREVISTO_PALETA[l.cor] ? l.cor : (corStatusHex(l.cor) || "cinza"), fixo: !!l.fixo, soSemVenda: !!(l.extra && l.extra.soSemVenda)
   }));
   PREVISTO_COR = {};
   PREVISTO_BADGE = {};
   PREVISTO_OPCOES.forEach(o => {
-    const p = PREVISTO_PALETA[o.cor];
+    const p = corStatusDe(o.cor, PREVISTO_PALETA);
     PREVISTO_COR[o.valor] = { accent: p.accent, deep: p.deep, pale: p.pale };
     PREVISTO_BADGE[o.valor] = p.badge;
   });
@@ -1646,6 +1645,10 @@ function populatePrevistoStatusSelects(atual) {
 function statusBadgeClass(status) {
   return PREVISTO_BADGE[status] || "st-aguardando";
 }
+// tons do selo quando o status usa uma cor escolhida no seletor (classe st-cor); nas outras classes não são usados
+function statusBadgeCores(badge, cor) {
+  ["accent", "deep", "pale"].forEach(k => badge.style.setProperty("--st-" + k, cor ? cor[k] : ""));
+}
 
 /* ---- representantes do processo previsto: painel de caixas (vários por processo) ---- */
 
@@ -1869,6 +1872,7 @@ function abrirPrevistoDetalhe(id) {
   document.getElementById("prevDetalheTitulo").textContent = p.numeroProcesso;
   const badge = document.getElementById("prevDetalheStatus");
   badge.className = "prev-status-badge " + statusBadgeClass(p.status);
+  statusBadgeCores(badge, cor);
   badge.textContent = p.status;
   atualizarDtcDaJanela(p);
 

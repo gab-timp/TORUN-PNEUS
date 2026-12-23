@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escolher a cor do status</title>
+<meta name="claude:search" content="Mockup interativo de um seletor de cor livre para status: área de cor, barra de matiz, campo do código e prévia do título da coluna. Clique na bolinha e escolha qualquer cor.">
+<style>
+:root{--ink:#161616;--ink-soft:#6B6B6B;--surface:#FFFFFF;--paper:#F7F7F5;--line:#E2E0D8;--line-strong:#111111;--orange:#FF6A13;--orange-deep:#C64F0C;--orange-pale:#FFE7D6;}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--line:#2C2C2C;--line-strong:#D8D8D8;}}
+:root[data-theme="dark"]{--ink:#EDEDED;--ink-soft:#A0A0A0;--surface:#1C1C1C;--paper:#101010;--line:#2C2C2C;--line-strong:#D8D8D8;}
+*{box-sizing:border-box;}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,"Segoe UI",sans-serif;font-size:13px;}
+main{max-width:860px;margin:0 auto;padding:24px 16px 360px;}
+h1{font-size:20px;margin:0 0 4px;letter-spacing:-.01em;}
+.sub{color:var(--ink-soft);margin:0 0 20px;line-height:1.45;}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;}
+h2{font-size:15px;font-weight:800;margin:0 0 8px;}
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);padding:9px 12px;border-bottom:1px solid var(--line-strong);white-space:nowrap;}
+td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle;height:52px;}
+td b{font-size:12.5px;}
+.form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:14px;}
+.field{display:flex;flex-direction:column;gap:5px;}
+.field.grow{flex:1 1 220px;}
+.lbl{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);}
+input[type=text]{border:1px solid var(--line);border-radius:7px;padding:9px 10px;font:inherit;font-size:13.5px;background:var(--paper);color:var(--ink);outline:none;height:38px;width:100%;text-transform:uppercase;}
+input[type=text]:focus{border-color:var(--orange);background:var(--surface);box-shadow:0 0 0 3px var(--orange-pale);}
+.btn{background:var(--orange);border:1px solid var(--orange);color:#000;border-radius:7px;font:inherit;font-weight:700;font-size:12.5px;padding:0 16px;height:38px;cursor:pointer;}
+.btn:hover{background:var(--orange-deep);border-color:var(--orange-deep);color:#fff;}
+.btn.outline{background:transparent;color:var(--ink);border-color:var(--line-strong);}
+.btn.outline:hover{border-color:var(--orange);color:var(--orange-deep);}
+button:focus-visible,[tabindex]:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--orange);outline-offset:2px;}
+
+.trig{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);cursor:pointer;font:inherit;font-weight:600;}
+.trig:hover{border-color:var(--orange);}
+.dot{width:18px;height:18px;border-radius:50%;flex:0 0 auto;box-shadow:0 0 0 1px var(--line);}
+.seta{color:var(--ink-soft);font-size:10px;}
+.form .trig{height:38px;}
+
+.pill{display:inline-block;padding:6px 10px;border-radius:7px;border-top:3px solid var(--a);background:var(--p);color:var(--d);font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;line-height:1.3;}
+.previa{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;color:var(--ink-soft);font-size:11.5px;}
+
+.pop{position:fixed;z-index:20;width:264px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 20px 50px -18px rgba(0,0,0,.4);display:flex;flex-direction:column;gap:10px;}
+.area{position:relative;height:150px;border-radius:8px;cursor:crosshair;touch-action:none;background:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,var(--matiz));}
+.marca{position:absolute;width:16px;height:16px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.45);transform:translate(-50%,-50%);pointer-events:none;}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:12px;margin:2px 0;border-radius:99px;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #444;}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #444;}
+.codigo{display:flex;align-items:center;gap:8px;}
+.codigo .amostra{width:38px;height:38px;border-radius:8px;flex:0 0 auto;box-shadow:0 0 0 1px var(--line);}
+.codigo input{font-family:"Space Mono",Consolas,monospace;}
+.acoes{display:flex;justify-content:flex-end;gap:8px;}
+.acoes .btn{height:34px;}
+.pop .previa{margin:0;}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#161616;color:#fff;padding:10px 16px;border-radius:8px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;}
+.toast.on{opacity:1;}
+</style>
+</head>
+<body>
+<main>
+  <h1>Escolher a cor do status</h1>
+  <p class="sub">Administração › Listas e opções › Status do Estoque Previsto. Qualquer cor, sem lista pronta. Clique na bolinha para testar.</p>
+  <section class="card">
+    <h2>Status do Estoque Previsto</h2>
+    <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Cor</th><th>Título da coluna no quadro</th></tr></thead><tbody id="linhas"></tbody></table></div>
+    <div class="form">
+      <div class="field grow"><label class="lbl" for="nome">Novo status</label><input type="text" id="nome" placeholder="Ex: EM DESEMBARAÇO" autocomplete="off"></div>
+      <div class="field"><span class="lbl">Cor</span><span id="novoGatilho"></span></div>
+      <button type="button" class="btn" id="add">Adicionar</button>
+    </div>
+    <div class="previa">Título da coluna no quadro: <span id="novoPrevia"></span></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const NOMES = ["AGUARDANDO PRONTIDÃO", "AGUARDANDO EMBARQUE", "PROCESSO EM AGUA"];
+const cores = { 0:"#78716C", 1:"#FF6A13", 2:"#2F80ED", novo:"#78716C" };
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+const paraRgb = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16));
+const paraHex = c => "#" + c.map(v => Math.round(v).toString(16).padStart(2, "0")).join("").toUpperCase();
+function hsvParaHex(h, s, v) {
+  const f = n => { const k = (n + h/60) % 6; return 255 * (v - v*s*Math.max(0, Math.min(k, 4-k, 1))); };
+  return paraHex([f(5), f(3), f(1)]);
+}
+function hexParaHsv(hex) {
+  const [r,g,b] = paraRgb(hex).map(x => x/255);
+  const max = Math.max(r,g,b), d = max - Math.min(r,g,b);
+  let h = 0;
+  if (d) h = max === r ? ((g-b)/d + 6) % 6 : max === g ? (b-r)/d + 2 : (r-g)/d + 4;
+  return [h*60, max ? d/max : 0, max];
+}
+/* fundo claro e texto escuro saem da cor escolhida, para o título continuar legível mesmo com amarelo ou cinza claro */
+const lum = c => c.map(v => { v /= 255; return v <= .03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); }).reduce((s, v, i) => s + v*[.2126,.7152,.0722][i], 0);
+const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x,y)+.05) / (Math.min(x,y)+.05); };
+function derivar(hex) {
+  const base = paraRgb(hex), pale = base.map(v => v*.14 + 255*.86);
+  let deep = base.map(v => v*.8);
+  while (contraste(deep, pale) < 4.5) deep = deep.map(v => v*.9);
+  return { accent: hex, pale: paraHex(pale), deep: paraHex(deep) };
+}
+const pill = (hex, texto) => { const c = derivar(hex); return `<span class="pill" style="--a:${c.accent};--d:${c.deep};--p:${c.pale}">${esc(texto)}</span>`; };
+const gatilho = (alvo, rotulo) => `<button type="button" class="trig" data-abre="${alvo}" aria-label="Escolher a cor" title="Escolher a cor"><span class="dot" style="background:${cores[alvo]}"></span>${rotulo ? cores[alvo] : ""}<span class="seta">▼</span></button>`;
+const nomeNovo = () => $("nome").value.toUpperCase() || "NOVO STATUS";
+
+function render() {
+  $("linhas").innerHTML = NOMES.map((n, i) => `<tr><td><b>${n}</b></td><td>${gatilho(i)}</td><td>${pill(cores[i], n)}</td></tr>`).join("");
+  $("novoGatilho").innerHTML = gatilho("novo", true);
+  $("novoPrevia").innerHTML = pill(cores.novo, nomeNovo());
+}
+
+let pop = null, alvo = null, hsv = [0,0,0];
+function fechar(devolver) {
+  if (!pop) return;
+  pop.remove(); pop = null;
+  if (devolver) document.querySelector(`[data-abre="${alvo}"]`).focus();
+}
+function posicionar() {
+  if (!pop) return;
+  const r = document.querySelector(`[data-abre="${alvo}"]`).getBoundingClientRect(), p = pop.getBoundingClientRect();
+  let topo = r.bottom + 6;
+  if (topo + p.height > innerHeight - 8) topo = r.top - p.height - 6;
+  pop.style.top = Math.max(8, Math.min(topo, innerHeight - p.height - 8)) + "px";
+  pop.style.left = Math.max(8, Math.min(r.left, document.documentElement.clientWidth - p.width - 8)) + "px";
+}
+function pintar(manterCodigo) {
+  const hex = hsvParaHex(...hsv);
+  pop.querySelector(".area").style.setProperty("--matiz", hsvParaHex(hsv[0], 1, 1));
+  const m = pop.querySelector(".marca");
+  m.style.left = hsv[1]*100 + "%"; m.style.top = (1-hsv[2])*100 + "%"; m.style.background = hex;
+  pop.querySelector("input[type=range]").value = hsv[0];
+  pop.querySelector(".amostra").style.background = hex;
+  if (!manterCodigo) pop.querySelector("#hex").value = hex;
+  pop.querySelector("#popPrevia").innerHTML = pill(hex, alvo === "novo" ? nomeNovo() : NOMES[alvo]);
+  pop.dataset.hex = hex;
+}
+function abrir(qual) {
+  fechar();
+  alvo = qual;
+  hsv = hexParaHsv(cores[alvo]);
+  pop = document.createElement("div");
+  pop.className = "pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Escolher a cor");
+  pop.innerHTML = `<div class="area" tabindex="0" aria-label="Claro e escuro: use as setas"><span class="marca"></span></div>
+    <input type="range" min="0" max="359" step="1" aria-label="Cor">
+    <div class="codigo"><span class="amostra"></span><input type="text" id="hex" maxlength="7" spellcheck="false" aria-label="Código da cor"></div>
+    <div class="previa" id="popPrevia"></div>
+    <div class="acoes"><button type="button" class="btn outline" data-cancelar>Cancelar</button><button type="button" class="btn" data-usar>Usar esta cor</button></div>`;
+  document.body.appendChild(pop);
+  const area = pop.querySelector(".area");
+  const pegar = ev => {
+    const r = area.getBoundingClientRect();
+    hsv[1] = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+    hsv[2] = 1 - Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    pintar();
+  };
+  area.addEventListener("pointerdown", ev => { area.setPointerCapture(ev.pointerId); pegar(ev); });
+  area.addEventListener("pointermove", ev => { if (area.hasPointerCapture(ev.pointerId)) pegar(ev); });
+  area.addEventListener("keydown", ev => {
+    const passo = { ArrowLeft:[1,-.02], ArrowRight:[1,.02], ArrowUp:[2,.02], ArrowDown:[2,-.02] }[ev.key];
+    if (!passo) return;
+    ev.preventDefault();
+    hsv[passo[0]] = Math.min(1, Math.max(0, hsv[passo[0]] + passo[1]));
+    pintar();
+  });
+  pop.querySelector("input[type=range]").addEventListener("input", ev => { hsv[0] = Number(ev.target.value); pintar(); });
+  pop.querySelector("#hex").addEventListener("input", ev => {
+    const v = "#" + ev.target.value.replace(/[^0-9a-f]/gi, "").slice(0, 6);
+    if (v.length === 7) { hsv = hexParaHsv(v); pintar(true); }
+  });
+  /* preventDefault: sem ele o Enter "clica" na bolinha que recebe o foco e reabre o quadro */
+  pop.querySelector("#hex").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); usar(); } });
+  pintar();
+  posicionar();
+}
+let tempo;
+function aviso(t) {
+  const el = $("toast");
+  el.textContent = t; el.classList.add("on");
+  clearTimeout(tempo); tempo = setTimeout(() => el.classList.remove("on"), 1600);
+}
+function usar() {
+  cores[alvo] = pop.dataset.hex;
+  if (alvo !== "novo") aviso("Cor salva.");
+  fechar(); render();
+  document.querySelector(`[data-abre="${alvo}"]`).focus();
+}
+
+document.addEventListener("click", ev => {
+  if (ev.target.closest("[data-usar]")) { usar(); return; }
+  if (ev.target.closest("[data-cancelar]")) { fechar(true); return; }
+  const abre = ev.target.closest("[data-abre]");
+  if (abre) {
+    const qual = abre.dataset.abre === "novo" ? "novo" : Number(abre.dataset.abre);
+    if (pop && alvo === qual) fechar(); else abrir(qual);
+    return;
+  }
+  if (ev.target.id === "add") aviso("Só um mockup: nada é adicionado.");
+});
+/* clicar fora cancela; pointerdown para que soltar o arrasto fora do quadro não feche */
+document.addEventListener("pointerdown", ev => { if (pop && !pop.contains(ev.target) && !ev.target.closest("[data-abre]")) fechar(); });
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") fechar(true); });
+$("nome").addEventListener("input", () => { $("novoPrevia").innerHTML = pill(cores.novo, nomeNovo()); });
+addEventListener("scroll", posicionar, true);
+addEventListener("resize", posicionar);
+render();
+</script>
+</body>
+</html>
