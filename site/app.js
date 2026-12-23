@@ -13116,6 +13116,32 @@ const REPORT_DEFS = {
         return { columns, rows: [], summaryLines: [{ label: "Atenção", value: "Escolha uma região pra gerar o relatório." }] };
       }
       const produtos = listEstoque().slice().sort((a, b) => a.codigo.localeCompare(b.codigo));
+      if (regiao === "TODAS") {
+        // uma coluna de preço por região do tipo de cliente; entra quem tem preço em pelo menos uma
+        const regioes = regioesDoTipo(tipo);
+        const colunas = [
+          { key: "codigo", label: "Código", width: 13 },
+          { key: "medida", label: "Medida", width: 19 },
+          { key: "saldo", label: "Quantidade", labelPdf: "Qtd", numeric: true, width: 7 },
+          ...regioes.map((r, i) => ({ key: "preco" + i, label: r, money: true, width: 12.5 }))
+        ];
+        const linhas = produtos.map(p => {
+          const linha = { codigo: p.codigo, medida: p.medida, saldo: p.saldo };
+          regioes.forEach((r, i) => { linha["preco" + i] = getPrecoProduto(p.codigo, r, tipo, cond, frete); });
+          return linha;
+        }).filter(l => regioes.some((r, i) => l["preco" + i] !== null));
+        return {
+          columns: colunas,
+          rows: linhas,
+          summaryLines: [
+            { label: "Tabela de frete", value: frete },
+            { label: "Tipo de cliente", value: TIPO_CLIENTE_LABEL[tipo] || tipo },
+            { label: "Condição de pagamento", value: cond },
+            { label: "Região", value: "Todas" },
+            { label: "Produtos incluídos", value: fmt(linhas.length), total: true }
+          ]
+        };
+      }
       // só entra na lista quem tem preço cadastrado pra essa combinação exata --
       // uma linha sem preço não serve pra uma lista de preços.
       const rows = produtos

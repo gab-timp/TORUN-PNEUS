@@ -2232,30 +2232,35 @@ function initRepRelatorioPreco() {
     TIPO_CLIENTE_OPCOES.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(TIPO_CLIENTE_LABEL[t])}</option>`).join("");
   document.getElementById("repRelPrecoCondicao").innerHTML = `<option value="">Selecione…</option>` +
     CATALOGO_CONDICOES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
-  document.getElementById("repRelPrecoRegiao").innerHTML = `<option value="">Selecione…</option>` +
+  document.getElementById("repRelPrecoRegiao").innerHTML = `<option value="">Selecione…</option><option value="TODAS">Todas as regiões</option>` +
     CATALOGO_REGIOES_FILTRO.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
   document.getElementById("btnRepRelatorioPreco").addEventListener("click", gerarRelatorioPrecoRep);
 }
 
 // mesmo miolo visual do relatório de preço do admin (.print-report, styles.css) -- sem
 // logo de propósito, pra poder repassar pro cliente sem a marca Torun aparecer.
-function buildRelatorioPrecoRepHtml(tipo, cond, regiao, rows, frete) {
+// `regioes`: só com "Todas as regiões" -- uma coluna de preço por região (r.precos na mesma ordem)
+function buildRelatorioPrecoRepHtml(tipo, cond, regiao, rows, frete, regioes) {
+  const colunasPreco = regioes || ["Preço"];
+  const larguras = regioes ? [13, 19, 7, ...regioes.map(() => 12.5)] : null;
+  const totalLarg = larguras ? larguras.reduce((a, b) => a + b, 0) : 0;
+  const colgroupHtml = larguras ? `<colgroup>${larguras.map(l => `<col style="width:${(l / totalLarg * 100).toFixed(2)}%">`).join("")}</colgroup>` : "";
   const tbodyHtml = rows.length
     ? rows.map(r => `
         <tr>
           <td>${escapeHtml(r.codigo)}</td>
           <td>${escapeHtml(r.medida)}</td>
           <td class="num">${fmt(r.saldo)}</td>
-          <td class="num">${formatMoney(r.preco)}</td>
+          ${(regioes ? r.precos : [r.preco]).map(v => `<td class="num">${v === null ? "—" : formatMoney(v)}</td>`).join("")}
         </tr>
       `).join("")
-    : `<tr><td colspan="4" style="text-align:center;color:#888;">Nenhum produto encontrado.</td></tr>`;
+    : `<tr><td colspan="${3 + colunasPreco.length}" style="text-align:center;color:#888;">Nenhum produto encontrado.</td></tr>`;
 
   const summaryHtml = [
     { label: "Tabela de frete", value: frete },
     { label: "Tipo de cliente", value: TIPO_CLIENTE_LABEL[tipo] || tipo },
     { label: "Parcelamento", value: cond },
-    { label: "Região", value: regiao },
+    { label: "Região", value: regioes ? "Todas" : regiao },
     { label: "Produtos incluídos", value: String(rows.length), total: true }
   ].map(s => `
     <div class="print-report-summary-row ${s.total ? "total" : ""}">
@@ -2272,8 +2277,9 @@ function buildRelatorioPrecoRepHtml(tipo, cond, regiao, rows, frete) {
           <div class="print-report-sub">Gerado em ${formatDateBR(todayISO())} às ${new Date().toLocaleTimeString("pt-BR")}</div>
         </div>
       </div>
-      <table class="print-report-table">
-        <thead><tr><th>Código</th><th>Medida</th><th style="text-align:right;">Quantidade</th><th style="text-align:right;">Preço</th></tr></thead>
+      <table class="print-report-table${regioes ? " fixed" : ""}">
+        ${colgroupHtml}
+        <thead><tr><th>Código</th><th>Medida</th><th style="text-align:right;">${regioes ? "Qtd" : "Quantidade"}</th>${colunasPreco.map(c => `<th style="text-align:right;">${escapeHtml(c)}</th>`).join("")}</tr></thead>
         <tbody>${tbodyHtml}</tbody>
       </table>
       <div class="print-report-summary">${summaryHtml}</div>
@@ -2295,14 +2301,19 @@ function gerarRelatorioPrecoRep() {
 
   // mesma base do Catálogo (situação/estoque já aplicadas) -- só
   // fica quem tem preço cadastrado pra essa combinação exata.
+  const regioes = regiao === "TODAS" ? (tipo === "INDUSTRIA" ? CATALOGO_REGIOES_INDUSTRIA : CATALOGO_REGIOES) : null;
   const rows = catalogoProdutosVisiveisRep("", "")
-    .map(p => ({ codigo: p.codigo, medida: p.medida, saldo: computeSaldoProduto(p.codigo), preco: getPrecoProdutoRep(p.codigo, regiao, tipo, cond, frete) }))
-    .filter(r => r.preco !== null)
+    .map(p => ({
+      codigo: p.codigo, medida: p.medida, saldo: computeSaldoProduto(p.codigo),
+      preco: regioes ? null : getPrecoProdutoRep(p.codigo, regiao, tipo, cond, frete),
+      precos: regioes ? regioes.map(r => getPrecoProdutoRep(p.codigo, r, tipo, cond, frete)) : null
+    }))
+    .filter(r => regioes ? r.precos.some(v => v !== null) : r.preco !== null)
     .sort((a, b) => a.codigo.localeCompare(b.codigo));
 
   document.body.style.zoom = "1";
   document.body.classList.add("imprimindo-doc");
-  document.getElementById("reportPrintArea").innerHTML = buildRelatorioPrecoRepHtml(tipo, cond, regiao, rows, frete);
+  document.getElementById("reportPrintArea").innerHTML = buildRelatorioPrecoRepHtml(tipo, cond, regiao, rows, frete, regioes);
   window.addEventListener("afterprint", limparImpressaoRelatorioPrecoRep, { once: true });
   window.print();
 }
