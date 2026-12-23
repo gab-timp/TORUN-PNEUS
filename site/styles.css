@@ -3147,3 +3147,20 @@ tr.lim-cred-solic td{background:var(--tint-orange);}
 #view-limitecredito table th{white-space:normal; vertical-align:bottom;}
 #view-limitecredito table th.num, #view-limitecredito table td.num{white-space:nowrap;}
 #view-limitecredito table th.num{white-space:normal;}
+
+/* pedido com mais de uma forma de pagamento (pagamento-dividido.js) */
+.pg{margin:14px 0;}
+.pg-titulo{font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); margin-bottom:6px;}
+.pg-linha{display:grid; grid-template-columns:minmax(130px,1fr) 150px minmax(130px,1fr) 34px; gap:8px; margin-bottom:8px; align-items:center;}
+.pg-linha > *{min-width:0;}
+.pg-linha select, .pg-linha input{width:100%; border:1px solid var(--line); border-radius:7px; padding:9px 10px; font-size:13.5px; background:var(--surface); color:var(--ink); outline:none;}
+.pg-linha .pg-valor{font-family:'Space Mono',monospace;}
+.pg-linha input:disabled{opacity:.55;}
+.pg-cab{margin-bottom:4px;}
+.pg-cab span{font-size:11px; color:var(--ink-soft);}
+.pg .pg-resumo{display:none;}
+@media (max-width:640px){
+  .pg-linha{grid-template-columns:1fr 1fr 34px; grid-auto-flow:row dense;}
+  .pg-linha .pg-parc{grid-column:1 / 3;}
+  .pg-cab{display:none;}
+}

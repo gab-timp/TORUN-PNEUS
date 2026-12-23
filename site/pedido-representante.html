@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=141">
+<link rel="stylesheet" href="styles.css?v=220">
 <link rel="stylesheet" href="usuarios.css?v=6">
 <link rel="stylesheet" href="maiusculo-visual.css?v=2">
 <link rel="stylesheet" href="pedido-representante.css?v=38">
@@ -196,23 +196,7 @@
           </div>
           <div class="rep-doc-cliente-condicoes">
             <div class="field"><label>Frete</label><select id="repFrete"><option value="">Selecione…</option><option value="CIF">CIF</option><option value="FOB">FOB</option></select></div>
-            <div class="field"><label>Condição de pagamento</label><select id="repFormaPagamento"><option value="">Selecione…</option><option value="PIX">PIX</option><option value="DINHEIRO">Dinheiro</option><option value="CARTÃO">Cartão</option><option value="BOLETO">Boleto</option></select></div>
           </div>
-        </div>
-
-        <div class="rep-credito" id="repCredito" role="status" aria-live="polite" style="display:none;">
-          <div class="rep-credito-topo">
-            <b>Crédito para boleto</b>
-            <span class="status-pill" id="repCreditoSelo"></span>
-          </div>
-          <div class="rep-credito-nums" id="repCreditoNums"></div>
-          <div class="rep-credito-barra" id="repCreditoBarra" style="display:none;"></div>
-          <div class="rep-credito-legenda" id="repCreditoLegenda" style="display:none;">
-            <span style="--c:var(--ink-soft)">Em aberto e pedidos já lançados</span>
-            <span style="--c:var(--orange)">Este pedido</span>
-            <span style="--c:var(--danger-border)">Passa do limite</span>
-          </div>
-          <div class="rep-credito-msg" id="repCreditoMsg"></div>
         </div>
       </div>
 
@@ -241,10 +225,6 @@
               <option value="">Selecione…</option>
             </select>
           </div>
-          <div class="field">
-            <label>Condição de parcelamento</label>
-            <input type="text" id="repCondicaoParcelamento" placeholder="Ex.: 20/40/60">
-          </div>
           <div class="note">Escolha o <b>frete</b> (CIF ou FOB), a região, o tipo de cliente e o parcelamento pra completar o valor unitário ao selecionar um produto — CIF e FOB têm tabelas de preço diferentes.</div>
         </div>
         <div class="rep-itens-table-wrap">
@@ -271,6 +251,22 @@
           <b id="repTotalGeral">R$ 0,00</b>
         </div>
         <div id="repPesoCub"></div>
+
+        <div id="repPagamento"></div>
+        <div class="rep-credito" id="repCredito" role="status" aria-live="polite" style="display:none;">
+          <div class="rep-credito-topo">
+            <b>Crédito para boleto</b>
+            <span class="status-pill" id="repCreditoSelo"></span>
+          </div>
+          <div class="rep-credito-nums" id="repCreditoNums"></div>
+          <div class="rep-credito-barra" id="repCreditoBarra" style="display:none;"></div>
+          <div class="rep-credito-legenda" id="repCreditoLegenda" style="display:none;">
+            <span style="--c:var(--ink-soft)">Em aberto e pedidos já lançados</span>
+            <span style="--c:var(--orange)">Este pedido</span>
+            <span style="--c:var(--danger-border)">Passa do limite</span>
+          </div>
+          <div class="rep-credito-msg" id="repCreditoMsg"></div>
+        </div>
 
         <div class="rep-doc-obs-grid">
           <div class="field"><label>Observações para o pedido</label><textarea id="repObs" rows="2"></textarea></div>
@@ -1032,6 +1028,7 @@
 <script src="esc-fechar.js?v=1"></script>
 <script src="avisos-sistema.js?v=3"></script>
 <script src="seletor-padrao.js?v=2"></script>
-<script src="pedido-representante.js?v=104"></script>
+<script src="pagamento-dividido.js?v=1"></script>
+<script src="pedido-representante.js?v=105"></script>
 </body>
 </html>

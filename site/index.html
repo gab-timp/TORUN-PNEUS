@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=219">
+<link rel="stylesheet" href="styles.css?v=220">
 <link rel="stylesheet" href="semvenda.css?v=57">
 <link rel="stylesheet" href="crm.css?v=51">
 <link rel="stylesheet" href="usuarios.css?v=24">
@@ -5607,17 +5607,12 @@
           <div class="field"><label>Tabela de preço — Região</label><select id="pedTabelaRegiao" class="write-ui"></select></div>
           <div class="field"><label>Tipo de cliente</label><select id="pedTabelaTipoCliente" class="write-ui"></select></div>
           <div class="field"><label>Parcelamento da tabela</label><select id="pedTabelaCondicao" class="write-ui"></select></div>
-          <div class="field"><label>Condição de parcelamento</label><input type="text" id="pedCondicaoParcelamento" class="write-ui" placeholder="Ex.: 20/40/60"></div>
         </div>
       </div>
 
+      <div id="pedFormaPagamentoBox" class="write-ui"><div id="pedPagamento"></div></div>
+
       <div class="form-row">
-        <div class="field" id="pedFormaPagamentoBox">
-           <label>Condição de pagamento (opcional)</label>
-           <select id="pedFormaPagamento" class="write-ui">
-             <option value="">Selecione…</option><option value="PIX">PIX</option><option value="DINHEIRO">Dinheiro</option><option value="CARTÃO">Cartão</option><option value="BOLETO">Boleto</option>
-           </select>
-              </div>
         <div class="field">
           <label>Parcelas (opcional)</label>
           <input type="text" id="pedCondicaoPagamento" class="write-ui" placeholder="Ex: 3X">
@@ -5979,6 +5974,7 @@
 <script src="listas-opcoes.js?v=9"></script>
 <script src="usuarios.js?v=29"></script>
 <script src="permissoes.js?v=1"></script>
-<script src="app.js?v=364"></script>
+<script src="pagamento-dividido.js?v=1"></script>
+<script src="app.js?v=365"></script>
 </body>
 </html>

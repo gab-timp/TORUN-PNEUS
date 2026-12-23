@@ -2603,8 +2603,12 @@ function recalcularTotais() {
     codigo: tr.querySelector(".rep-item-produto").value, quantidade: parseFloat(tr.querySelector(".rep-item-qtd").value) || 0
   })));
   totalFormularioRep = total;
+  if (pagamentoRep) pagamentoRep.atualizar();
   atualizarPainelCreditoRep();
 }
+
+let pagamentoRep = null; // bloco de formas de pagamento do formulário (pagamento-dividido.js)
+function valorBoletoFormRep() { return pagamentoRep ? pagamentoRep.valorBoleto() : 0; }
 
 /* ---------------- crédito para boleto ---------------- */
 
@@ -2680,7 +2684,7 @@ async function carregarCreditoBoletoRep() {
   const seq = ++creditoBoletoSeq;
   creditoBoletoCarregando = true;
   atualizarPainelCreditoRep();
-  const r = await buscarCreditoBoletoRep(nome, null, totalFormularioRep);
+  const r = await buscarCreditoBoletoRep(nome, null, valorBoletoFormRep());
   if (seq !== creditoBoletoSeq) return;
   creditoBoletoCarregando = false;
   creditoBoletoRep = { cliente: nome, ...r };
@@ -2694,7 +2698,7 @@ function agendarReconsultaCreditoRep() {
     if (!clienteAtual || creditoBoletoCarregando) return;
     const nome = clienteAtual.nome, seq = ++creditoBoletoSeq;
     creditoBoletoCarregando = true;
-    const r = await buscarCreditoBoletoRep(nome, null, totalFormularioRep);
+    const r = await buscarCreditoBoletoRep(nome, null, valorBoletoFormRep());
     creditoBoletoCarregando = false;
     if (seq !== creditoBoletoSeq || !clienteAtual || clienteAtual.nome !== nome) return;
     creditoBoletoRep = { cliente: nome, ...r };
@@ -2706,8 +2710,7 @@ function atualizarPainelCreditoRep() {
   const box = document.getElementById("repCredito");
   const btn = document.getElementById("btnGerarPropostaRep");
   if (!box || !btn) return;
-  const forma = document.getElementById("repFormaPagamento").value;
-  if (!clienteAtual || !ehBoletoRep(forma)) {
+  if (!clienteAtual || !pagamentoRep || !pagamentoRep.temBoleto()) {
     box.style.display = "none";
     btn.disabled = false;
     return;
@@ -2739,10 +2742,11 @@ function atualizarPainelCreditoRep() {
   }
 
   const d = creditoBoletoRep.dados;
+  const valorNoBoleto = valorBoletoFormRep();
   // cliente de outro representante: o banco não manda os valores, então o "acima" vale pro total enviado;
   // se o total mudou desde a consulta, consulta de novo (sem piscar a tela)
-  if (!d.meu_cliente && Math.abs((d.valor || 0) - totalFormularioRep) > 0.004) agendarReconsultaCreditoRep();
-  const av = avaliarCreditoBoletoRep(d, totalFormularioRep);
+  if (!d.meu_cliente && Math.abs((d.valor || 0) - valorNoBoleto) > 0.004) agendarReconsultaCreditoRep();
+  const av = avaliarCreditoBoletoRep(d, valorNoBoleto);
   const comprometido = (d.em_aberto || 0) + (d.pedidos_nao_faturados || 0);
   if (d.meu_cliente) {
     nums.innerHTML = [
@@ -2758,8 +2762,8 @@ function atualizarPainelCreditoRep() {
   if (d.meu_cliente && !d.sem_limite && d.limite > 0) {
     const pUsado = Math.min(100, Math.max(0, comprometido) / d.limite * 100);
     const resto = 100 - pUsado;
-    const pPedido = Math.min(resto, totalFormularioRep / d.limite * 100);
-    const pEstouro = Math.min(100, Math.max(0, totalFormularioRep / d.limite * 100 - resto));
+    const pPedido = Math.min(resto, valorNoBoleto / d.limite * 100);
+    const pEstouro = Math.min(100, Math.max(0, valorNoBoleto / d.limite * 100 - resto));
     barra.innerHTML = `<i style="width:${pUsado}%; background:var(--ink-soft);"></i><i style="width:${pPedido}%; background:var(--orange);"></i>`
       + (pEstouro ? `<i style="width:${pEstouro}%; background:var(--danger-border);"></i>` : "");
     barra.style.display = "flex"; legenda.style.display = "flex";
@@ -2781,7 +2785,7 @@ function atualizarPainelCreditoRep() {
     msg.innerHTML = ehPedido && !d.meu_cliente
       ? "O boleto está dentro do limite deste cliente."
       : ehPedido
-      ? `Ao lançar, ${formatMoney(totalFormularioRep)} ficam comprometidos no limite do cliente. Sobram ${formatMoney(d.disponivel - totalFormularioRep)}.`
+      ? `Ao lançar, ${formatMoney(valorNoBoleto)} ficam comprometidos no limite do cliente. Sobram ${formatMoney(d.disponivel - valorNoBoleto)}.`
       : "Proposta não consome limite. O boleto é conferido de novo quando você confirma a venda.";
   }
   btn.disabled = ehPedido && !!(av && av.bloqueia);
@@ -3156,7 +3160,7 @@ function buildPedidoPrintHtml(pedido) {
       <div class="ficha-foot">
         <div class="ficha-terms">
           <div class="ficha-term"><span>Parcelamento</span><b>${escapeHtml(pedido.condicao_pagamento || "—")}</b></div>
-          <div class="ficha-term"><span>Condição de pagamento</span><b>${escapeHtml(pedido.forma_pagamento || "—")}</b></div>
+          <div class="ficha-term"><span>Condição de pagamento</span><b>${PagamentoDividido.html(pedido.forma_pagamento, pedido.divisao_pagamento)}</b></div>
           <div class="ficha-term"><span>Condição de parcelamento</span><b>${escapeHtml(pedido.condicao_parcelamento || "—")}</b></div>
           ${tabelaPreco ? `<div class="ficha-term"><span>Tabela</span><b>${escapeHtml(tabelaPreco)}</b></div>` : ""}
         </div>
@@ -3265,6 +3269,7 @@ function resetFormularioRep() {
   document.getElementById("repDataPedido").textContent = formatDateBR(todayISO());
   aplicarTextosModoRep();
   creditoBoletoRep = null; totalFormularioRep = 0;
+  if (pagamentoRep) pagamentoRep.definir("", "", null);
   atualizarPainelCreditoRep();
 }
 
@@ -3304,16 +3309,9 @@ function iniciarEdicaoPropostaRep(id) {
   document.getElementById("repDataPedido").textContent = formatDateBR(e.data);
 
   document.getElementById("repFrete").value = e.condicao_frete || "";
-  const selForma = document.getElementById("repFormaPagamento");
-  // valor antigo em texto livre (ex.: "20/40/60") continua aparecendo como está, até alguém trocar
-  if (e.forma_pagamento && ![...selForma.options].some(o => o.value === e.forma_pagamento)) {
-    selForma.add(new Option(e.forma_pagamento, e.forma_pagamento));
-  }
-  selForma.value = e.forma_pagamento || "";
   document.getElementById("repCatalogoRegiao").value = e.tabela_preco_regiao || "";
   document.getElementById("repCatalogoTipoCliente").value = e.tabela_preco_tipo_cliente || "";
   document.getElementById("repCatalogoCondicao").value = e.tabela_preco_condicao || "";
-  document.getElementById("repCondicaoParcelamento").value = e.condicao_parcelamento || "";
   document.getElementById("repObs").value = e.obs || "";
   document.getElementById("repObsImpressaoNF").value = e.obs_impressao_nf || "";
 
@@ -3335,6 +3333,8 @@ function iniciarEdicaoPropostaRep(id) {
   if (!tbody.children.length) tbody.appendChild(createItemRowRep());
   updateRemoveVisibilityRep();
   recalcularTotais();
+  pagamentoRep.definir(e.forma_pagamento || "", e.condicao_parcelamento || "", e.divisao_pagamento);
+  atualizarPainelCreditoRep();
   // proposta feita a partir de uma reserva: o limite é o saldo da reserva mais o que esta própria proposta já usa
   const prevDaReserva = e.previsao_id ? previsoes.find(x => x.id === e.previsao_id) : null;
   reservaAtualRep = null;
@@ -3369,13 +3369,17 @@ async function salvarEdicaoPropostaRep(itens) {
     return;
   }
   const ehPedidoNegado = e.etapa !== "PRE_VENDA";
+  const pag = pagamentoRep.ler();
+  if (pag.erro) { toast(pag.erro, 6000); return; }
   const btn = document.getElementById("btnGerarPropostaRep");
   btn.disabled = true;
   const patch = {
     condicao_frete: document.getElementById("repFrete").value.trim() || null,
     condicao_pagamento: document.getElementById("repCatalogoCondicao").value || null,
-    forma_pagamento: document.getElementById("repFormaPagamento").value.trim() || null,
-    condicao_parcelamento: document.getElementById("repCondicaoParcelamento").value.trim() || null,
+    forma_pagamento: pag.forma_pagamento,
+    condicao_parcelamento: pag.condicao_parcelamento,
+    // a coluna só vai quando há divisão (ou havia): pedido de uma forma não depende do SQL novo
+    ...(pag.divisao || e.divisao_pagamento ? { divisao_pagamento: pag.divisao } : {}),
     obs: document.getElementById("repObs").value.trim() || null,
     obs_impressao_nf: document.getElementById("repObsImpressaoNF").value.trim() || null,
     itens,
@@ -3455,9 +3459,15 @@ function initForm() {
   });
   initAnexosPedidoRep();
   initAnaliseCreditoClienteRep();
-  document.getElementById("repFormaPagamento").addEventListener("change", () => {
-    creditoBoletoRep = null; // escolheu boleto de novo: confere o crédito na hora, sem usar número velho
-    atualizarPainelCreditoRep();
+  let tinhaBoleto = false;
+  pagamentoRep = PagamentoDividido.criar(document.getElementById("repPagamento"), {
+    total: () => totalFormularioRep,
+    aoMudar: () => {
+      // escolheu boleto de novo: confere o crédito na hora, sem usar número velho
+      if (pagamentoRep.temBoleto() && !tinhaBoleto) creditoBoletoRep = null;
+      tinhaBoleto = pagamentoRep.temBoleto();
+      atualizarPainelCreditoRep();
+    }
   });
   document.getElementById("repCredito").addEventListener("click", (e) => {
     if (e.target.closest("#btnCreditoTentarRep")) { creditoBoletoRep = null; atualizarPainelCreditoRep(); }
@@ -3515,11 +3525,17 @@ async function salvarPedidoRep() {
     return;
   }
   if (editandoPropostaId) { await salvarEdicaoPropostaRep(itens); return; }
+  const pag = pagamentoRep.ler();
+  if (pag.erro) {
+    document.getElementById("repPagamento").scrollIntoView({ block: "center", behavior: "smooth" });
+    toast(pag.erro, 6000);
+    return;
+  }
   const ehPedidoDireto = repModoForm === "pedido";
   // Trava de crédito: boleto só passa com limite liberado, análise em dia e valor dentro do disponível.
   // Confere de novo agora (número fresco do banco), não confia no painel; o banco também barra ao gravar.
-  if (ehPedidoDireto && ehBoletoRep(document.getElementById("repFormaPagamento").value)) {
-    const totalPedido = itens.reduce((a, it) => a + it.valorTotal, 0);
+  if (ehPedidoDireto && ehBoletoRep(pag.forma_pagamento)) {
+    const totalPedido = PagamentoDividido.valorBoleto(pag.forma_pagamento, pag.divisao, itens.reduce((a, it) => a + it.valorTotal, 0));
     const r = await buscarCreditoBoletoRep(clienteAtual.nome, null, totalPedido);
     creditoBoletoRep = { cliente: clienteAtual.nome, ...r };
     atualizarPainelCreditoRep();
@@ -3564,8 +3580,9 @@ async function salvarPedidoRep() {
     // direto da "Tabela de preço — Condição de pagamento" dos Itens do
     // pedido, pra não perguntar a mesma coisa duas vezes com nomes parecidos.
     condicao_pagamento: document.getElementById("repCatalogoCondicao").value || null,
-    forma_pagamento: document.getElementById("repFormaPagamento").value.trim() || null,
-    condicao_parcelamento: document.getElementById("repCondicaoParcelamento").value.trim() || null,
+    forma_pagamento: pag.forma_pagamento,
+    condicao_parcelamento: pag.condicao_parcelamento,
+    ...(pag.divisao ? { divisao_pagamento: pag.divisao } : {}),
     obs: document.getElementById("repObs").value.trim() || null,
     obs_impressao_nf: document.getElementById("repObsImpressaoNF").value.trim() || null,
     itens,
@@ -4292,9 +4309,9 @@ function abrirDetalheEntregaRep(id) {
   ].map(([lbl, val]) => `<div><label>${lbl}</label><div class="rep-readonly">${escapeHtml(val || "—")}</div></div>`).join("")
     + `<div style="grid-column:1/-1;"><div class="tab-pag-bloco" style="margin-bottom:0;"><div class="tab-pag-head">Tabela e pagamento</div><div class="tab-pag-grid">${
       [["Região", e.tabela_preco_regiao], ["Tipo de cliente", TIPO_CLIENTE_LABEL[e.tabela_preco_tipo_cliente]],
-       ["Parcelamento da tabela", e.tabela_preco_condicao], ["Condição de parcelamento", e.condicao_parcelamento],
-       ["Condição de pagamento", e.forma_pagamento]]
+       ["Parcelamento da tabela", e.tabela_preco_condicao], ["Condição de parcelamento", e.condicao_parcelamento]]
         .map(([lbl, val]) => `<div><label>${lbl}</label><div class="tab-pag-valor">${escapeHtml(val || "—")}</div></div>`).join("")
+      + `<div><label>Condição de pagamento</label><div class="tab-pag-valor">${PagamentoDividido.html(e.forma_pagamento, e.divisao_pagamento)}</div></div>`
     }</div></div></div>`;
 
   const itens = e.itens || [];
@@ -5440,7 +5457,7 @@ async function confirmarVendaRep(id) {
   }
   // proposta com boleto: o crédito do cliente é conferido agora, que é quando ela passa a consumir limite
   if (ehBoletoRep(pedido.forma_pagamento)) {
-    const totalProposta = totalItensRep(pedido);
+    const totalProposta = PagamentoDividido.valorBoleto(pedido.forma_pagamento, pedido.divisao_pagamento, totalItensRep(pedido));
     const r = await buscarCreditoBoletoRep(pedido.cliente, pedido.id, totalProposta);
     if (r.erro) { toast("Não consegui conferir o crédito do cliente para o boleto. Tente de novo.", 7000); return; }
     const av = avaliarCreditoBoletoRep(r.dados, totalProposta);

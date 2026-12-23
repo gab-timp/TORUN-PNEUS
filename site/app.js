@@ -582,7 +582,9 @@ function entregaToRow(e) {
     reserva: !!e.reserva, reserva_status: e.reservaStatus || null, reserva_expira_em: e.reservaExpiraEm || null,
     tabela_preco_regiao: e.tabelaPrecoRegiao || null, tabela_preco_condicao: e.tabelaPrecoCondicao || null,
     tabela_preco_tipo_cliente: e.tabelaPrecoTipoCliente || null,
-    condicao_parcelamento: e.condicaoParcelamento || null
+    condicao_parcelamento: e.condicaoParcelamento || null,
+    // só quando a coluna existe no banco (veio na leitura) ou há divisão a gravar
+    ...(e.divisaoPagamento !== undefined ? { divisao_pagamento: e.divisaoPagamento } : {})
   };
 }
 function entregaFromRow(r) {
@@ -599,6 +601,7 @@ function entregaFromRow(r) {
     tabelaPrecoRegiao: r.tabela_preco_regiao || "", tabelaPrecoCondicao: r.tabela_preco_condicao || "",
     tabelaPrecoTipoCliente: r.tabela_preco_tipo_cliente || "",
     condicaoParcelamento: r.condicao_parcelamento || "",
+    divisaoPagamento: r.divisao_pagamento,
     cancelado: !!r.cancelado, canceladoMotivo: r.cancelado_motivo || "",
     canceladoEm: r.cancelado_em || null, canceladoPor: r.cancelado_por || null,
     previsaoId: r.previsao_id || null, createdBy: r.created_by || null,
@@ -5295,7 +5298,7 @@ function cardEntregaHtml(e, etapa, saldoDe) {
     qtdBaixo ? `${itensTxt(qtdBaixo)} ${qtdBaixo > 1 ? "ficam" : "fica"} com estoque baixo` : ""
   ].filter(Boolean).join(" · ");
 
-  const pagamento = e.formaPagamento || e.condicaoPagamento || e.tabelaPrecoCondicao || "";
+  const pagamento = (PagamentoDividido.dividido(e.divisaoPagamento) ? e.divisaoPagamento.map(p => p.forma_pagamento).join(" + ") : e.formaPagamento) || e.condicaoPagamento || e.tabelaPrecoCondicao || "";
   const frete = e.transportadora || e.condicaoFrete || "";
   const local = e.destino ? `📍 ${escapeHtml(e.destino)}` : "";
   const temTabela = e.tabelaPrecoRegiao || e.tabelaPrecoTipoCliente || e.tabelaPrecoCondicao || e.condicaoParcelamento;
@@ -5479,7 +5482,39 @@ function preencherTabelaPagamentoPedido(e) {
   monta("pedTabelaRegiao", CATALOGO_REGIOES_FILTRO.map(r => [r, r]), e && e.tabelaPrecoRegiao);
   monta("pedTabelaTipoCliente", TIPO_CLIENTE_OPCOES.map(t => [t, TIPO_CLIENTE_LABEL[t]]), e && e.tabelaPrecoTipoCliente);
   monta("pedTabelaCondicao", CATALOGO_CONDICOES.map(c => [c, c]), e && e.tabelaPrecoCondicao);
-  document.getElementById("pedCondicaoParcelamento").value = (e && e.condicaoParcelamento) || "";
+}
+
+let pagamentoPedidoModal = null;
+function blocoPagamentoPedido() {
+  if (!pagamentoPedidoModal) {
+    const form = document.getElementById("formPedido");
+    pagamentoPedidoModal = PagamentoDividido.criar(document.getElementById("pedPagamento"), {
+      titulo: "Condição de pagamento (opcional)", total: totalPedidoModal
+    });
+    // quantidade ou medida mudou: o total das formas é conferido de novo
+    const conferir = ev => { if (ev.target.closest("#pedItens")) pagamentoPedidoModal.atualizar(); };
+    form.addEventListener("input", conferir);
+    form.addEventListener("change", conferir);
+    form.addEventListener("click", ev => { if (ev.target.closest("#pedItens .item-remove")) setTimeout(pagamentoPedidoModal.atualizar, 0); });
+  }
+  return pagamentoPedidoModal;
+}
+
+// total do pedido aberto na janela, com os valores dos itens originais (mesma conta do salvar)
+function totalPedidoModal() {
+  const originais = editingPedidoId ? [...((state.entregas.find(x => x.id === editingPedidoId) || {}).itens || [])] : [];
+  let total = 0;
+  document.querySelectorAll("#pedItens .item-row").forEach(row => {
+    const codigo = row.querySelector(".item-produto").value;
+    const qtd = parseInt(row.querySelector(".item-qtd").value, 10) || 0;
+    const i = originais.findIndex(it => it.codigo === codigo);
+    if (i === -1) return;
+    const [o] = originais.splice(i, 1);
+    total += o.valorUnitario != null && qtd !== o.quantidade
+      ? qtd * o.valorUnitario * (1 - (o.desconto || 0) / 100)
+      : Number(o.valorTotal) || (Number(o.quantidade) * Number(o.valorUnitario)) || 0;
+  });
+  return Math.round(total * 100) / 100;
 }
 
 function openPedidoModal(id) {
@@ -5536,13 +5571,9 @@ function openPedidoModal(id) {
       totalEl.style.display = "none";
     }
 
-    // valor antigo em texto livre continua aparecendo como está, até alguém trocar
-    const selFormaPed = document.getElementById("pedFormaPagamento");
-    if (e.formaPagamento && ![...selFormaPed.options].some(o => o.value === e.formaPagamento)) {
-      selFormaPed.add(new Option(e.formaPagamento, e.formaPagamento));
-    }
-    selFormaPed.value = e.formaPagamento || "";
     preencherTabelaPagamentoPedido(e);
+    document.getElementById("pedFormaPagamentoBox").style.display = "";
+    blocoPagamentoPedido().definir(e.formaPagamento, e.condicaoParcelamento, e.divisaoPagamento);
     document.getElementById("pedCondicaoPagamento").value = e.condicaoPagamento || "";
     document.getElementById("pedPrazoPagamento").value = e.prazoPagamento || "";
 
@@ -5561,6 +5592,7 @@ function openPedidoModal(id) {
     document.getElementById("pedPesoCubagem").innerHTML = "";
     document.getElementById("pedFormaPagamentoBox").style.display = "none";
     preencherTabelaPagamentoPedido(null);
+    blocoPagamentoPedido().definir("", "", null);
     editingPedidoCteStatus = "aguardando";
     renderCteToggle();
     document.getElementById("btnExcluirPedido").style.display = "none";
@@ -6125,6 +6157,11 @@ function initEntregas() {
       }
     }
 
+    const pag = blocoPagamentoPedido().ler();
+    // pedido novo não mostra o bloco de pagamento, então não há o que conferir
+    if (editingPedidoId && pag.erro) { toast(pag.erro, 6000); return; }
+    const pedidoAtual = editingPedidoId ? state.entregas.find(x => x.id === editingPedidoId) : null;
+
     const dados = {
       numeroNF: document.getElementById("pedNF").value.trim(),
       numeroPedido: document.getElementById("pedNumero").value.trim(),
@@ -6139,13 +6176,14 @@ function initEntregas() {
       dataEntrega: document.getElementById("pedDataEntrega").value || null,
       cteStatus: editingPedidoCteStatus,
       obs: document.getElementById("pedObs").value.trim(),
-      formaPagamento: document.getElementById("pedFormaPagamento").value.trim(),
+      formaPagamento: pag.forma_pagamento || "",
+      ...(pag.divisao || (pedidoAtual && pedidoAtual.divisaoPagamento) ? { divisaoPagamento: pag.divisao } : {}),
       condicaoPagamento: document.getElementById("pedCondicaoPagamento").value.trim(),
       prazoPagamento: document.getElementById("pedPrazoPagamento").value.trim(),
       tabelaPrecoRegiao: document.getElementById("pedTabelaRegiao").value,
       tabelaPrecoTipoCliente: document.getElementById("pedTabelaTipoCliente").value,
       tabelaPrecoCondicao: document.getElementById("pedTabelaCondicao").value,
-      condicaoParcelamento: document.getElementById("pedCondicaoParcelamento").value.trim()
+      condicaoParcelamento: pag.condicao_parcelamento || ""
     };
 
     // documento_cliente não tem campo próprio na tela (só o portal do representante preenche
@@ -8586,11 +8624,11 @@ function pedidosBoletoNaoFaturadosDoCliente(vendasDoCliente, entregasDoCliente) 
     .filter(e => !e.cancelado
       && !["PRE_VENDA", "DECLINADA", "FINALIZADOS", "FINANCEIRO"].includes(e.etapa)
       && e.creditoStatus !== "negado" // crédito negado devolve o valor ao limite (sql/credito_analise_pedido.sql)
-      && /^BOLETO/i.test(String(e.formaPagamento || "").trim())
+      && (/^BOLETO/i.test(String(e.formaPagamento || "").trim()) || PagamentoDividido.dividido(e.divisaoPagamento))
       && !nfs.has(soDigitosSemZeros(e.numeroNF))
       && !peds.has(soDigitosSemZeros(e.numeroPedido)))
-    .reduce((a, e) => a + (e.itens || []).reduce((s, it) =>
-      s + (Number(it.valorTotal) || (Number(it.quantidade) * Number(it.valorUnitario)) || 0), 0), 0);
+    .reduce((a, e) => a + PagamentoDividido.valorBoleto(e.formaPagamento, e.divisaoPagamento, (e.itens || []).reduce((s, it) =>
+      s + (Number(it.valorTotal) || (Number(it.quantidade) * Number(it.valorUnitario)) || 0), 0)), 0);
 }
 
 function getClienteStats(nome) {
@@ -11981,6 +12019,16 @@ function initForms() {
       preenchidos.push("valor");
     }
     const selForma = document.getElementById("venFormaPagamento");
+    // pedido com mais de uma forma: a venda já abre a divisão preenchida
+    if (PagamentoDividido.dividido(ped.divisaoPagamento) && !selForma.value && !document.getElementById("venDividirPagamento").checked) {
+      const caixa = document.getElementById("venDividirPagamento");
+      const lista = document.getElementById("venDivisaoLista");
+      lista.innerHTML = "";
+      ped.divisaoPagamento.forEach(p => lista.appendChild(createDivisaoRow(p.forma_pagamento, p.valor)));
+      caixa.checked = true;
+      caixa.dispatchEvent(new Event("change", { bubbles: true }));
+      preenchidos.push("divisão do pagamento");
+    }
     if (!selForma.value && ped.formaPagamento && Array.from(selForma.options).some(o => o.value === ped.formaPagamento)) {
       selForma.value = ped.formaPagamento;
       selForma.dispatchEvent(new Event("change", { bubbles: true })); // abre parcelas etc.

@@ -1077,6 +1077,7 @@ grupo('crédito: pedido de boleto acima do disponível vai para análise (portal
 
 grupo('crédito: pedido negado devolve o valor ao limite (escritório)', () => {
   const { run } = contexto();
+  run(ler('pagamento-dividido.js'));
   run(funcao('app.js', 'soDigitosSemZeros') + '\n' + funcao('app.js', 'pedidosBoletoNaoFaturadosDoCliente'));
   const ped = (extra) => Object.assign({ cancelado: false, etapa: 'ANALISE_CREDITO', formaPagamento: 'BOLETO', numeroNF: '', numeroPedido: '1', itens: [{ valorTotal: 1000 }] }, extra);
   const soma = (lista) => run('pedidosBoletoNaoFaturadosDoCliente([],' + JSON.stringify(lista) + ')');
@@ -1084,6 +1085,17 @@ grupo('crédito: pedido negado devolve o valor ao limite (escritório)', () => {
   iguais(soma([ped({ creditoStatus: 'em_analise' })]), 1000, 'crédito: pedido marcado em_analise consome limite');
   iguais(soma([ped({ creditoStatus: 'negado', etapa: 'ENTRADA' })]), 0, 'crédito: pedido negado NÃO consome limite');
   iguais(soma([ped({ creditoStatus: 'aprovado', etapa: 'AUTORIZACAO_GERENCIA' })]), 1000, 'crédito: pedido aprovado continua consumindo limite');
+});
+
+grupo('pedido com mais de uma forma de pagamento', () => {
+  const { run } = contexto();
+  run(ler('pagamento-dividido.js'));
+  const boleto = (forma, divisao, total) => run('PagamentoDividido.valorBoleto(' + [forma, divisao, total].map(x => JSON.stringify(x)).join(',') + ')');
+  const div = [{ forma_pagamento: 'PIX', valor: 600 }, { forma_pagamento: 'BOLETO', valor: 400 }];
+  iguais(boleto('BOLETO', div, 1000), 400, 'pagamento: só a parte em boleto consome limite');
+  iguais(boleto('BOLETO', div, 1500), 1500, 'pagamento: divisão que não fecha com o total conta o pedido inteiro');
+  iguais(boleto('BOLETO', null, 1000), 1000, 'pagamento: forma única em boleto conta o total');
+  iguais(boleto('PIX', null, 1000), 0, 'pagamento: PIX não consome limite');
 });
 
 grupo('CRM: papel Administrador (quem registra ligação, quem lança faturamento, telas)', () => {
