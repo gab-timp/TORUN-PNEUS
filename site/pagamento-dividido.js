@@ -39,7 +39,8 @@ const PagamentoDividido = (function () {
     return l ? l.map(esc).join("<br>") : esc(forma || vazio || "—");
   };
 
-  // monta o bloco dentro de "caixa". opts.total() = total do pedido; opts.aoMudar() = a pessoa mexeu em algo
+  // monta o bloco dentro de "caixa". opts.total() = total do pedido; opts.aoMudar() = a pessoa mexeu em algo;
+  // opts.podeAdicionar() (opcional) = false esconde o "+ Adicionar forma": o que já está dividido continua ajustável
   function criar(caixa, opts) {
     caixa.classList.add("pg");
     caixa.innerHTML = `
@@ -57,6 +58,7 @@ const PagamentoDividido = (function () {
       parcelamento: l.querySelector(".pg-parc").value.trim()
     });
     const soma = () => centavos(linhas().reduce((a, l) => a + lerLinha(l).valor, 0));
+    const podeAdicionar = () => !opts.podeAdicionar || !!opts.podeAdicionar();
 
     function novaLinha(forma, valor, parcelamento) {
       const l = document.createElement("div");
@@ -75,6 +77,7 @@ const PagamentoDividido = (function () {
 
     function atualizar() {
       const ls = linhas(), unica = ls.length === 1, t = total();
+      caixa.querySelector(".pg-add").style.display = podeAdicionar() ? "" : "none";
       ls.forEach(l => {
         const forma = l.querySelector(".pg-forma").value, v = l.querySelector(".pg-valor"), p = l.querySelector(".pg-parc");
         p.disabled = aVista(forma);
@@ -119,6 +122,7 @@ const PagamentoDividido = (function () {
 
     caixa.addEventListener("click", e => {
       if (e.target.closest(".pg-add")) {
+        if (!podeAdicionar()) return;
         const resto = centavos(total() - (linhas().length > 1 ? soma() : 0));
         // a 1ª linha estava com o total: ao abrir a divisão ela é zerada pra pessoa dizer quanto vai em cada uma
         if (linhas().length === 1) linhas()[0].querySelector(".pg-valor").value = "";

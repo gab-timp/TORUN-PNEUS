@@ -28,6 +28,8 @@ let previsoes = [];
 // reserva de processo (sql/reserva_processo_representante.sql): só quem tem user_roles.pode_reservar_processos reserva.
 // reservaAtualRep != null = o formulário de proposta está preso a uma reserva ({previsaoId, numero, saldos: {codigo: saldo}}).
 let podeReservarProcessos = false;
+// pagamento em mais de uma forma (sql/pode_dividir_pagamento.sql): só quem tem user_roles.pode_dividir_pagamento
+let podeDividirPagamento = false;
 let reservaAtualRep = null;
 let abrindoReservaRep = false;
 let meusPreCadastros = [];
@@ -745,6 +747,11 @@ async function afterLogin() {
     const { data: permRes } = await sb.from("user_roles").select("pode_reservar_processos").eq("user_id", currentUser.id).maybeSingle();
     podeReservarProcessos = !!(permRes && permRes.pode_reservar_processos);
   } catch (_) { podeReservarProcessos = false; }
+  // idem para dividir o pagamento, em consulta própria para uma coluna que falte não derrubar a outra permissão
+  try {
+    const { data: permDiv } = await sb.from("user_roles").select("pode_dividir_pagamento").eq("user_id", currentUser.id).maybeSingle();
+    podeDividirPagamento = !!(permDiv && permDiv.pode_dividir_pagamento);
+  } catch (_) { podeDividirPagamento = false; }
   // botão "Trocar de sistema": só para quem tem outro sistema (login do escritório com portal, ou representante com o Sem Venda liberado)
   const temOutroSistema = roleData.role !== "representante" || !!(perfilExtra && perfilExtra.pode_acessar_sem_venda);
   document.getElementById("btnTrocarSistemaRep").style.display = temOutroSistema ? "" : "none";
@@ -3462,6 +3469,7 @@ function initForm() {
   let tinhaBoleto = false;
   pagamentoRep = PagamentoDividido.criar(document.getElementById("repPagamento"), {
     total: () => totalFormularioRep,
+    podeAdicionar: () => podeDividirPagamento,
     aoMudar: () => {
       // escolheu boleto de novo: confere o crédito na hora, sem usar número velho
       if (pagamentoRep.temBoleto() && !tinhaBoleto) creditoBoletoRep = null;

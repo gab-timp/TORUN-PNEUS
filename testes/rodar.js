@@ -628,7 +628,7 @@ grupo('telas e permissões (matriz da Administração)', () => {
     funcao('permissoes.js', 'prmContar'), funcao('permissoes.js', 'prmTextoBarra'), funcao('permissoes.js', 'prmTextoAviso')
   ].join('\n'));
   const base = { user_id: 'u1', nome: 'Ana', email: 'ana@x', role: 'editor', is_admin: false, pode_acessar_varejo: true, pode_acessar_sem_venda: false, pode_acessar_portal_representante: false,
-    pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_transferir_estoque: false, pode_reservar_processos: false, tipos_pneu_liberados: null, crm_papel: null, crm_sistema: null, crm_sistemas: null, crm_representante: null, visible_views: null };
+    pode_autorizar_gerencia: false, pode_exportar_backup: false, pode_transferir_estoque: false, pode_reservar_processos: false, pode_dividir_pagamento: false, tipos_pneu_liberados: null, crm_papel: null, crm_sistema: null, crm_sistemas: null, crm_representante: null, visible_views: null };
   const pessoa = (x) => Object.assign({}, base, x);
   ctx.colunas = new Set(Object.keys(base));
   ctx.nomeDe = (r) => r.nome;
@@ -636,7 +636,7 @@ grupo('telas e permissões (matriz da Administração)', () => {
   const plano = (lista, mud, colunas) => { ctx.lista = lista; ctx.mud = mud; if (colunas) ctx.colunas2 = colunas; return run('prmPlano(lista, mud, ' + (colunas ? 'colunas2' : 'colunas') + ')'); };
 
   // colunas da matriz
-  iguais(run('PRM_COLUNAS.map(c => c.campo)'), ['pode_acessar_varejo', 'pode_acessar_sem_venda', 'pode_acessar_portal_representante', 'pode_autorizar_gerencia', 'pode_exportar_backup', 'pode_transferir_estoque', 'pode_reservar_processos'], 'matriz: as 7 colunas, na ordem da tela');
+  iguais(run('PRM_COLUNAS.map(c => c.campo)'), ['pode_acessar_varejo', 'pode_acessar_sem_venda', 'pode_acessar_portal_representante', 'pode_autorizar_gerencia', 'pode_exportar_backup', 'pode_transferir_estoque', 'pode_reservar_processos', 'pode_dividir_pagamento'], 'matriz: as 8 colunas, na ordem da tela');
   // células travadas: as mesmas regras do Editar acesso
   iguais(celula(pessoa({ is_admin: true }), 'pode_acessar_sem_venda'), { marcado: true, travado: true, motivo: 'Administrador sempre acessa o Sem Venda.' }, 'matriz: administrador sempre acessa o Sem Venda (marcado e travado)');
   iguais(celula(pessoa({ is_admin: true }), 'pode_transferir_estoque').travado, true, 'matriz: administrador sempre pode transferir estoque (travado)');
@@ -647,6 +647,8 @@ grupo('telas e permissões (matriz da Administração)', () => {
   iguais(celula(pessoa(), 'pode_reservar_processos').travado, true, 'matriz: reservar processos travado para quem não usa o portal');
   iguais(celula(pessoa({ pode_acessar_portal_representante: true }), 'pode_reservar_processos').travado, false, 'matriz: reservar processos livre para quem usa o portal');
   iguais(celula(pessoa(), 'pode_reservar_processos', { u1: { pode_acessar_portal_representante: true } }).travado, false, 'matriz: ligar o portal destrava reservar processos na hora (antes de salvar)');
+  iguais(celula(pessoa(), 'pode_dividir_pagamento').travado, true, 'matriz: dividir pagamento travado para quem não usa o portal');
+  iguais(celula(pessoa({ role: 'representante' }), 'pode_dividir_pagamento'), { marcado: false, travado: false, motivo: '' }, 'matriz: representante começa sem dividir pagamento, e dá para ligar');
   ctx.colunas = new Set(Object.keys(base).filter(k => k !== 'pode_transferir_estoque'));
   iguais(celula(pessoa(), 'pode_transferir_estoque'), { marcado: false, travado: true, motivo: 'O banco ainda não tem esta coluna.' }, 'matriz: coluna que o banco ainda não tem fica travada');
   ctx.colunas = new Set(Object.keys(base));

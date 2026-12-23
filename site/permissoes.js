@@ -13,7 +13,8 @@ const PRM_COLUNAS = [
   { campo: "pode_autorizar_gerencia", rotulo: "Autorizar gerência" },
   { campo: "pode_exportar_backup", rotulo: "Exportar backup" },
   { campo: "pode_transferir_estoque", rotulo: "Transferir estoque" },
-  { campo: "pode_reservar_processos", rotulo: "Reservar processos" }
+  { campo: "pode_reservar_processos", rotulo: "Reservar processos" },
+  { campo: "pode_dividir_pagamento", rotulo: "Dividir pagamento" }
 ];
 
 // mudancas: { user_id: { campo: valor novo } }, só o que difere do que está salvo
@@ -33,7 +34,7 @@ function prmCelula(row, campo, colunas, ef) {
   if (campo === "pode_acessar_sem_venda" && row.is_admin) return { marcado: true, travado: true, motivo: "Administrador sempre acessa o Sem Venda." };
   if (campo === "pode_transferir_estoque" && row.is_admin) return { marcado: true, travado: true, motivo: "Administrador sempre pode transferir estoque." };
   if (campo === "pode_acessar_portal_representante" && row.role === "representante") return { marcado: true, travado: true, motivo: "O papel Representante já é o acesso ao portal." };
-  if (campo === "pode_reservar_processos" && !(row.role === "representante" || ef.pode_acessar_portal_representante)) return { marcado, travado: true, motivo: "Só vale para quem usa o portal do representante." };
+  if ((campo === "pode_reservar_processos" || campo === "pode_dividir_pagamento") && !(row.role === "representante" || ef.pode_acessar_portal_representante)) return { marcado, travado: true, motivo: "Só vale para quem usa o portal do representante." };
   return { marcado, travado: false, motivo: "" };
 }
 
