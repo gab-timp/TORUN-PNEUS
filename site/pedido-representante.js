@@ -4050,13 +4050,23 @@ function renderRepEntregas() {
 
   if (view === "cards") {
     board.innerHTML = "";
+    // na lista em cartões, a ordem por nota vale quando o filtro é só Finalizados
+    if (filtroEtapa === "FINALIZADOS") {
+      const num = e => parseInt(String(e.numero_nf || "").replace(/\D/g, ""), 10) || 0;
+      rows.sort((a, b) => num(b) - num(a));
+    }
     grid.innerHTML = rows.map(repEntregaCardHtml).join("");
   } else {
     grid.innerHTML = "";
     const etapas = (typeof ETAPAS_ORDEM !== "undefined" ? ETAPAS_ORDEM : Object.keys(ETAPA_COR))
       .filter(et => et !== "PRE_VENDA" && (filtroEtapa !== "EM_ANDAMENTO" || et !== "FINALIZADOS"));
     board.innerHTML = rows.length ? etapas.map(et => {
-      const lista = rows.filter(e => e.etapa === et);
+      let lista = rows.filter(e => e.etapa === et);
+      // Finalizados: maior número de nota em cima; sem nota vai pro fim
+      if (et === "FINALIZADOS") {
+        const num = e => parseInt(String(e.numero_nf || "").replace(/\D/g, ""), 10) || 0;
+        lista = lista.sort((a, b) => num(b) - num(a));
+      }
       return `
         <section class="kanban-col" data-etapa="${et}">
           <div class="kanban-col-head" style="cursor:default;">

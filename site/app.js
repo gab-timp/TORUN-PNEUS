@@ -5347,6 +5347,12 @@ function cardEntregaHtml(e, etapa, saldoDe) {
   `;
 }
 
+// coluna Finalizados: maior número de nota em cima; sem nota vai pro fim
+function ordenarPorNota(lista, nota) {
+  const num = x => parseInt(String(nota(x) || "").replace(/\D/g, ""), 10) || 0;
+  return lista.slice().sort((a, b) => num(b) - num(a));
+}
+
 function renderEntregas() {
   const search =(document.getElementById("entregaSearch").value || "").trim().toLowerCase();
   let rows = state.entregas.filter(e => e.reservaStatus !== "pendente" && e.reservaStatus !== "estornada" && !e.cancelado && etapaVisivel(e.etapa));
@@ -5368,7 +5374,8 @@ function renderEntregas() {
     const colunaEl = col.closest(".kanban-col");
     colunaEl.style.display = (etapaVisivel(etapa) || soEnvio) ? "" : "none";
     colunaEl.classList.toggle("so-envio", soEnvio);
-    const itens = rows.filter(e => e.etapa === etapa);
+    let itens = rows.filter(e => e.etapa === etapa);
+    if (etapa === "FINALIZADOS") itens = ordenarPorNota(itens, e => e.numeroNF);
     document.getElementById("count" + etapa).textContent = soEnvio ? "→" : itens.length;
     col.innerHTML = itens.map(e => cardEntregaHtml(e, etapa, saldoDe)).join("");
   });
