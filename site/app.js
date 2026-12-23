@@ -7923,6 +7923,10 @@ async function aprovarPreCadastro(id) {
 }
 
 async function aprovarPreCadastroExecutar(p, id) {
+  // os anexos são lidos agora, antes de aprovar: a lista da tela pode estar velha (o representante sobe os arquivos
+  // depois de criar o pré-cadastro) e a aprovação apaga o registro
+  const anexos = await anexosAtuaisPreCadastro(p);
+  if (!anexos) { toast("Não consegui conferir os anexos do pré-cadastro. Nada foi aprovado, tente de novo."); return; }
   const novoCliente = {
     nome: p.nome, estado: p.estado || "", cidade: p.cidade || "",
     documento: p.documento || "", razaoSocial: p.razao_social || "", inscricaoEstadual: p.inscricao_estadual || "",
@@ -7954,7 +7958,7 @@ async function aprovarPreCadastroExecutar(p, id) {
   }
 
   // os documentos que o representante anexou passam para o Arquivos do cliente novo
-  const { copiados, falhas } = await copiarAnexosPreCadastroParaCliente(p, novoCliente.nome);
+  const { copiados, falhas } = await copiarAnexosPreCadastroParaCliente({ ...p, anexos }, novoCliente.nome);
   if (copiados.length) {
     // só apaga do armazenamento do pré-cadastro o que já foi copiado (melhor esforço)
     sb.storage.from(PRECAD_ANEXOS_BUCKET).remove(copiados).then(({ error }) => { if (error) console.warn("Anexos do pré-cadastro ficaram no armazenamento:", error.message); });
@@ -7979,6 +7983,24 @@ async function abrirAnexoPreCadastro(path) {
   const { data, error } = await sb.storage.from(PRECAD_ANEXOS_BUCKET).createSignedUrl(path, 60);
   if (error) { toast("Erro ao abrir o arquivo: " + error.message); return; }
   window.open(data.signedUrl, "_blank");
+}
+
+// Lista atual dos anexos: a coluna anexos do banco mais o que estiver na pasta do pré-cadastro e ainda não entrou na
+// coluna (ela só é gravada quando o último arquivo termina de subir). null = não deu para conferir.
+async function anexosAtuaisPreCadastro(p) {
+  const [linha, pasta] = await Promise.all([
+    sb.from("clientes_pendentes").select("anexos").eq("id", p.id).maybeSingle(),
+    sb.storage.from(PRECAD_ANEXOS_BUCKET).list(String(p.id), { limit: 100 })
+  ]);
+  if (linha.error || pasta.error) { console.warn("Anexos do pré-cadastro:", (linha.error || pasta.error).message); return null; }
+  const anexos = [...((linha.data && linha.data.anexos) || p.anexos || [])];
+  const listados = new Set(anexos.map(a => a && a.path));
+  for (const f of pasta.data || []) {
+    const path = `${p.id}/${f.name}`;
+    if (!f.id || listados.has(path)) continue;
+    anexos.push({ nome: f.name.replace(/^\d+-/, ""), path, tamanho: f.metadata ? f.metadata.size : null });
+  }
+  return anexos;
 }
 
 // Copia cada anexo do pré-cadastro para o bucket clientes-arquivos + linha em cliente_arquivos.
