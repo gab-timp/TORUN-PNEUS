@@ -5303,7 +5303,8 @@ function cardEntregaHtml(e, etapa, saldoDe) {
   ].filter(Boolean).join(" · ");
 
   const pagamento = (PagamentoDividido.dividido(e.divisaoPagamento) ? e.divisaoPagamento.map(p => p.forma_pagamento).join(" + ") : e.formaPagamento) || e.condicaoPagamento || e.tabelaPrecoCondicao || "";
-  const frete = e.transportadora || e.condicaoFrete || "";
+  const frete = e.condicaoFrete || "";
+  const transportadora = e.transportadora || "";
   const local = e.destino ? `📍 ${escapeHtml(e.destino)}` : "";
   const temTabela = e.tabelaPrecoRegiao || e.tabelaPrecoTipoCliente || e.tabelaPrecoCondicao || e.condicaoParcelamento;
   const tabelaHtml = temTabela ? `
@@ -5329,10 +5330,11 @@ function cardEntregaHtml(e, etapa, saldoDe) {
         ? `<div class="kc-pc-total parcial"><span>Parcial: <b>${fmtPesoKg(resumoPC.peso)}</b> · <b>${fmtCubM3(resumoPC.cub)}</b></span><span>falta medida</span></div>`
         : `<div class="kc-pc-total"><span><span class="lbl">Peso total</span> <b>${fmtPesoKg(resumoPC.peso)}</b></span><span><span class="lbl">Cubagem total</span> <b>${fmtCubM3(resumoPC.cub)}</b></span></div>`) : ""}
       ${temValores ? `<div class="kc-total"><span>Total${itens.length > 1 ? ` · ${fmt(totalPneus)} pneus` : ""}</span><b>${formatMoney(totalPedido)}</b></div>` : ""}
-      ${(pagamento || frete) ? `
+      ${(pagamento || frete || transportadora) ? `
         <div class="kc-cond">
           ${pagamento ? `<div><small>Pagamento</small><span>${escapeHtml(pagamento)}</span></div>` : ""}
           ${frete ? `<div><small>Frete</small><span>${escapeHtml(frete)}</span></div>` : ""}
+          ${transportadora ? `<div><small>Transportadora</small><span>${escapeHtml(transportadora)}</span></div>` : ""}
         </div>` : ""}
       ${tabelaHtml}
       ${local ? `<div class="kc-local">${local}</div>` : ""}
