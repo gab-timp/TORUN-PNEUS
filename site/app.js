@@ -410,7 +410,10 @@ function clienteToRow(c) {
     ...(c.formaPagamento ? { forma_pagamento: c.formaPagamento } : {}),
     // idem: só quando preenchidos (sql/cliente_endereco_numero_tipo.sql e sql/cliente_tipo_imovel.sql)
     ...(c.tipoImovel ? { tipo_imovel: c.tipoImovel } : {}),
-    ...(c.numeroEndereco ? { numero_endereco: c.numeroEndereco } : {})
+    ...(c.numeroEndereco ? { numero_endereco: c.numeroEndereco } : {}),
+    // idem (sql/cliente_referencia_parecer.sql)
+    ...(c.referenciaComercial ? { referencia_comercial: c.referenciaComercial } : {}),
+    ...(c.parecerRepresentante ? { parecer_representante: c.parecerRepresentante } : {})
   };
 }
 function clienteFromRow(r) {
@@ -425,7 +428,9 @@ function clienteFromRow(r) {
     inscricaoEstadual: r.inscricao_estadual || "",
     formaPagamento: r.forma_pagamento || "",
     tipoImovel: r.tipo_imovel || "",
-    numeroEndereco: r.numero_endereco || ""
+    numeroEndereco: r.numero_endereco || "",
+    referenciaComercial: r.referencia_comercial || "",
+    parecerRepresentante: r.parecer_representante || ""
   };
 }
 
@@ -7865,6 +7870,9 @@ function renderDetalhePreCadastro() {
       ${campo("E-mail", p.email)}
       ${campo("Forma de pagamento", p.forma_pagamento)}
     </div>
+    <div style="display:grid; gap:12px; margin:0 0 16px;">
+      ${[["Referência (comercial)", p.referencia_comercial], ["Parecer do representante", p.parecer_representante]].map(([k, v]) => `<div><div class="note">${k}</div><div class="cli-texto-longo" style="font-weight:600;">${escapeHtml(v || "—")}</div></div>`).join("")}
+    </div>
     <div class="coleta-subtitulo">Documentos anexados (${anexos.length})</div>
     <div class="cli-arq-lista" style="margin:6px 0 14px; border:1px solid var(--line); border-radius:10px; min-height:0;">
       ${anexos.length ? anexos.map(a => {
@@ -7936,6 +7944,7 @@ async function aprovarPreCadastroExecutar(p, id) {
     tipoImovel: p.tipo_imovel || "", numeroEndereco: p.numero_endereco || "",
     tipoCliente: p.tipo_cliente || null,
     formaPagamento: p.forma_pagamento || "",
+    referenciaComercial: p.referencia_comercial || "", parecerRepresentante: p.parecer_representante || "",
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento
   };
   // cria o cliente E apaga o pré-cadastro numa transação só (função aprovar_pre_cadastro): nunca sobra pré-cadastro
@@ -8486,7 +8495,7 @@ async function confirmarMesclagemClientes() {
   // "cep" faltava aqui -- mesclar descartava o CEP de qualquer duplicata sem
   // levar pro sobrevivente, mesmo quando o principal não tinha CEP nenhum
   // (achado em revisão).
-  const CAMPOS_MESCLAGEM = ["documento", "razaoSocial", "telefone", "email", "endereco", "cep", "contato", "estado", "cidade", "tipoCliente", "tipoPessoa"];
+  const CAMPOS_MESCLAGEM = ["documento", "razaoSocial", "telefone", "email", "endereco", "cep", "contato", "estado", "cidade", "tipoCliente", "tipoPessoa", "referenciaComercial", "parecerRepresentante"];
   const camposMesclados = {};
   CAMPOS_MESCLAGEM.forEach(f => {
     camposMesclados[f] = survivor[f] || (grupo.find(c => c[f]) || {})[f] || "";
@@ -8519,6 +8528,8 @@ async function confirmarMesclagemClientes() {
     cidade: camposMesclados.cidade || null,
     tipo_cliente: camposMesclados.tipoCliente || null,
     tipo_pessoa: camposMesclados.tipoPessoa || null,
+    ...(camposMesclados.referenciaComercial ? { referencia_comercial: camposMesclados.referenciaComercial } : {}),
+    ...(camposMesclados.parecerRepresentante ? { parecer_representante: camposMesclados.parecerRepresentante } : {}),
     tags: tagsMescladas,
     notas: notasMescladas
   };
@@ -8824,7 +8835,9 @@ function openClienteModal(nome) {
     ["Forma de pagamento", c.formaPagamento],
     ["Limite de crédito", c.limiteCredito != null ? formatMoney(c.limiteCredito) : null],
     ["Validade da análise de crédito", c.validadeAnaliseCredito ? formatDateBR(c.validadeAnaliseCredito) : null]
-  ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("");
+  ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("")
+    + [["Referência (comercial)", c.referenciaComercial], ["Parecer do representante", c.parecerRepresentante]]
+      .map(([lbl, val]) => `<div class="cli-info-longo"><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("");
 
   const disponivel = c.limiteCredito != null ? c.limiteCredito - stats.saldoEmAberto - stats.pedidosNaoFaturados : null;
   const mediaParcelasVal = stats.mediaParcelas != null
@@ -9238,6 +9251,8 @@ function abrirEdicaoCliente() {
   document.getElementById("clienteEditInscricaoEstadual").value = c.inscricaoEstadual || "";
   document.getElementById("clienteEditTipoImovel").value = c.tipoImovel || "";
   document.getElementById("clienteEditNumeroEndereco").value = c.numeroEndereco || "";
+  document.getElementById("clienteEditReferencia").value = c.referenciaComercial || "";
+  document.getElementById("clienteEditParecerRep").value = c.parecerRepresentante || "";
   sincronizarLocal("clienteEdit");
   document.getElementById("clienteModalInfo").style.display = "none";
   document.getElementById("formEditarCliente").style.display = "block";
@@ -9290,6 +9305,11 @@ async function salvarEdicaoCliente() {
   if (tipoImovelEditado !== (c.tipoImovel || "")) dados.tipo_imovel = tipoImovelEditado || null;
   const numEditado = document.getElementById("clienteEditNumeroEndereco").value.trim();
   if (numEditado !== (c.numeroEndereco || "")) dados.numero_endereco = numEditado || null;
+  // referência e parecer: opcionais na edição (cliente antigo não tem) e só vão quando mudaram
+  const refEditada = document.getElementById("clienteEditReferencia").value.trim();
+  if (refEditada !== (c.referenciaComercial || "").trim()) dados.referencia_comercial = refEditada || null;
+  const parecerEditado = document.getElementById("clienteEditParecerRep").value.trim();
+  if (parecerEditado !== (c.parecerRepresentante || "").trim()) dados.parecer_representante = parecerEditado || null;
 
   const { error } = await sb.from("clientes").update(dados).eq("nome", nomeOriginal);
   if (error) { toast("Erro ao salvar cliente: " + error.message); return; }
@@ -9324,6 +9344,8 @@ async function salvarEdicaoCliente() {
   c.inscricaoEstadual = ieEditada;
   c.tipoImovel = tipoImovelEditado;
   c.numeroEndereco = numEditado;
+  c.referenciaComercial = refEditada;
+  c.parecerRepresentante = parecerEditado;
 
   await registrarLog("clientes", novoNome, "edicao", "Ação automática",
     `Cadastro do cliente atualizado${renomeou ? ` (renomeado de "${nomeOriginal}")` : ""}`);
@@ -12349,11 +12371,15 @@ function initForms() {
     if (!nome) return;
     if (!document.getElementById("cliDocumento").value.trim()) { toast("Informe o CNPJ/CPF do cliente."); return; }
     if (!estado) { toast("Escolha o estado do cliente."); return; }
+    const referenciaComercial = document.getElementById("cliReferencia").value.trim();
+    const parecerRepresentante = document.getElementById("cliParecerRep").value.trim();
+    if (!referenciaComercial) { toast("Preencha a referência do cliente."); return; }
+    if (!parecerRepresentante) { toast("Preencha o parecer do representante."); return; }
     const duplicado = clienteDuplicado(nome, document.getElementById("cliDocumento").value, null);
     if (duplicado) { toast(mensagemClienteDuplicado(duplicado)); return; }
 
     const novoCliente = {
-      nome, estado, cidade,
+      nome, estado, cidade, referenciaComercial, parecerRepresentante,
       documento: document.getElementById("cliDocumento").value.trim(),
       razaoSocial: document.getElementById("cliRazaoSocial").value.trim(),
       telefone: document.getElementById("cliTelefone").value.trim(),

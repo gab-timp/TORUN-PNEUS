@@ -4680,10 +4680,14 @@ function meusClientesNomes() {
 async function carregarClientesDetalhadosRep() {
   const nomes = todosClientesNomesRep();
   if (!nomes.length) { clientesDetalhadosRep = []; saldoEmAbertoPorCliente = {}; return; }
+  const COLUNAS = "nome, cidade, estado, documento, limite_credito, validade_analise_credito";
+  // sem o sql/cliente_referencia_parecer.sql a ficha segue com as colunas de antes
+  const buscarDetalhes = async () => {
+    const res = await sb.from("clientes").select(COLUNAS + ", referencia_comercial, parecer_representante").in("nome", nomes);
+    return res.error ? sb.from("clientes").select(COLUNAS).in("nome", nomes) : res;
+  };
   const [detalhesRes, saldosRes, pedidosRes] = await Promise.all([
-    sb.from("clientes")
-      .select("nome, cidade, estado, documento, limite_credito, validade_analise_credito")
-      .in("nome", nomes),
+    buscarDetalhes(),
     sb.rpc("saldo_em_aberto_clientes", { p_nomes: nomes }),
     // pedidos de boleto já lançados e ainda sem venda também consomem o limite
     sb.rpc("pedidos_boleto_nao_faturados", { p_nomes: nomes })
@@ -4738,6 +4742,7 @@ function dadosClienteRep(nome) {
   return {
     nome, cidade: detalhe.cidade, estado: detalhe.estado, documento: detalhe.documento,
     limiteCredito, disponivel: limiteCredito != null ? limiteCredito - saldoEmAberto : null,
+    referenciaComercial: detalhe.referencia_comercial, parecerRepresentante: detalhe.parecer_representante,
     validade: detalhe.validade_analise_credito, faturamento, totalPneus, ultimaCompra,
     vendas: vendasDoCliente.slice().sort((a, b) => (b.data || "").localeCompare(a.data || "")),
     entregasDoCliente
@@ -4813,7 +4818,9 @@ function abrirRepClienteDetalhe(nome) {
     ["Documento", d.documento ? escapeHtml(d.documento) : null], ["Cidade/UF", escapeHtml([d.cidade, d.estado].filter(Boolean).join(" / ")) || null],
     ["Limite de crédito", d.limiteCredito != null ? escapeHtml(formatMoney(d.limiteCredito)) : null],
     ["Validade da análise de crédito", d.validade ? escapeHtml(formatDateBR(d.validade)) + seloValidade : null]
-  ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${val || "—"}</div></div>`).join("");
+  ].map(([lbl, val]) => `<div><div class="lbl">${lbl}</div><div class="val">${val || "—"}</div></div>`).join("")
+    + [["Referência (comercial)", d.referenciaComercial], ["Parecer do representante", d.parecerRepresentante]]
+      .map(([lbl, val]) => `<div class="cli-info-longo"><div class="lbl">${lbl}</div><div class="val">${escapeHtml(val || "—")}</div></div>`).join("");
 
   const dispEstilo = d.disponivel != null && d.disponivel < 0;
   document.getElementById("repClienteModalKpis").innerHTML = [
@@ -5240,8 +5247,15 @@ function initPreCadastroForm() {
       return;
     }
 
+    const referenciaComercial = document.getElementById("preCadReferencia").value.trim();
+    const parecerRepresentante = document.getElementById("preCadParecerRep").value.trim();
+    if (!referenciaComercial) { toast("Preencha a referência do cliente."); return; }
+    if (!parecerRepresentante) { toast("Preencha o seu parecer sobre o cliente."); return; }
+
     const payload = {
       nome,
+      referencia_comercial: referenciaComercial,
+      parecer_representante: parecerRepresentante,
       documento: document.getElementById("preCadDocumento").value.trim() || null,
       // só vai no envio quando preenchido: assim um pré-cadastro sem inscrição não depende da coluna nova do banco
       ...(document.getElementById("preCadInscricaoEstadual").value.trim() ? { inscricao_estadual: document.getElementById("preCadInscricaoEstadual").value.trim() } : {}),

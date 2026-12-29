@@ -2238,6 +2238,10 @@ body.rom-popup-aberto #confirmOverlay, body.rom-popup-aberto #toast{z-index:130;
 }
 .cliente-modal-info .lbl{font-size:10px; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-soft); font-weight:700;}
 .cliente-modal-info .val{margin-top:2px; font-weight:600;}
+/* textos longos da ficha (referência e parecer do representante): linha inteira, mantendo as quebras */
+.cliente-modal-info .cli-info-longo{grid-column:1/-1;}
+.cli-info-longo .val, .cli-texto-longo{white-space:pre-line; word-break:break-word;}
+.field textarea{resize:vertical;}
 .cliente-modal-section{margin-top:18px;}
 .cliente-modal-section h4{font-size:13px; font-weight:800; margin-bottom:8px;}
 

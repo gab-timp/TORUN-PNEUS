@@ -16,7 +16,7 @@
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=222">
+<link rel="stylesheet" href="styles.css?v=223">
 <link rel="stylesheet" href="semvenda.css?v=57">
 <link rel="stylesheet" href="crm.css?v=51">
 <link rel="stylesheet" href="usuarios.css?v=26">
@@ -3121,6 +3121,10 @@
               </select>
             </div>
           </div>
+          <div class="form-row">
+            <div class="field grow"><label>Referência (comercial)</label><textarea id="cliReferencia" rows="3" required placeholder="Empresas ou fornecedores que podem atestar o cliente, com contato"></textarea></div>
+            <div class="field grow"><label>Parecer do representante</label><textarea id="cliParecerRep" rows="3" required placeholder="O que o representante avalia sobre o cliente"></textarea></div>
+          </div>
           <div class="cli-docs" id="cliDocs">
             <h3>Documentos do cliente <span class="muted">(opcional)</span></h3>
             <div class="note">Anexe a documentação do cliente (cartão CNPJ, contrato social, comprovante de endereço…). PDF, imagem, Word ou Excel, até 10 MB cada. Os arquivos ficam na pasta Arquivos do cliente.</div>
@@ -3231,6 +3235,10 @@
                   <option value="DINHEIRO">DINHEIRO</option>
                 </select>
               </div>
+            </div>
+            <div class="form-row">
+              <div class="field grow"><label>Referência (comercial)</label><textarea id="clienteEditReferencia" rows="3" placeholder="Empresas ou fornecedores que podem atestar o cliente, com contato"></textarea></div>
+              <div class="field grow"><label>Parecer do representante</label><textarea id="clienteEditParecerRep" rows="3" placeholder="O que o representante avalia sobre o cliente"></textarea></div>
             </div>
             <div class="note" style="margin:-4px 0 10px;">Limite de crédito e validade da análise agora ficam na tela "Limite de Crédito" (menu Financeiro).</div>
             <div class="form-actions">
@@ -5978,6 +5986,6 @@
 <script src="usuarios.js?v=30"></script>
 <script src="permissoes.js?v=2"></script>
 <script src="pagamento-dividido.js?v=2"></script>
-<script src="app.js?v=368"></script>
+<script src="app.js?v=369"></script>
 </body>
 </html>
