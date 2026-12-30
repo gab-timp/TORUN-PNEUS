@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aprovação com progresso dos arquivos</title>
+<meta name="claude:search" content="Mockup da janela que acompanha a cópia dos arquivos ao aprovar um pré-cadastro de cliente. Mostra os estados copiando, concluído e falha, com uma simulação clicável. Os nomes e arquivos são fictícios.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#161616;--soft:#6B6B6B;--surface:#fff;--paper:#F7F7F5;--line:#E2E0D8;--line-strong:#111;--orange:#FF6A13;--orange-deep:#C64F0C;--good:#15803D;--good-pale:#DFF3E6;--danger:#B91C1C;--danger-pale:#FDE6E6;--danger-border:#EF4444;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#F2F1EC;--soft:#A3A29C;--surface:#1B1B1B;--paper:#101010;--line:#33322E;--line-strong:#77756D;--good:#4ADE80;--good-pale:#12291A;--danger:#FCA5A5;--danger-pale:#3A1515;color-scheme:dark}}
+:root[data-theme="dark"]{--ink:#F2F1EC;--soft:#A3A29C;--surface:#1B1B1B;--paper:#101010;--line:#33322E;--line-strong:#77756D;--good:#4ADE80;--good-pale:#12291A;--danger:#FCA5A5;--danger-pale:#3A1515;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--ink);padding:24px}
+h1{font-size:18px;margin-bottom:4px}
+.intro{font-size:13px;color:var(--soft);margin-bottom:20px;line-height:1.5}
+.grade{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+.col{flex:1 1 320px;max-width:420px}
+.rotulo{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--soft);margin-bottom:8px}
+.modal{background:var(--surface);border-radius:16px;padding:22px;border-top:4px solid var(--orange);box-shadow:0 20px 60px -20px rgba(0,0,0,.35)}
+.modal h3{font-size:15px;margin-bottom:10px}
+.modal p{font-size:13px;color:var(--soft);margin-bottom:14px;line-height:1.5}
+.barra{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:6px}
+.barra i{display:block;height:100%;background:var(--orange);transition:width .3s}
+.barra.ok i{background:var(--good)}
+.conta{font-size:12px;font-weight:700;margin-bottom:12px}
+ul{list-style:none;margin-bottom:16px;border:1px solid var(--line);border-radius:8px}
+li{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;font-size:12px;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{font-weight:700;white-space:nowrap;color:var(--soft)}
+.st.ok{color:var(--good)}.st.agora{color:var(--orange-deep)}.st.erro{color:var(--danger)}
+.acoes{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.btn{font:700 12.5px Inter,sans-serif;padding:9px 16px;border-radius:7px;border:1px solid var(--line-strong);background:transparent;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--orange);border-color:var(--orange);color:#000}
+.btn.danger{background:var(--danger-pale);color:var(--danger);border-color:var(--danger-border)}
+.aviso{font-size:12px;background:var(--danger-pale);color:var(--danger);border-radius:8px;padding:9px 10px;margin-bottom:14px;line-height:1.45}
+.sim{margin:26px 0 8px}
+</style>
+</head>
+<body>
+<h1>Aprovar pré-cadastro: progresso dos arquivos</h1>
+<p class="intro">Os arquivos são copiados <b>antes</b> de o pré-cadastro sair da lista. A janela não fecha enquanto copia. Nomes fictícios.</p>
+
+<div class="grade">
+  <div class="col">
+    <div class="rotulo">1 · Copiando</div>
+    <div class="modal">
+      <h3>Aprovando TRANSPORTES EXEMPLO</h3>
+      <p>Não feche nem recarregue a página.</p>
+      <div class="barra"><i style="width:40%"></i></div>
+      <div class="conta">Copiando arquivo 3 de 5</div>
+      <ul>
+        <li><span>Contrato social.pdf</span><span class="st ok">✓ Copiado</span></li>
+        <li><span>Cartão CNPJ.pdf</span><span class="st ok">✓ Copiado</span></li>
+        <li><span>Ficha cadastral.xlsx</span><span class="st agora">Copiando…</span></li>
+        <li><span>Comprovante de endereço.jpg</span><span class="st">Aguardando</span></li>
+        <li><span>Faturamento.pdf</span><span class="st">Aguardando</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="rotulo">2 · Concluído</div>
+    <div class="modal">
+      <h3>Cliente aprovado</h3>
+      <p>TRANSPORTES EXEMPLO já está em Clientes, com os 5 arquivos.</p>
+      <div class="barra ok"><i style="width:100%"></i></div>
+      <div class="conta">5 de 5 arquivos copiados</div>
+      <div class="acoes"><button class="btn">Ver arquivos</button><button class="btn primary">Fechar</button></div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="rotulo">3 · Um arquivo falhou</div>
+    <div class="modal">
+      <h3>Ainda não aprovado</h3>
+      <div class="aviso">1 arquivo não foi copiado. O pré-cadastro continua na lista.</div>
+      <ul>
+        <li><span>Contrato social.pdf</span><span class="st ok">✓ Copiado</span></li>
+        <li><span>Ficha cadastral.xlsx</span><span class="st erro">Falhou</span></li>
+      </ul>
+      <div class="acoes"><button class="btn">Cancelar</button><button class="btn danger">Aprovar sem este arquivo</button><button class="btn primary">Tentar de novo</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="sim"><div class="rotulo">Simulação</div><button class="btn primary" id="rodar">Simular aprovação</button></div>
+<div class="col" id="area"></div>
+
+<script>
+const nomes = ["Contrato social.pdf","Cartão CNPJ.pdf","Ficha cadastral.xlsx","Comprovante de endereço.jpg","Faturamento.pdf"];
+const area = document.getElementById("area"), botao = document.getElementById("rodar");
+function desenhar(n){
+  const fim = n >= nomes.length;
+  area.innerHTML = `<div class="modal"><h3>${fim ? "Cliente aprovado" : "Aprovando TRANSPORTES EXEMPLO"}</h3>
+  <p>${fim ? "Todos os arquivos foram para o cliente." : "Não feche nem recarregue a página."}</p>
+  <div class="barra ${fim ? "ok" : ""}"><i style="width:${n / nomes.length * 100}%"></i></div>
+  <div class="conta">${fim ? "5 de 5 arquivos copiados" : `Copiando arquivo ${n + 1} de ${nomes.length}`}</div>
+  <ul>${nomes.map((x,i) => `<li><span>${x}</span><span class="st ${i<n?"ok":i===n?"agora":""}">${i<n?"✓ Copiado":i===n?"Copiando…":"Aguardando"}</span></li>`).join("")}</ul>
+  ${fim ? '<div class="acoes"><button class="btn primary" id="fechar">Fechar</button></div>' : ""}</div>`;
+  if (fim) { botao.disabled = false; document.getElementById("fechar").onclick = () => area.innerHTML = ""; }
+}
+botao.onclick = () => {
+  botao.disabled = true; let n = 0; desenhar(0);
+  const t = setInterval(() => { desenhar(++n); if (n >= nomes.length) clearInterval(t); }, 900);
+};
+</script>
+</body>
+</html>

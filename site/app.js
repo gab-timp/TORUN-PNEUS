@@ -7926,6 +7926,9 @@ async function aprovarPreCadastro(id) {
   document.querySelectorAll("[data-aprovarprecad], [data-rejeitarprecad]").forEach(b => { b.disabled = true; });
   try {
     await aprovarPreCadastroExecutar(p, id);
+  } catch (e) {
+    fecharJanelaPreCad();
+    toast("Erro ao aprovar: " + e.message);
   } finally {
     aprovandoPreCad.delete(id);
     document.querySelectorAll("[data-aprovarprecad], [data-rejeitarprecad]").forEach(b => { b.disabled = false; });
@@ -7947,12 +7950,24 @@ async function aprovarPreCadastroExecutar(p, id) {
     referenciaComercial: p.referencia_comercial || "", parecerRepresentante: p.parecer_representante || "",
     tipoPessoa: inferirTipoPessoa(p.documento) || null // o pré-cadastro do representante não pergunta; sai do documento
   };
+  // os arquivos vão para a pasta do cliente ANTES de aprovar: se a página fechar ou a internet cair no meio, o
+  // pré-cadastro continua na lista e é só aprovar de novo
+  const comArquivo = anexos.filter(a => a && a.path);
+  let itens = [], semCopia = [];
+  if (comArquivo.length) {
+    const copia = await copiarAnexosAntesDeAprovar(p, comArquivo, novoCliente.nome);
+    if (!copia) { toast("Nada foi aprovado. O pré-cadastro continua na lista."); return; }
+    ({ itens, semCopia } = copia);
+  }
+
   // cria o cliente E apaga o pré-cadastro numa transação só (função aprovar_pre_cadastro): nunca sobra pré-cadastro
   // "pendente" de um cliente que já foi criado
   const { data: res, error: errAprovar } = await sb.rpc("aprovar_pre_cadastro", { p_id: String(id), p_cliente: clienteToRow(novoCliente) });
-  if (errAprovar) { toast("Erro ao aprovar: " + errAprovar.message); return; }
+  if (errAprovar) { descartarCopiasPreCad(itens); fecharJanelaPreCad(); toast("Erro ao aprovar: " + errAprovar.message); return; }
   if (!res || res.status === "ja_processado") {
     // outra pessoa/aba já aprovou ou rejeitou: só atualiza a tela
+    descartarCopiasPreCad(itens);
+    fecharJanelaPreCad();
     state.clientesPendentes = state.clientesPendentes.filter(x => x.id !== id);
     renderPreCadastrosClientes();
     toast(`O pré-cadastro de "${p.nome}" já tinha sido tratado por outra pessoa ou aba. Lista atualizada.`);
@@ -7968,21 +7983,15 @@ async function aprovarPreCadastroExecutar(p, id) {
     else if (vinculou === false) avisoVinculo = " Quem fez o pré-cadastro não é representante, então o cliente ficou sem vínculo.";
   }
 
-  // os documentos que o representante anexou passam para o Arquivos do cliente novo
-  const { copiados, falhas } = await copiarAnexosPreCadastroParaCliente({ ...p, anexos }, novoCliente.nome);
-  if (copiados.length) {
-    // só apaga do armazenamento do pré-cadastro o que já foi copiado (melhor esforço)
-    sb.storage.from(PRECAD_ANEXOS_BUCKET).remove(copiados).then(({ error }) => { if (error) console.warn("Anexos do pré-cadastro ficaram no armazenamento:", error.message); });
-  }
   guardarNoEstado("clientes", "nome", clienteFromRow(res.cliente));
   state.clientesPendentes = state.clientesPendentes.filter(x => x.id !== id);
   renderPreCadastrosClientes();
   renderClientes();
   renderClienteSelect();
-  if (falhas.length) toast(`Cliente "${p.nome}" aprovado, mas ${falhas.length === 1 ? "este arquivo não foi copiado" : "estes arquivos não foram copiados"}: ${falhas.join(", ")}. Peça ao representante para enviar de novo e anexe no botão Arquivos do cliente.`);
-  else if (copiados.length) toast(`Cliente "${p.nome}" aprovado. ${copiados.length === 1 ? "1 arquivo copiado" : copiados.length + " arquivos copiados"} para o Arquivos do cliente.${avisoVinculo}`, avisoVinculo ? 9000 : undefined);
-  else toast(`Cliente "${p.nome}" aprovado.${avisoVinculo}`, avisoVinculo ? 9000 : undefined);
-  if (avisoVinculo && falhas.length) toast(`Cliente "${p.nome}" aprovado.${avisoVinculo}`, 9000);
+
+  if (!comArquivo.length) { toast(`Cliente "${p.nome}" aprovado.${avisoVinculo}`, avisoVinculo ? 9000 : undefined); return; }
+  await registrarAnexosNoCliente(p, novoCliente.nome, itens, semCopia);
+  if (avisoVinculo) toast(`Cliente "${p.nome}" aprovado.${avisoVinculo}`, 9000);
 }
 
 /* ---------------- arquivos do pré-cadastro (escritório) ---------------- */
@@ -8014,37 +8023,186 @@ async function anexosAtuaisPreCadastro(p) {
   return anexos;
 }
 
-// Copia cada anexo do pré-cadastro para o bucket clientes-arquivos + linha em cliente_arquivos.
-// Devolve os paths de origem já copiados (para limpar depois) e os nomes que falharam.
-async function copiarAnexosPreCadastroParaCliente(p, nomeCliente) {
-  const copiados = [];
-  const falhas = [];
-  for (const a of (Array.isArray(p.anexos) ? p.anexos : [])) {
-    if (!a || !a.path) continue;
-    const nomeArq = a.nome || "arquivo";
-    try {
-      const { data: blob, error: erroBaixar } = await sb.storage.from(PRECAD_ANEXOS_BUCKET).download(a.path);
-      if (erroBaixar || !blob) throw new Error(erroBaixar ? erroBaixar.message : "arquivo não encontrado");
-      const pasta = sanitizarNomeArquivo(nomeCliente).slice(0, 60) || "cliente";
-      const destino = `${pasta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizarNomeArquivo(nomeArq)}`;
-      const { error: erroUpload } = await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).upload(destino, blob, { contentType: blob.type || undefined });
-      if (erroUpload) throw new Error(erroUpload.message);
-      const { error: erroLinha } = await sb.from("cliente_arquivos").insert({
-        cliente: nomeCliente, nome: nomeArq, path: destino, tamanho: a.tamanho || blob.size, tipo: blob.type || null,
-        criado_por: a.criadoPor || p.enviado_por || (currentUser ? currentUser.email : null)
-      });
-      if (erroLinha) {
-        await sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).remove([destino]); // não deixa arquivo solto
-        throw new Error(erroLinha.message);
-      }
-      copiados.push(a.path);
-    } catch (e) {
-      console.warn("Não copiou o anexo do pré-cadastro:", nomeArq, e.message);
-      falhas.push(nomeArq);
+/* ---------------- janela "arquivos do pré-cadastro" (progresso da aprovação) ---------------- */
+let precadCopiaOcupada = false; // copiando ou gravando: a janela não fecha e sair da página pede confirmação
+window.addEventListener("beforeunload", e => { if (precadCopiaOcupada) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && precadCopiaOcupada) e.preventDefault(); }, true);
+
+const PRECAD_COPIA_PRAZO_MS = 120000; // um pedido travado vira "Falhou" em vez de prender a janela para sempre
+function comPrazo(promessa, ms) {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("demorou demais")), ms);
+    Promise.resolve(promessa).then(v => { clearTimeout(t); resolve(v); }, e => { clearTimeout(t); reject(e); });
+  });
+}
+
+function mostrarJanelaPreCad({ titulo, texto, aviso, feitos, total, conta, linhas, concluido }) {
+  document.getElementById("precadCopiaTitulo").textContent = titulo;
+  const elTexto = document.getElementById("precadCopiaTexto");
+  elTexto.textContent = texto || "";
+  elTexto.style.display = texto ? "" : "none";
+  const elAviso = document.getElementById("precadCopiaAviso");
+  elAviso.textContent = aviso || "";
+  elAviso.style.display = aviso ? "" : "none";
+  const barra = document.getElementById("precadCopiaBarra");
+  barra.classList.toggle("ok", !!concluido);
+  barra.firstElementChild.style.width = (total ? Math.round(feitos / total * 100) : 0) + "%";
+  document.getElementById("precadCopiaConta").textContent = conta || "";
+  const lista = document.getElementById("precadCopiaLista");
+  const rotulos = { ok: "✓ Copiado", agora: "Copiando…", erro: "Falhou", espera: "Aguardando" };
+  lista.innerHTML = (linhas || []).map(l =>
+    `<li><span>${escapeHtml(l.nome)}</span><span class="precad-copia-st ${l.st}">${rotulos[l.st]}</span></li>`).join("");
+  lista.style.display = linhas && linhas.length ? "" : "none";
+  const atual = lista.querySelector(".precad-copia-st.agora");
+  if (atual) atual.closest("li").scrollIntoView({ block: "nearest" });
+  document.getElementById("precadCopiaBotoes").innerHTML = "";
+  document.getElementById("precadCopiaOverlay").classList.add("show");
+}
+
+function fecharJanelaPreCad() {
+  precadCopiaOcupada = false;
+  document.getElementById("precadCopiaOverlay").classList.remove("show");
+}
+
+// botões no rodapé da janela; devolve a chave do botão clicado
+function perguntarJanelaPreCad(botoes) {
+  precadCopiaOcupada = false;
+  const box = document.getElementById("precadCopiaBotoes");
+  return new Promise(resolve => {
+    box.innerHTML = "";
+    botoes.forEach(b => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = b.id;
+      btn.className = "btn " + b.classe;
+      btn.textContent = b.rotulo;
+      btn.addEventListener("click", () => { box.innerHTML = ""; resolve(b.chave); });
+      box.appendChild(btn);
+    });
+  });
+}
+
+// copia UM anexo do pré-cadastro para o armazenamento do cliente e devolve a linha que vai para cliente_arquivos
+async function copiarAnexoPreCad(p, a, nomeCliente) {
+  const { data: blob, error: erroBaixar } = await comPrazo(sb.storage.from(PRECAD_ANEXOS_BUCKET).download(a.path), PRECAD_COPIA_PRAZO_MS);
+  if (erroBaixar || !blob) throw new Error(erroBaixar ? erroBaixar.message : "arquivo não encontrado");
+  const nomeArq = a.nome || "arquivo";
+  const pasta = sanitizarNomeArquivo(nomeCliente).slice(0, 60) || "cliente";
+  const destino = `${pasta}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${sanitizarNomeArquivo(nomeArq)}`;
+  const { error: erroUpload } = await comPrazo(sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).upload(destino, blob, { contentType: blob.type || undefined }), PRECAD_COPIA_PRAZO_MS);
+  if (erroUpload) throw new Error(erroUpload.message);
+  return {
+    origem: a.path,
+    linha: {
+      cliente: nomeCliente, nome: nomeArq, path: destino, tamanho: a.tamanho || blob.size, tipo: blob.type || null,
+      criado_por: a.criadoPor || p.enviado_por || (currentUser ? currentUser.email : null)
+    }
+  };
+}
+
+// Copia todos os anexos com a janela de progresso. Se algum falhar: tentar de novo, aprovar sem ele ou cancelar.
+// Devolve { itens, semCopia } para seguir com a aprovação, ou null se a pessoa cancelou (as cópias são apagadas).
+async function copiarAnexosAntesDeAprovar(p, anexos, nomeCliente) {
+  const fila = anexos.map(a => ({ a, nome: a.nome || "arquivo", st: "espera", item: null }));
+  const total = fila.length;
+  const desenhar = (extra) => {
+    const feitos = fila.filter(f => f.st === "ok").length;
+    mostrarJanelaPreCad({
+      titulo: `Aprovando ${nomeCliente}`, texto: "Não feche nem recarregue a página.",
+      feitos, total, linhas: fila, ...extra
+    });
+  };
+  for (;;) {
+    precadCopiaOcupada = true;
+    for (let i = 0; i < total; i++) {
+      const f = fila[i];
+      if (f.st === "ok") continue;
+      f.st = "agora";
+      desenhar({ conta: `Copiando arquivo ${i + 1} de ${total}` });
+      try { f.item = await copiarAnexoPreCad(p, f.a, nomeCliente); f.st = "ok"; }
+      catch (e) { f.st = "erro"; console.warn("Não copiou o anexo do pré-cadastro:", f.nome, e.message); }
+    }
+    const itens = fila.filter(f => f.item).map(f => f.item);
+    const semCopia = fila.filter(f => !f.item).map(f => f.nome);
+    if (!semCopia.length) {
+      desenhar({ conta: "Arquivos copiados. Concluindo a aprovação…" });
+      return { itens, semCopia };
+    }
+    const um = semCopia.length === 1;
+    desenhar({
+      titulo: "Ainda não aprovado", texto: "",
+      aviso: `${um ? "1 arquivo não foi copiado" : semCopia.length + " arquivos não foram copiados"}. O pré-cadastro continua na lista.`,
+      conta: `${itens.length} de ${total} arquivos copiados`
+    });
+    const escolha = await perguntarJanelaPreCad([
+      { chave: "cancelar", id: "precadCopiaCancelar", classe: "outline", rotulo: "Cancelar" },
+      { chave: "sem", id: "precadCopiaSemArquivo", classe: "danger", rotulo: um ? "Aprovar sem este arquivo" : "Aprovar sem estes arquivos" },
+      { chave: "denovo", id: "precadCopiaDeNovo", classe: "primary", rotulo: "Tentar de novo" }
+    ]);
+    if (escolha === "cancelar") { descartarCopiasPreCad(itens); fecharJanelaPreCad(); return null; }
+    if (escolha === "sem") {
+      precadCopiaOcupada = true;
+      desenhar({ conta: "Concluindo a aprovação…" });
+      return { itens, semCopia };
     }
   }
-  if (copiados.length) await registrarLog("clientes", nomeCliente, "edicao", "Ação automática", `${copiados.length} arquivo(s) do pré-cadastro copiado(s) para o cliente ${nomeCliente}`);
-  return { copiados, falhas };
+}
+
+// cópias de uma aprovação que não aconteceu (melhor esforço; os originais continuam no pré-cadastro)
+function descartarCopiasPreCad(itens) {
+  if (!itens.length) return;
+  sb.storage.from(CLIENTE_ARQUIVOS_BUCKET).remove(itens.map(i => i.linha.path))
+    .then(({ error }) => { if (error) console.warn("Cópias ficaram no armazenamento:", error.message); });
+}
+
+// cliente já criado: grava as linhas na ficha (um pedido só) e mostra o resultado
+async function registrarAnexosNoCliente(p, nomeCliente, itens, semCopia) {
+  const total = itens.length + semCopia.length;
+  while (itens.length) {
+    precadCopiaOcupada = true;
+    let erro = null;
+    try {
+      const { error } = await comPrazo(sb.from("cliente_arquivos").insert(itens.map(i => i.linha)), PRECAD_COPIA_PRAZO_MS);
+      if (error && error.code !== "23505") erro = error.message; // 23505 = a tentativa anterior já tinha gravado
+    } catch (e) { erro = e.message; }
+    if (!erro) break;
+    mostrarJanelaPreCad({
+      titulo: "Cliente aprovado, faltam os arquivos",
+      aviso: `Não consegui colocar os arquivos na ficha: ${erro}`,
+      feitos: 0, total, conta: "", linhas: []
+    });
+    const escolha = await perguntarJanelaPreCad([
+      { chave: "fechar", id: "precadCopiaFechar", classe: "outline", rotulo: "Fechar" },
+      { chave: "denovo", id: "precadCopiaDeNovo", classe: "primary", rotulo: "Tentar de novo" }
+    ]);
+    if (escolha === "fechar") {
+      fecharJanelaPreCad();
+      toast(`Cliente "${p.nome}" aprovado SEM os arquivos. Anexe pelo botão Arquivos do cliente.`, 9000);
+      return;
+    }
+  }
+
+  if (itens.length) {
+    // só apaga do armazenamento do pré-cadastro o que já foi copiado (melhor esforço)
+    sb.storage.from(PRECAD_ANEXOS_BUCKET).remove(itens.map(i => i.origem)).then(({ error }) => { if (error) console.warn("Anexos do pré-cadastro ficaram no armazenamento:", error.message); });
+  }
+  const faltou = semCopia.length ? ` · não copiados: ${semCopia.join(", ")}` : "";
+  registrarLog("clientes", nomeCliente, "edicao", "Ação automática", `${itens.length} arquivo(s) do pré-cadastro copiado(s) para o cliente ${nomeCliente}${faltou}`);
+
+  mostrarJanelaPreCad({
+    titulo: "Cliente aprovado",
+    texto: semCopia.length
+      ? "Peça ao representante para enviar de novo o que faltou e anexe pelo botão Arquivos do cliente."
+      : `${nomeCliente} já está em Clientes, com ${total === 1 ? "o arquivo" : "os " + total + " arquivos"}.`,
+    aviso: semCopia.length ? `Não ${semCopia.length === 1 ? "foi copiado" : "foram copiados"}: ${semCopia.join(", ")}` : "",
+    feitos: itens.length, total, conta: `${itens.length} de ${total} arquivos copiados`, concluido: !semCopia.length
+  });
+  const escolha = await perguntarJanelaPreCad([
+    { chave: "ver", id: "precadCopiaVer", classe: "outline", rotulo: "Ver arquivos" },
+    { chave: "fechar", id: "precadCopiaFechar", classe: "primary", rotulo: "Fechar" }
+  ]);
+  fecharJanelaPreCad();
+  if (escolha === "ver") { currentClienteModalNome = nomeCliente; abrirArquivosCliente(); }
 }
 
 async function rejeitarPreCadastro(id) {
